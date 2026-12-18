@@ -136,7 +136,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (d.systems.any { it.id == def.id }) return
         val folder = Scanner.findFolder(d.settings.romRoot, def)
             ?: if (def.id == "pc" || d.settings.romRoot.isBlank()) "" else d.settings.romRoot + "/" + def.folders.first()
-        val cfg = SystemCfg(def.id, def.name, folder, def.exts, def.emulator, def.ratio, catalogId = def.id)
+        val cfg = SystemCfg(id = def.id, name = def.name, folder = folder, extensions = def.exts, emulatorId = def.emulator, artRatio = def.ratio, catalogId = def.id)
         store.update { it.copy(systems = it.systems + cfg) }
         viewModelScope.launch { scanSystem(def.id) }
     }
