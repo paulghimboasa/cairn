@@ -27,6 +27,7 @@ sealed class Screen {
     data class Games(val systemId: String, val hidden: Boolean = false) : Screen()
     object Apps : Screen()
     object Search : Screen()
+    object Switcher : Screen()
     object Settings : Screen()
     data class SystemEdit(val systemId: String) : Screen()
     data class LaunchEdit(val systemId: String) : Screen()
@@ -45,6 +46,8 @@ sealed class Dlg {
     object AddPcGame : Dlg()
     /** Pick how Cairn starts a game with its emulator. [game] null means the whole platform. */
     data class LaunchMethod(val game: GameEntry?, val systemId: String) : Dlg()
+    /** A list to pick one entry from, like a drop-down. */
+    data class Pick(val title: String, val options: List<String>, val selected: Int, val onPick: (Int) -> Unit) : Dlg()
     /** Shown when a start did not work: says what was tried and offers the next method. */
     data class LaunchHelp(val game: GameEntry, val message: String, val method: String) : Dlg()
 }
@@ -66,10 +69,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** On a narrow screen Settings shows the page list first, then one page. True while a page is open. */
     var settingsDetail by mutableStateOf(false)
     var query by mutableStateOf("")
+    /** True while the platform chooser is in reorder mode. */
+    var reorderMode by mutableStateOf(false)
     /** True while a long fetch (artwork, details) runs that the player can stop. */
     var stoppable by mutableStateOf(false)
     private var fetchJob: kotlinx.coroutines.Job? = null
-    fun stopFetch() { fetchJob?.cancel() }
+    private val scrapeQueue = ArrayDeque<String>()
+    private var scrapeJob: kotlinx.coroutines.Job? = null
+    fun stopFetch() { scrapeQueue.clear(); fetchJob?.cancel(); scrapeJob?.cancel() }
+    /** The platform the game launcher shows: the last one a game was started from in this run. Null after a full close. */
+    var launchedSystem by mutableStateOf<String?>(null)
     var splash by mutableStateOf(true)
 
     /** Set by MainActivity. They open the system pickers. */
@@ -81,11 +90,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         val s = data.value.settings
-        if (!s.firstRunDone) {
-            stack = listOf(Screen.FirstRun)
-        } else if (s.openAt == 1 && s.lastSystemId != null && data.value.systems.any { it.id == s.lastSystemId }) {
-            stack = listOf(Screen.Platforms, Screen.Games(s.lastSystemId))
-        }
+        if (!s.firstRunDone) stack = listOf(Screen.FirstRun) else stack = homeStack()
         viewModelScope.launch {
             delay(if (s.animations) 900 else 0)
             splash = false
@@ -114,15 +119,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Switches the games screen to another platform without adding to the back stack. */
     fun switchPlatform(id: String) { stack = stack.dropLast(1) + Screen.Games(id) }
-    fun goHome() { dialog = null; stack = listOf(Screen.Platforms) }
+    /** The platform the game launcher shows: the last one a game was started from, otherwise the top one of the order. */
+    fun launcherSystem(): String? {
+        val ids = data.value.systems.map { it.id }
+        return launchedSystem?.takeIf { it in ids } ?: ids.firstOrNull()
+    }
+
+    /** The stack of the screen Cairn opens on: the platform chooser, or the game launcher on top of it. */
+    private fun homeStack(): List<Screen> {
+        val sys = launcherSystem()
+        return if (data.value.settings.startScreen == 1 && sys != null) listOf(Screen.Platforms, Screen.Games(sys)) else listOf(Screen.Platforms)
+    }
+
+    fun goHome() { dialog = null; stack = homeStack() }
+    fun showPlatforms() { dialog = null; stack = listOf(Screen.Platforms) }
+
+    /** Opens the game launcher from the platform chooser. */
+    fun openLauncher(): Boolean {
+        val sys = launcherSystem() ?: return false
+        stack = listOf(Screen.Platforms, Screen.Games(sys))
+        return true
+    }
+
     fun back(): Boolean {
         if (stoppable) { stopFetch(); return true }
-        if (dialog != null) { dialog = null; return true }
+        if (reorderMode) { reorderMode = false; return true }
+        val dlg = dialog
+        if (dlg is Dlg.SetupSystem) { cancelSetup(dlg.systemId); return true }
+        if (dlg != null) { dialog = null; return true }
         if (settingsDetail && current is Screen.Settings) { settingsDetail = false; return true }
         if (stack.size > 1) { stack = stack.dropLast(1); return true }
+        // on the platform chooser B opens the game launcher
+        if (current is Screen.Platforms) return openLauncher()
         return false
     }
-    fun canBack() = dialog != null || stack.size > 1 || settingsDetail
+    fun canBack() = dialog != null || reorderMode || stack.size > 1 || settingsDetail || (current is Screen.Platforms && launcherSystem() != null)
 
     fun say(msg: String) {
         toast = msg
@@ -147,6 +178,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun systemCfg(id: String): SystemCfg? = data.value.systems.find { it.id == id }
 
+    /** Adds a platform and reads its folder. Artwork starts later: after the setup dialog's OK, or when the first-run setup ends. */
     fun addSystem(def: SystemDef) {
         val d = data.value
         if (d.systems.any { it.id == def.id }) return
@@ -157,9 +189,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { scanSystem(def.id) }
     }
 
+    /** OK in the setup dialog: keeps the platform, reads its folder and starts fetching covers and details in the background. */
+    fun finishSetup(id: String) {
+        dialog = null
+        viewModelScope.launch {
+            scanSystem(id)
+            queueScrape(id)
+        }
+    }
+
+    /** Cancel (or B) in the setup dialog: the platform that was just added is forgotten again. */
+    fun cancelSetup(id: String) {
+        dialog = null
+        scrapeQueue.remove(id)
+        store.update { it.copy(systems = it.systems.filterNot { s -> s.id == id }, games = it.games - id) }
+    }
+
     fun removeSystem(id: String) {
+        scrapeQueue.remove(id)
         store.update { it.copy(systems = it.systems.filterNot { s -> s.id == id }, games = it.games - id) }
         back()
+    }
+
+    /** Moves a platform up or down in the order. The order also decides the L1 and R1 platform cycling. */
+    fun moveSystem(id: String, delta: Int) = store.update { d ->
+        val list = d.systems.toMutableList()
+        val at = list.indexOfFirst { it.id == id }
+        val to = (at + delta).coerceIn(0, list.lastIndex)
+        if (at < 0 || at == to) d else { list.add(to, list.removeAt(at)); d.copy(systems = list) }
     }
 
     fun updateSystem(id: String, f: (SystemCfg) -> SystemCfg) =
@@ -279,6 +336,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val sys = d.systems.find { it.id == g.systemId } ?: return
         val emu = emulatorFor(g)
         launching = g.title
+        launchedSystem = g.systemId
         viewModelScope.launch {
             if (d.settings.animations) delay(350)
             val res = withContext(Dispatchers.Default) {
@@ -386,6 +444,68 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
+    // ---------- root and the app switcher ----------
+
+    /** True when the device has a su binary at all. Looked up once, it does not ask for root. */
+    val rootAvailable: Boolean by lazy { Root.available() }
+    var running by mutableStateOf<List<RunningApp>>(emptyList())
+    /** 0 not loaded, 1 loading, 2 loaded, 3 root did not answer. */
+    var runningState by mutableStateOf(0)
+
+    /** Asks for root, only when the player pressed the button. Magisk shows its own question. */
+    fun requestRoot(onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            busy = "Waiting for the root question"
+            val ok = withContext(Dispatchers.IO) { Root.grant() }
+            busy = null
+            set { it.copy(rootGranted = ok) }
+            say(if (ok) "Root access granted. The Switch button is on." else "Root was not granted")
+            onDone(ok)
+        }
+    }
+
+    fun revokeRootButton() { set { it.copy(rootGranted = false) }; say("Switch button turned off") }
+
+    fun openSwitcher() {
+        if (!data.value.settings.rootGranted) { say("Grant root first under Settings, Controls"); return }
+        open(Screen.Switcher)
+        loadRunning()
+    }
+
+    fun loadRunning() {
+        runningState = 1
+        val installed = apps.associate { it.pkg to it.label }
+        viewModelScope.launch(Dispatchers.IO) {
+            val r = Root.running(installed, ctx.packageName)
+            withContext(Dispatchers.Main) {
+                if (r == null) { runningState = 3; running = emptyList() } else { running = r; runningState = 2 }
+            }
+        }
+    }
+
+    /** Stops one app. The package has to be one of the installed apps. */
+    fun closeRunning(a: RunningApp) {
+        if (apps.none { it.pkg == a.pkg }) return
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { Root.forceStop(a.pkg) }
+            if (ok) { running = running.filterNot { it.pkg == a.pkg }; say("Closed " + a.label) } else say("Could not close " + a.label)
+        }
+    }
+
+    fun confirmCloseAll() {
+        if (running.isEmpty()) return
+        dialog = Dlg.Confirm("Close all " + running.size + " apps?", "Every app in this list is stopped. Cairn and system apps are not touched. Unsaved progress in those apps is lost.") {
+            viewModelScope.launch {
+                busy = "Closing apps"
+                val list = running
+                withContext(Dispatchers.IO) { list.forEach { a -> if (apps.any { it.pkg == a.pkg }) Root.forceStop(a.pkg) } }
+                busy = null
+                running = emptyList()
+                say("Closed " + list.size + " apps")
+            }
+        }
+    }
+
     // ---------- artwork ----------
 
     fun coverOf(g: GameEntry): File? = data.value.meta[g.id]?.cover?.let { File(it) }?.takeIf { it.exists() }
@@ -464,66 +584,107 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         editMeta(g.id) { it.copy(cover = null) }
     }
 
-    /** Fills in every missing cover of a platform: the preferred scraper first, then the others one by one. */
-    fun autoCovers(systemId: String) {
-        fetchJob?.cancel()
-        fetchJob = viewModelScope.launch {
-            val list = data.value.games[systemId].orEmpty().filter { coverOf(it) == null }.map { named(it) }
-            if (list.isEmpty()) { say("Every game already has a cover"); return@launch }
-            var done = 0
-            var bad = 0
-            var lastErr: String? = null
-            val counts = LinkedHashMap<String, Int>()
-            stoppable = true
-            try {
-                for ((n, g) in list.withIndex()) {
-                    busy = "Artwork " + (n + 1) + " of " + list.size
-                    val r = findAndSave(g)
-                    if (r.source != null) { done++; counts[r.source] = (counts[r.source] ?: 0) + 1; bad = 0 }
-                    else if (!r.answered) { bad++; lastErr = r.error; if (bad >= 4) break }
-                    else bad = 0
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                say("Stopped. Found $done covers")
-                throw e
-            } finally {
-                busy = null
-                stoppable = false
+    /** Covers for every game of a platform that has none: the preferred scraper first, then the others one by one. Returns how many were found. */
+    private suspend fun coversPass(systemId: String, quiet: Boolean): Int {
+        val list = data.value.games[systemId].orEmpty().filter { coverOf(it) == null }.map { named(it) }
+        if (list.isEmpty()) { if (!quiet) say("Every game already has a cover"); return 0 }
+        var done = 0
+        var bad = 0
+        var lastErr: String? = null
+        val counts = LinkedHashMap<String, Int>()
+        val name = systemCfg(systemId)?.name ?: ""
+        stoppable = true
+        try {
+            for ((n, g) in list.withIndex()) {
+                busy = "Artwork " + name + " " + (n + 1) + " of " + list.size
+                val r = findAndSave(g)
+                if (r.source != null) { done++; counts[r.source] = (counts[r.source] ?: 0) + 1; bad = 0 }
+                else if (!r.answered) { bad++; lastErr = r.error; if (bad >= 4) break }
+                else bad = 0
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            say("Stopped. Found $done covers")
+            throw e
+        } finally {
+            busy = null
+            stoppable = false
+        }
+        if (!quiet) {
             val detail = if (counts.isEmpty()) "" else " (" + counts.entries.joinToString(", ") { it.key + " " + it.value } + ")"
             say(if (bad >= 4 && lastErr != null) "Stopped, every source failed: $lastErr" else "Found $done of ${list.size} covers$detail")
         }
+        return done
     }
 
-    /** Release date, genre, developer, publisher and summary from TheGamesDB for every game of a system that has none yet. */
-    fun fetchDetails(systemId: String) {
-        val key = data.value.settings.gamesDbKey
-        if (key.isBlank()) { say("Details come from TheGamesDB. Enter its API key under Artwork first."); return }
+    /** Fills in every missing cover of a platform. */
+    fun autoCovers(systemId: String) {
         fetchJob?.cancel()
-        fetchJob = viewModelScope.launch {
-            val list = data.value.games[systemId].orEmpty().filter { g -> val m = data.value.meta[g.id]; m?.summary == null && m?.released == null }.map { named(it) }
-            if (list.isEmpty()) { say("Every game already has its details"); return@launch }
-            var done = 0
-            var failed: String? = null
-            stoppable = true
+        fetchJob = viewModelScope.launch { coversPass(systemId, false) }
+    }
+
+    /** Release date, genre, developer, publisher and summary from TheGamesDB for every game of a system that has none yet. Returns how many were found, or -1 without a key. */
+    private suspend fun detailsPass(systemId: String, quiet: Boolean): Int {
+        val key = data.value.settings.gamesDbKey
+        if (key.isBlank()) { if (!quiet) say("Details come from TheGamesDB. Enter its API key under Artwork first."); return -1 }
+        val list = data.value.games[systemId].orEmpty().filter { g -> val m = data.value.meta[g.id]; m?.summary == null && m?.released == null }.map { named(it) }
+        if (list.isEmpty()) { if (!quiet) say("Every game already has its details"); return 0 }
+        var done = 0
+        var failed: String? = null
+        val name = systemCfg(systemId)?.name ?: ""
+        stoppable = true
+        try {
+            for ((n, g) in list.withIndex()) {
+                busy = "Details " + name + " " + (n + 1) + " of " + list.size
+                val r = withContext(Dispatchers.IO) { runCatching { Scrapers.TheGamesDb.details(g.title, key) } }
+                if (r.isFailure) { failed = r.exceptionOrNull()?.message; break }
+                val info = r.getOrNull() ?: continue
+                editMeta(g.id) { it.copy(released = info.released, genre = info.genre, developer = info.developer, publisher = info.publisher, summary = info.summary) }
+                done++
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            say("Stopped. Found details for $done games")
+            throw e
+        } finally {
+            busy = null
+            stoppable = false
+        }
+        if (!quiet) say(failed?.let { "Stopped: $it" } ?: "Found details for $done games")
+        return done
+    }
+
+    fun fetchDetails(systemId: String) {
+        fetchJob?.cancel()
+        fetchJob = viewModelScope.launch { detailsPass(systemId, false) }
+    }
+
+    /**
+     * Fetches covers, then details (when a TheGamesDB key is set), for a platform in the background, one platform after the other.
+     * Used when a platform is set up. The player can stop it with B.
+     */
+    fun queueScrape(systemId: String) {
+        if (!data.value.settings.autoCover) return
+        if (systemId !in scrapeQueue) scrapeQueue.addLast(systemId)
+        if (scrapeJob?.isActive == true) return
+        val job = viewModelScope.launch {
+            var covers = 0
+            var details = 0
+            var noKey = false
             try {
-                for ((n, g) in list.withIndex()) {
-                    busy = "Details " + (n + 1) + " of " + list.size
-                    val r = withContext(Dispatchers.IO) { runCatching { Scrapers.TheGamesDb.details(g.title, key) } }
-                    if (r.isFailure) { failed = r.exceptionOrNull()?.message; break }
-                    val info = r.getOrNull() ?: continue
-                    editMeta(g.id) { it.copy(released = info.released, genre = info.genre, developer = info.developer, publisher = info.publisher, summary = info.summary) }
-                    done++
+                while (scrapeQueue.isNotEmpty()) {
+                    val id = scrapeQueue.removeFirst()
+                    if (systemCfg(id) == null) continue
+                    covers += coversPass(id, true)
+                    val n = detailsPass(id, true)
+                    if (n < 0) noKey = true else details += n
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
-                say("Stopped. Found details for $done games")
+                scrapeQueue.clear()
                 throw e
-            } finally {
-                busy = null
-                stoppable = false
             }
-            say(failed?.let { "Stopped: $it" } ?: "Found details for $done games")
+            say("Artwork done: $covers covers" + if (details > 0) ", details for $details games" else if (noKey) ". Add a TheGamesDB key under Artwork for game details" else "")
         }
+        scrapeJob = job
+        fetchJob = job
     }
 
     /** Opens the dialog that waits for the player to press the button that should confirm. */
@@ -673,6 +834,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         append("Android ").append(Build.VERSION.RELEASE).append(" / ").append(Build.MODEL).append('\n')
         append("All files access: ").append(if (hasStorageAccess()) "yes" else "no").append('\n')
         append("Home app: ").append(if (isHome()) "yes" else "no").append('\n')
+        append("Root: ").append(if (!rootAvailable) "no su found" else if (data.value.settings.rootGranted) "granted" else "not asked").append('\n')
         data.value.systems.forEach { s ->
             val e = allEmulators().find { it.id == s.emulatorId }
             append(s.name).append(": ").append(e?.name ?: "none").append(if (e != null && isInstalled(e)) " (installed)" else " (missing)")
@@ -688,8 +850,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun finishFirstRun() {
         set { it.copy(firstRunDone = true) }
-        stack = listOf(Screen.Platforms)
-        viewModelScope.launch { scanAll() }
+        stack = homeStack()
+        viewModelScope.launch {
+            scanAll()
+            data.value.systems.forEach { queueScrape(it.id) }
+        }
     }
 }
 

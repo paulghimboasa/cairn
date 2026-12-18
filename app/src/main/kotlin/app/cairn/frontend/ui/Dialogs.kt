@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -80,7 +81,7 @@ fun DialogHost(vm: AppViewModel) {
     }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.dialog = null },
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (dlg is Dlg.SetupSystem) vm.cancelSetup(dlg.systemId) else vm.dialog = null },
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -104,6 +105,7 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.Info -> InfoDialog(vm, dlg)
                 is Dlg.LaunchMethod -> LaunchMethodDialog(vm, dlg)
                 is Dlg.LaunchHelp -> LaunchHelpDialog(vm, dlg)
+                is Dlg.Pick -> PickDialog(vm, dlg)
                 is Dlg.AddPcGame -> TextDialog(vm, "Add a PC game (title,steam app id)", "", false, false) { v ->
                     val title = v.substringBefore(',').trim()
                     val id = v.substringAfter(',', "").trim()
@@ -170,6 +172,21 @@ private fun LaunchMethodDialog(vm: AppViewModel, m: Dlg.LaunchMethod) {
     }
     Spacer(Modifier.height(10.dp))
     CButton("Close", { vm.dialog = null })
+}
+
+/** The drop-down list: the current entry has the focus, A picks, B closes. */
+@Composable
+private fun PickDialog(vm: AppViewModel, pick: Dlg.Pick) {
+    val fr = rememberAutoFocus()
+    DTitle(pick.title)
+    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+        itemsIndexed(pick.options) { i, name ->
+            SettingRow(name, null, if (i == pick.selected) "✓" else null, if (i == pick.selected.coerceIn(0, pick.options.lastIndex)) Modifier.focusRequester(fr) else Modifier) {
+                vm.dialog = null
+                pick.onPick(i)
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -281,7 +298,10 @@ private fun AddSystemDialog(vm: AppViewModel) {
     CButton("Close", { vm.dialog = null })
 }
 
-/** Shown right after a platform is added: pick the ROM folder and the emulator in one place. */
+/**
+ * Shown right after a platform is added: pick the ROM folder and the emulator in one place.
+ * OK keeps the platform and starts fetching artwork, Cancel (or B) forgets it again.
+ */
 @Composable
 private fun SetupSystemDialog(vm: AppViewModel, id: String) {
     val d by vm.data.collectAsState()
@@ -292,13 +312,13 @@ private fun SetupSystemDialog(vm: AppViewModel, id: String) {
     val isPc = id == "pc"
     val folderOk = sys.folder.isNotBlank() && java.io.File(sys.folder).let { it.isDirectory && it.canRead() }
     DTitle("Set up " + sys.name)
-    LazyColumn(Modifier.heightIn(max = 340.dp)) {
+    LazyColumn(Modifier.heightIn(max = 300.dp)) {
         item { SectionTitle(if (isPc) "GameNative export folder" else "Where are the games?") }
         item {
             SettingRow(
                 if (sys.folder.isBlank()) "Choose a folder" else sys.folder,
-                if (isPc) "The folder GameNative's frontend export writes to" else if (folderOk) "Found automatically. Tap to change." else "Pick the folder that holds the " + sys.name + " games",
-                if (folderOk) "OK" else null, Modifier.focusRequester(fr),
+                if (isPc) "The folder GameNative's frontend export writes to" else if (folderOk) "Folder found. Press to change it." else "Pick the folder that holds the " + sys.name + " games",
+                if (folderOk) "✓" else null, Modifier.focusRequester(fr),
             ) {
                 vm.pickFolder?.invoke { path ->
                     vm.updateSystem(id) { it.copy(folder = path) }
@@ -313,9 +333,11 @@ private fun SetupSystemDialog(vm: AppViewModel, id: String) {
         item { SettingRow("More emulators", "Show every emulator Cairn knows") { vm.dialog = Dlg.Emulator(id, null) } }
     }
     Spacer(Modifier.height(12.dp))
+    SubLabel("OK keeps the platform and starts fetching covers in the background. Cancel (B) removes it again.", size = 14, maxLines = 3)
+    Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        CButton("Done", { vm.syncSystem(id); vm.dialog = null }, primary = true)
-        CButton("Cancel", { vm.removeSystem(id); vm.dialog = null }, danger = true)
+        CButton("✓  OK", { vm.finishSetup(id) }, primary = true)
+        CButton("Cancel", { vm.cancelSetup(id) })
     }
 }
 

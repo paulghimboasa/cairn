@@ -42,6 +42,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -74,6 +75,54 @@ import java.io.File
 
 @Composable
 fun PlatformsScreen(vm: AppViewModel) {
+    if (vm.reorderMode) ReorderScreen(vm) else PlatformsNormal(vm)
+}
+
+/** X or A picks a platform up, up and down move it, A drops it, B is done. A finger can use the arrows. */
+@Composable
+private fun ReorderScreen(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    val p = LocalPal.current
+    val fr = rememberAutoFocus()
+    var held by remember { mutableStateOf<String?>(null) }
+    var cur by remember { mutableStateOf<String?>(null) }
+    PadEffect(vm) { if (it == Pad.X) held = if (held == null) cur else null }
+    Frame(
+        "Order of platforms", listOf("X" to "Pick up", "A" to "Drop", "B" to "Done"),
+        trailing = { CButton("Done", { vm.reorderMode = false }, primary = true) },
+    ) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            itemsIndexed(d.systems, key = { _, s -> s.id }) { i, s ->
+                val isHeld = held == s.id
+                FocusBox(
+                    { held = if (isHeld) null else s.id },
+                    (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth().onPreviewKeyEvent { e ->
+                        if (!isHeld) return@onPreviewKeyEvent false
+                        val up = e.key == Key.DirectionUp || e.key == Key.DirectionLeft
+                        val down = e.key == Key.DirectionDown || e.key == Key.DirectionRight
+                        if (!up && !down) return@onPreviewKeyEvent false
+                        if (e.type == KeyEventType.KeyDown) vm.moveSystem(s.id, if (up) -1 else 1)
+                        true
+                    },
+                    background = if (isHeld) p.accent.copy(alpha = 0.28f) else p.surface, onFocus = { cur = s.id },
+                ) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Label((i + 1).toString(), Modifier.width(32.dp), 17, p.sub)
+                        Column(Modifier.weight(1f)) {
+                            Label(s.name, size = 19, weight = FontWeight.Medium)
+                            SubLabel(if (isHeld) "Picked up. Move it with up and down, A drops it" else (d.games[s.id].orEmpty().size.toString() + " games"), maxLines = 1)
+                        }
+                        Label("▲", Modifier.clip(RoundedCornerShape(50)).clickable { vm.moveSystem(s.id, -1) }.padding(horizontal = 14.dp, vertical = 8.dp), 16, p.sub)
+                        Label("▼", Modifier.clip(RoundedCornerShape(50)).clickable { vm.moveSystem(s.id, 1) }.padding(horizontal = 14.dp, vertical = 8.dp), 16, p.sub)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlatformsNormal(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val p = LocalPal.current
     val fr = rememberAutoFocus()
@@ -85,8 +134,8 @@ fun PlatformsScreen(vm: AppViewModel) {
     val last = d.settings.lastGameId?.let { id -> vm.allVisible().find { it.id == id } }
     val tiles = buildList {
         if (last != null) add(Tile("__continue", "Continue", last.title + "  ·  " + (d.systems.find { it.id == last.systemId }?.name ?: ""), null, last))
-        if (rec.isNotEmpty()) add(Tile("__recent", "Recent", rec.size.toString() + " games", null))
-        if (fav.isNotEmpty()) add(Tile("__fav", "Favorites", fav.size.toString() + " games", null))
+        if (rec.isNotEmpty() && d.settings.showRecent) add(Tile("__recent", "Recent", rec.size.toString() + " games", null))
+        if (fav.isNotEmpty() && d.settings.showFavorites) add(Tile("__fav", "Favorites", fav.size.toString() + " games", null))
         d.systems.forEach { s ->
             val emu = Catalog.all(d).find { it.id == s.emulatorId }
             val n = d.games[s.id].orEmpty().count { d.meta[it.id]?.hidden != true }
@@ -100,6 +149,7 @@ fun PlatformsScreen(vm: AppViewModel) {
     PadEffect(vm) {
         when (it) {
             Pad.R1 -> vm.open(Screen.Apps)
+            Pad.L1 -> if (d.settings.rootGranted) vm.openSwitcher()
             Pad.Y -> vm.open(Screen.Search)
             Pad.START -> vm.open(Screen.Settings)
             Pad.SELECT -> vm.set { s -> s.copy(platformGrid = !s.platformGrid) }
@@ -107,9 +157,14 @@ fun PlatformsScreen(vm: AppViewModel) {
         }
     }
 
+    val hints = buildList {
+        add("A" to "Open"); add("B" to "Game launcher"); add("Y" to "Search"); add("R1" to "Apps")
+        if (d.settings.rootGranted) add("L1" to "Switch")
+        add("Select" to "View"); add("Start" to "Settings")
+    }
     Frame(
         "Cairn",
-        listOf("A" to "Open", "Y" to "Search", "R1" to "Apps", "Select" to "View", "Start" to "Settings"),
+        hints,
         headerCenter = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Mark(30.dp)
@@ -120,7 +175,7 @@ fun PlatformsScreen(vm: AppViewModel) {
         hasTrailing = false,
         bar = {
             MainBar(
-                vm, listOf("A" to "Open", "Y" to "Search", "R1" to "Apps", "Select" to "View", "Start" to "Settings"), emptySet(),
+                vm, hints, emptySet(),
                 if (grid) Icons.apps else Icons.list, { vm.set { s -> s.copy(platformGrid = !s.platformGrid) } },
             )
         },
@@ -148,7 +203,7 @@ fun PlatformsScreen(vm: AppViewModel) {
                         }
                     }
                 }
-                item { CButton("Add platform", { vm.dialog = Dlg.AddSystem }) }
+                item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { CButton("Add platform", { vm.dialog = Dlg.AddSystem }); if (d.systems.size > 1) CButton("Reorder", { vm.reorderMode = true }) } }
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -163,7 +218,7 @@ fun PlatformsScreen(vm: AppViewModel) {
                         }
                     }
                 }
-                item { CButton("Add platform", { vm.dialog = Dlg.AddSystem }) }
+                item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { CButton("Add platform", { vm.dialog = Dlg.AddSystem }); if (d.systems.size > 1) CButton("Reorder", { vm.reorderMode = true }) } }
             }
         }
     }
@@ -192,7 +247,9 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
     }
     val cards = d.settings.gameCards && games.isNotEmpty()
     val grid = d.settings.gameGrid && !cards && games.isNotEmpty()
-    val ratio = sys?.artRatio ?: "3:4"
+    // Favorites and Recent mix platforms: grid and cards use one shape, the list keeps each cover's own platform shape
+    val ratio = if (special) d.settings.favCoverShape else (sys?.artRatio ?: "3:4")
+    fun ratioOf(g: GameEntry): String = if (special) (d.systems.find { it.id == g.systemId }?.artRatio ?: "3:4") else ratio
     val reqs = remember { HashMap<Int, FocusRequester>() }
     val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
@@ -292,7 +349,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                 }
             }
         } else if (cards) {
-            GameCards(vm, games, ratio, fi, { fi = it }, reqs, rowState) { i -> scope.launch { focusIdx(i) } }
+            GameCards(vm, games, ratio, special, fi, { fi = it }, reqs, rowState) { i -> scope.launch { focusIdx(i) } }
         } else if (grid) {
             LazyVerticalGrid(
                 GridCells.Adaptive(if (ratio == "16:9") 220.dp else 140.dp), Modifier.fillMaxSize(), state = gridState,
@@ -308,7 +365,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                     ) {
                         // the title only shows on the selected cover, so the grid stays calm
                         Box(Modifier.padding(4.dp).clip(RoundedCornerShape(10.dp))) {
-                            CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.fillMaxWidth())
+                            CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.fillMaxWidth(), uniform = special)
                             if (m?.favorite == true) Label("★", Modifier.align(Alignment.TopEnd).padding(8.dp), 16, Color(0xFFF2D14B))
                             if (fi == i) {
                                 Box(
@@ -333,7 +390,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                         ) {
                             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (compact) {
-                                    CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.height(40.dp))
+                                    CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, ratioOf(g), Modifier.height(40.dp))
                                     Spacer(Modifier.width(12.dp))
                                 }
                                 Column(Modifier.weight(1f)) {
@@ -358,7 +415,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                     val shown = games.getOrNull(fi)
                     if (shown != null) {
                         Box(Modifier.fillMaxHeight().padding(top = 8.dp, bottom = 8.dp, end = sidePad()), contentAlignment = Alignment.TopCenter) {
-                            CoverArt(remember(shown.id, d.meta[shown.id]?.cover) { vm.coverOf(shown) }, shown.title, ratio, Modifier.fillMaxHeight())
+                            CoverArt(remember(shown.id, d.meta[shown.id]?.cover) { vm.coverOf(shown) }, shown.title, ratioOf(shown), Modifier.fillMaxHeight())
                         }
                     }
                 }
@@ -373,7 +430,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
  */
 @Composable
 private fun GameCards(
-    vm: AppViewModel, games: List<GameEntry>, ratio: String, fi: Int, onFi: (Int) -> Unit,
+    vm: AppViewModel, games: List<GameEntry>, ratio: String, uniform: Boolean, fi: Int, onFi: (Int) -> Unit,
     reqs: HashMap<Int, FocusRequester>, rowState: androidx.compose.foundation.lazy.LazyListState, onSelect: (Int) -> Unit,
 ) {
     val d by vm.data.collectAsState()
@@ -420,7 +477,7 @@ private fun GameCards(
                 val x = games.getOrNull(idx) ?: continue
                 val h = cardH * (1f - 0.07f * k)
                 Box(Modifier.align(Alignment.CenterStart).offset(x = off * k).alpha(1f - 0.2f * k).clickable { onSelect(idx) }) {
-                    CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(h))
+                    CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(h), uniform = uniform)
                 }
             }
             FocusBox(
@@ -438,7 +495,7 @@ private fun GameCards(
                     },
                 RoundedCornerShape(10.dp), onLongClick = { vm.dialog = Dlg.GameMenu(g) },
             ) {
-                CoverArt(remember(g.id, m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.height(cardH))
+                CoverArt(remember(g.id, m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.height(cardH), uniform = uniform)
             }
         }
     }
@@ -558,14 +615,21 @@ fun SearchScreen(vm: AppViewModel) {
     val p = LocalPal.current
     val results = remember(vm.query, d) { vm.search(vm.query) }
     val fr = rememberAutoFocus()
-    val keyRows = listOf("ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ0123", "456789-'.&")
+    var shift by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf<GameEntry?>(null) }
+    // a full QWERTY: letters, digits and every symbol key, each with its shifted partner
+    val plain = listOf("1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,./", "-=[]\\'`")
+    val shifted = listOf("!@#$%^&*()", "QWERTYUIOP", "ASDFGHJKL:", "ZXCVBNM<>?", "_+{}|\"~")
+    val keyRows = if (shift) shifted else plain
+    fun type(c: Char) { vm.query += c; shift = false }
 
     // the search starts empty every time
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.query = "" } }
+    DisposableEffect(Unit) { onDispose { vm.query = "" } }
     PadEffect(vm) {
         when (it) {
             Pad.X -> { vm.query = vm.query.dropLast(1) }
             Pad.Y -> { if (vm.query.isNotEmpty()) vm.query += " " }
+            Pad.L1 -> shift = !shift
             Pad.SELECT -> { vm.query = "" }
             else -> {}
         }
@@ -585,8 +649,12 @@ fun SearchScreen(vm: AppViewModel) {
                 groups.forEach { (sid, list) ->
                     item(key = "h-$sid") { SectionTitle((d.systems.find { it.id == sid }?.name ?: sid) + "  ·  " + list.size) }
                     itemsIndexed(list, key = { _, g -> g.id }) { _, g ->
-                        FocusBox({ vm.play(g) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onLongClick = { vm.dialog = Dlg.GameMenu(g) }) {
+                        FocusBox({ vm.play(g) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { focused = g }, onLongClick = { vm.dialog = Dlg.GameMenu(g) }) {
                             Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (compact) {
+                                    CoverArt(remember(d.meta[g.id]?.cover) { vm.coverOf(g) }, g.title, d.systems.find { it.id == g.systemId }?.artRatio ?: "3:4", Modifier.height(40.dp))
+                                    Spacer(Modifier.width(12.dp))
+                                }
                                 Label(g.title, Modifier.weight(1f), 18)
                             }
                         }
@@ -596,7 +664,7 @@ fun SearchScreen(vm: AppViewModel) {
         }
     }
 
-    Frame("Search", if (compact) listOf("A" to "Play", "B" to "Back") else listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "Select" to "Clear", "B" to "Back")) {
+    Frame("Search", if (compact) listOf("A" to "Play", "B" to "Back") else listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "L1" to "Shift", "Select" to "Clear", "B" to "Back")) {
         if (compact) {
             // on a phone the system keyboard is the better tool
             LaunchedEffect(Unit) { delay(150); runCatching { field.requestFocus() } }
@@ -619,7 +687,7 @@ fun SearchScreen(vm: AppViewModel) {
                 Column(Modifier.width(470.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.weight(1f).lift(2.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
-                            Label(if (vm.query.isEmpty()) "Type a title" else vm.query, size = 20, color = if (vm.query.isEmpty()) p.sub else p.text)
+                            Label(if (vm.query.isEmpty()) "Type a title" else vm.query, size = 20, color = if (vm.query.isEmpty()) p.sub else p.text, maxLines = 1)
                         }
                         CButton("Delete", { vm.query = vm.query.dropLast(1) })
                     }
@@ -627,18 +695,32 @@ fun SearchScreen(vm: AppViewModel) {
                     keyRows.forEachIndexed { r, row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 4.dp)) {
                             row.forEachIndexed { c, ch ->
-                                FocusBox({ vm.query += ch.lowercaseChar() }, (if (r == 0 && c == 0) Modifier.focusRequester(fr) else Modifier).size(42.dp), RoundedCornerShape(10.dp), background = p.surface) {
+                                FocusBox({ type(ch) }, (if (r == 0 && c == 0) Modifier.focusRequester(fr) else Modifier).size(42.dp), RoundedCornerShape(10.dp), background = p.surface) {
                                     Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) { Label(ch.toString(), size = 17) }
                                 }
                             }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CButton("Shift", { shift = !shift }, primary = shift)
                         CButton("Space", { vm.query += " " })
                         CButton("Clear", { vm.query = "" })
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) { results2(Modifier.fillMaxSize()) }
+                // the cover of the highlighted result
+                val shown = focused?.takeIf { f -> results.any { it.id == f.id } }
+                if (shown != null) {
+                    Column(Modifier.width(170.dp).fillMaxHeight().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        CoverArt(
+                            remember(shown.id, d.meta[shown.id]?.cover) { vm.coverOf(shown) }, shown.title,
+                            d.systems.find { it.id == shown.systemId }?.artRatio ?: "3:4", Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Label(shown.title, size = 15, maxLines = 3, weight = FontWeight.Medium)
+                        SubLabel(d.systems.find { it.id == shown.systemId }?.name ?: "", maxLines = 1)
+                    }
+                }
             }
         }
     }
@@ -832,7 +914,7 @@ fun FirstRunScreen(vm: AppViewModel) {
     }
     Frame("Welcome", listOf("A" to "Select")) {
         Column(Modifier.fillMaxSize().padding(horizontal = if (LocalCompact.current) 24.dp else 56.dp), verticalArrangement = Arrangement.Center) {
-            Label("Step " + (step + 1) + " of 5", size = 14, color = LocalPal.current.sub)
+            Label("Step " + (if (step == 5 && !vm.rootAvailable) 5 else step + 1) + " of " + (if (vm.rootAvailable) 6 else 5), size = 14, color = LocalPal.current.sub)
             Spacer(Modifier.height(8.dp))
             when (step) {
                 0 -> {
@@ -844,7 +926,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                 1 -> {
                     Label("Allow access to your files", size = 26, weight = FontWeight.SemiBold)
                     SubLabel("Cairn needs the \"All files\" permission to read your ROM folders. Nothing is uploaded.", Modifier.padding(vertical = 8.dp), 17, 3)
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!access) CButton("Open the permission screen", { vm.requestStorageAccess() }, Modifier.focusRequester(fr), primary = true)
                         else { Pill("Allowed", true); CButton("Next", { step = 2 }, Modifier.focusRequester(fr), primary = true) }
                         if (!access) CButton("Skip for now", { step = 2 })
@@ -856,7 +938,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                     if (d.settings.romRoot.isNotBlank()) {
                         SubLabel(d.settings.romRoot + "  ·  " + d.systems.size + " platforms", Modifier.padding(bottom = 8.dp), 15, 2)
                     }
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CButton(if (d.settings.romRoot.isBlank()) "Choose folder" else "Choose another", {
                             vm.pickFolder?.invoke { path ->
                                 vm.set { it.copy(romRoot = path) }
@@ -871,18 +953,27 @@ fun FirstRunScreen(vm: AppViewModel) {
                     Label("Where should artwork come from?", size = 26, weight = FontWeight.SemiBold)
                     SubLabel("Libretro works without an account. The others need a free key. If the preferred source finds nothing, Cairn tries the next one. You can change this later under Settings, Artwork.", Modifier.padding(vertical = 8.dp), 16, 4)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                        ChoiceRow("Preferred scraper", null, names, d.settings.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } }
+                        DropRow(vm, "Preferred scraper", null, names, d.settings.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } }
                         app.cairn.frontend.ui.keyRows(vm, d.settings).forEach { r -> SettingRow(r.title, r.sub, r.state) { r.edit() } }
                     }
                     Spacer(Modifier.height(8.dp))
-                    CButton("Next", { step = 4 }, Modifier.focusRequester(fr), primary = true)
+                    CButton("Next", { step = if (vm.rootAvailable) 4 else 5 }, Modifier.focusRequester(fr), primary = true)
+                }
+                4 -> {
+                    Label("Root access (optional)", size = 26, weight = FontWeight.SemiBold)
+                    SubLabel("Cairn can list your running apps and close them from a Switch button, which helps with a controller. This needs root. Cairn asks only when you press the button below, and uses root for nothing else.", Modifier.padding(vertical = 8.dp), 17, 5)
+                    if (d.settings.rootGranted) Pill("Granted. The Switch button is on.", true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!d.settings.rootGranted) CButton("Grant root", { vm.requestRoot { step = 5 } }, Modifier.focusRequester(fr), primary = true)
+                        CButton(if (d.settings.rootGranted) "Next" else "Skip", { step = 5 }, if (d.settings.rootGranted) Modifier.focusRequester(fr) else Modifier, primary = d.settings.rootGranted)
+                    }
                 }
                 else -> {
                     Label("Make it yours", size = 26, weight = FontWeight.SemiBold)
                     SubLabel("Pick a look. The rest is in Settings.", Modifier.padding(vertical = 8.dp), 17, 2)
                     Segmented(listOf("Light", "Dark", "AMOLED", "System"), d.settings.theme.ordinal, { i -> vm.set { it.copy(theme = app.cairn.frontend.ThemeMode.values()[i]) } }, focus = fr)
                     Spacer(Modifier.height(14.dp))
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CButton("Finish", { vm.finishFirstRun() }, primary = true)
                         CButton("Use Cairn as home app", { vm.openHomeSettings() })
                     }

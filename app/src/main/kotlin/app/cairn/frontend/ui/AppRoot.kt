@@ -80,6 +80,7 @@ private fun ScreenSwitch(vm: AppViewModel, s: Screen) {
         is Screen.Games -> GamesScreen(vm, s)
         is Screen.Apps -> AppsScreen(vm)
         is Screen.Search -> SearchScreen(vm)
+        is Screen.Switcher -> SwitcherScreen(vm)
         is Screen.Settings -> SettingsScreen(vm)
         is Screen.SystemEdit -> SystemEditScreen(vm, s.systemId)
         is Screen.LaunchEdit -> LaunchEditScreen(vm, s.systemId)

@@ -227,6 +227,17 @@ fun ChoiceRow(title: String, sub: String? = null, options: List<String>, index: 
     SettingRow(title, sub, options.getOrElse(index) { "" }) { onChange((index + 1) % options.size) }
 }
 
+/** A row that opens a list to pick from, like a drop-down. A opens it, A on an entry picks it. */
+@Composable
+fun DropRow(
+    vm: app.cairn.frontend.AppViewModel, title: String, sub: String? = null, options: List<String>, index: Int,
+    modifier: Modifier = Modifier, onChange: (Int) -> Unit,
+) {
+    SettingRow(title, sub, options.getOrElse(index) { "" }, modifier) {
+        vm.dialog = app.cairn.frontend.Dlg.Pick(title, options, index, onChange)
+    }
+}
+
 @Composable
 fun Segmented(
     options: List<String>, index: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier,

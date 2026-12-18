@@ -122,8 +122,16 @@ data class Settings(
     val haptics: Boolean = true,
     val sounds: Boolean = false,
     val animations: Boolean = true,
-    /** 0 platforms, 1 last platform, 2 continue. */
+    /** Old setting, no longer used. See [startScreen]. */
     val openAt: Int = 0,
+    /** 0 platform chooser, 1 game launcher. B switches between the two. */
+    val startScreen: Int = 0,
+    val showFavorites: Boolean = true,
+    val showRecent: Boolean = true,
+    /** One shape for the covers of Favorites and Recent in the grid and card views. */
+    val favCoverShape: String = "2:3",
+    /** True once the player allowed root for Cairn. Cairn never asks for root on its own. */
+    val rootGranted: Boolean = false,
     val returnToGame: Boolean = true,
     val perGameEmulator: Boolean = true,
     /** 0 SteamGridDB, 1 ScreenScraper, 2 TheGamesDB, 3 Libretro, 4 IGDB. */

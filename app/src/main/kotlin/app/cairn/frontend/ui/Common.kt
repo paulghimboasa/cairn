@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,15 +62,29 @@ fun ratioValue(r: String): Float {
     return if (h == 0f) 0.75f else w / h
 }
 
+/**
+ * A cover in a box of the given shape. With [uniform] the box shape wins over the picture: portrait pictures are cropped to fill it,
+ * wide and square ones are fitted inside so nothing important is cut off.
+ */
 @Composable
-fun CoverArt(file: File?, title: String, ratio: String, modifier: Modifier = Modifier) {
+fun CoverArt(file: File?, title: String, ratio: String, modifier: Modifier = Modifier, uniform: Boolean = false) {
     val p = LocalPal.current
+    var imgRatio by remember(file) { androidx.compose.runtime.mutableFloatStateOf(0f) }
     Box(
         modifier.aspectRatio(ratioValue(ratio)).lift(3.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).background(p.surface2),
         contentAlignment = Alignment.Center,
     ) {
         if (file != null) {
-            AsyncImage(model = file, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            val fit = uniform && imgRatio > 0.95f && kotlin.math.abs(imgRatio - ratioValue(ratio)) > 0.12f
+            AsyncImage(
+                model = file, contentDescription = title,
+                contentScale = if (fit) ContentScale.Fit else ContentScale.Crop,
+                onSuccess = { st ->
+                    val sz = st.painter.intrinsicSize
+                    if (sz.width > 0f && sz.height > 0f && sz.width.isFinite() && sz.height.isFinite()) imgRatio = sz.width / sz.height
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
         } else {
             Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Label(title.take(1).uppercase(), size = 30, color = p.accent, weight = FontWeight.SemiBold)

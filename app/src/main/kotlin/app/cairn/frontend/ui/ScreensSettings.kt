@@ -152,8 +152,19 @@ private fun LayoutPage(vm: AppViewModel) {
         item { ChoiceRow("Interface size", "Scales everything together", listOf("Small", "Default", "Large"), s.uiSize) { i -> vm.set { x -> x.copy(uiSize = i) } } }
         item { ChoiceRow("Sort games by", null, listOf("Name", "Last played", "Most played"), s.sort) { i -> vm.set { x -> x.copy(sort = i) } } }
         item { ToggleRow("Clean up game names", "Hides tags such as (USA) and [!]", s.cleanNames) { v -> vm.set { x -> x.copy(cleanNames = v) }; vm.rescan() } }
-        item { SectionTitle("Start") }
-        item { ChoiceRow("Open at", null, listOf("Platforms", "Last platform"), s.openAt.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(openAt = i) } } }
+        item { SectionTitle("Platform list") }
+        item { ToggleRow("Show Favorites", "The Favorites entry on the platform chooser. Your favorites are kept when it is hidden", s.showFavorites) { v -> vm.set { x -> x.copy(showFavorites = v) } } }
+        item { ToggleRow("Show Recent", "The Recent entry on the platform chooser", s.showRecent) { v -> vm.set { x -> x.copy(showRecent = v) } } }
+        item { SettingRow("Order of platforms", "Also the order of L1 and R1 in a platform", "Change") { vm.reorderMode = true; vm.showPlatforms() } }
+        item {
+            val shapes = listOf("2:3", "3:4", "1:1", "16:9")
+            DropRow(vm, "Favorites and Recent cover shape", "One shape for the grid and card views of these lists. The list view keeps each platform's own shape", shapes, shapes.indexOf(s.favCoverShape).coerceAtLeast(0)) { i -> vm.set { x -> x.copy(favCoverShape = shapes[i]) } }
+        }
+        item { SectionTitle("Start and home") }
+        item {
+            DropRow(vm, "Start screen", "B switches between the two screens. The game launcher shows the last platform you started a game from, or the top platform after Cairn was closed", listOf("Platform chooser", "Game launcher"), s.startScreen.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(startScreen = i) } }
+        }
+        item { SettingRow("Home app", if (vm.isHome()) "Cairn is your home app" else "Make Cairn start when you press Home", "Open") { vm.openHomeSettings() } }
         item { ToggleRow("Return to the last game", "After quitting an emulator the list shows the game you just played", s.returnToGame) { v -> vm.set { x -> x.copy(returnToGame = v) } } }
         item { SectionTitle("Motion") }
         item { ToggleRow("Animations", "Short and simple. Turn off for instant changes", s.animations) { v -> vm.set { x -> x.copy(animations = v) } } }
@@ -275,7 +286,7 @@ private fun ArtworkPage(vm: AppViewModel) {
     val names = app.cairn.frontend.Scrapers.all.map { it.name }
     Page {
         item { SectionTitle("Source") }
-        item { ChoiceRow("Preferred scraper", "Tried first. Press to switch", names, s.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } } }
+        item { DropRow(vm, "Preferred scraper", "Tried first", names, s.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } } }
         item { ToggleRow("Try the other sources too", "If the preferred one finds nothing or fails, the next one is tried, and so on", s.scraperFallback) { v -> vm.set { x -> x.copy(scraperFallback = v) } } }
         item { ToggleRow("Pick covers automatically", "Fill in missing covers without asking", s.autoCover) { v -> vm.set { x -> x.copy(autoCover = v) } } }
         item { SectionTitle("Accounts and keys") }
@@ -361,13 +372,22 @@ private fun ControlsPage(vm: AppViewModel) {
             SettingRow("Button help", "What every button does") {
                 vm.dialog = Dlg.Info(
                     "Button help",
-                    "D-pad or stick: move\nA: select\nB: back\nX: game menu\nY: favorite, or search on the platform list\nL1 / R1: switch platform, or page in settings\nL2 / R2: jump by letter\nSelect: list or grid\nStart: settings",
+                    "D-pad or stick: move\nA: select\nB: back, or switch between the platform chooser and the game launcher\nX: game menu\nY: favorite, or search on the platform list\nL1 / R1: switch platform, or page in settings\nL2 / R2: jump by letter\nSelect: list or grid\nStart: settings",
                 )
             }
         }
         item { SectionTitle("System") }
-        item { SettingRow("Home app", if (vm.isHome()) "Cairn is your home app" else "Make Cairn start when you press Home", "Open") { vm.openHomeSettings() } }
         item { SettingRow("All files access", "Needed to read your ROM folders", if (vm.hasStorageAccess()) "Allowed" else "Not allowed") { vm.requestStorageAccess() } }
+        item {
+            SettingRow(
+                "Root access", "Optional. Adds a Switch button that lists running apps and closes them. Cairn only asks when you press this",
+                if (!vm.rootAvailable) "No root found" else if (s.rootGranted) "Granted" else "Not granted",
+            ) {
+                if (!vm.rootAvailable) vm.say("This device has no su binary")
+                else if (s.rootGranted) vm.dialog = Dlg.Confirm("Turn the Switch button off?", "The button disappears. You can grant root again here at any time.", danger = false) { vm.revokeRootButton() }
+                else vm.requestRoot()
+            }
+        }
     }
 }
 
