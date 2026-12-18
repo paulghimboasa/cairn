@@ -129,9 +129,11 @@ fun PlatformsScreen(vm: AppViewModel) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(tiles) { i, t ->
                     FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), background = p.surface, onLongClick = tileSettings(t)) {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Label(t.name, Modifier.weight(1f), 19, weight = FontWeight.Medium)
-                            SubLabel(t.sub, maxLines = 1)
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Label(t.name, size = 19, weight = FontWeight.Medium)
+                                SubLabel(t.sub, maxLines = 1)
+                            }
                             if (t.ok == false) { Spacer(Modifier.width(10.dp)); Pill("Emulator missing", false) }
                         }
                     }
