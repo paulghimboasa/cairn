@@ -1,4 +1,4 @@
-package app.cairn.frontend.ui
+package app.hearth.home.ui
 
 import android.content.Context
 import android.content.Intent
@@ -27,7 +27,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import app.cairn.frontend.Dlg
+import app.hearth.home.Dlg
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,10 +48,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.cairn.frontend.AppViewModel
-import app.cairn.frontend.Catalog
-import app.cairn.frontend.Screen
-import app.cairn.frontend.SystemCfg
+import app.hearth.home.AppViewModel
+import app.hearth.home.Catalog
+import app.hearth.home.Screen
+import app.hearth.home.SystemCfg
 import kotlinx.coroutines.delay
 import java.util.Date
 
@@ -71,6 +71,9 @@ object Icons {
     val more = listOf("M5 12h.01M12 12h.01M19 12h.01")
     val layers = listOf("M12 4l8 4.5-8 4.5-8-4.5z", "M4 12.5l8 4.5 8-4.5", "M4 16.5l8 4.5 8-4.5")
     val close = listOf("M6 6l12 12M18 6L6 18")
+    val back = listOf("M15 5l-7 7 7 7")
+    /** Two stacked rounded squares: the Apps button. Different from the grid view icon. */
+    val appsStack = listOf("M9 8.5A1.5 1.5 0 0 1 10.5 7h7A1.5 1.5 0 0 1 19 8.5v7a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 9 15.5z", "M15 17v.5A1.5 1.5 0 0 1 13.5 19h-7A1.5 1.5 0 0 1 5 17.5v-7A1.5 1.5 0 0 1 6.5 9H7")
     val battery = listOf("M8.5 4h7a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M10 4V2.5h4V4")
 }
 
@@ -165,68 +168,48 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
 
 class BarAction(val label: String, val icon: List<String>, val onClick: () -> Unit)
 
-@Composable
-private fun BarButton(a: BarAction, labelled: Boolean, modifier: Modifier = Modifier) {
-    val p = LocalPal.current
-    FocusBox(a.onClick, modifier.heightIn(min = 44.dp).widthIn(min = 44.dp), RoundedCornerShape(50), background = p.surface) {
-        Row(Modifier.padding(horizontal = if (labelled) 16.dp else 11.dp).align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SvgIcon(a.icon)
-            if (labelled) Label(a.label, size = 15, weight = FontWeight.Medium)
-        }
-    }
-}
-
-@Composable
-private fun NavButton(a: BarAction, modifier: Modifier) {
-    val p = LocalPal.current
-    FocusBox(a.onClick, modifier.heightIn(min = 56.dp), RoundedCornerShape(16.dp), background = p.surface) {
-        Column(Modifier.align(Alignment.Center).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            SvgIcon(a.icon)
-            Label(a.label, size = 12, color = p.sub)
-        }
-    }
-}
-
 /**
- * The bottom bar. On a wide screen: Apps and Settings, then view and search as icons, then the extras,
- * with the controller hints on the right. On a narrow screen: one row of equal buttons.
+ * The bottom bar. On a wide screen: Apps, the view button, the extras (Platform, Add game), More, then the controller hints.
+ * On a narrow screen the same buttons plus Search sit in one row.
+ * [viewIcon] null means the screen has no view button. Search is in the top row on a wide screen.
  */
 @Composable
 fun MainBar(
     vm: AppViewModel, hints: List<Pair<String, String>>, inert: Set<String>,
-    viewIcon: List<String>, onView: () -> Unit, extras: List<BarAction> = emptyList(),
+    viewIcon: List<String>?, onView: (() -> Unit)?, extras: List<BarAction> = emptyList(),
+    showApps: Boolean = true,
 ) {
-    val p = LocalPal.current
     val compact = LocalCompact.current
-    val apps = BarAction("Apps", Icons.apps) { vm.open(Screen.Apps) }
-    // Settings, the app switcher and Add platform live behind one button
+    val apps = BarAction("Apps", Icons.appsStack) { vm.open(Screen.Apps) }
     val rootNow = vm.data.collectAsState().value.settings.rootGranted
+    // Settings, the app switcher, the view and Add platform live behind one button. The same on every screen.
     val more = BarAction("More", Icons.more) {
         val items = buildList {
-            add("Settings"); if (rootNow) add("Switch apps"); add("Change view"); add("Add platform")
+            add("Settings"); if (rootNow) add("Switch apps"); if (onView != null) add("Change view"); add("Add platform")
         }
         vm.dialog = Dlg.Pick("More", items, -1) { i ->
             when (items[i]) {
                 "Settings" -> vm.open(Screen.Settings)
                 "Switch apps" -> vm.openSwitcher()
-                "Change view" -> onView()
+                "Change view" -> onView?.invoke()
                 else -> vm.dialog = Dlg.AddSystem
             }
         }
     }
-    val view = BarAction("View", viewIcon, onView)
+    val view = if (viewIcon != null && onView != null) BarAction("View", viewIcon, onView) else null
     val search = BarAction("Search", Icons.search) { vm.open(Screen.Search) }
     if (compact) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            (listOf(view, search, apps, more) + extras).forEach { NavButton(it, Modifier.weight(1f)) }
+            listOfNotNull(if (showApps) apps else null, search, view).plus(extras).plus(more).forEach {
+                HButton(it.onClick, Modifier.weight(1f), icon = it.icon, label = it.label, stacked = true, size = 56.dp)
+            }
         }
     } else {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BarButton(apps, true)
-            BarButton(view, false)
-            BarButton(search, false)
-            BarButton(more, false)
-            extras.forEach { BarButton(it, true) }
+            if (showApps) HButton(apps.onClick, icon = apps.icon, label = apps.label)
+            if (view != null) HButton(view.onClick, icon = view.icon)
+            extras.forEach { HButton(it.onClick, icon = it.icon, label = it.label) }
+            HButton(more.onClick, icon = more.icon)
             Spacer(Modifier.weight(1f))
             HintItems(hints, inert)
         }

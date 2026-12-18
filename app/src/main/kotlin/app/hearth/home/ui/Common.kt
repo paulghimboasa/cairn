@@ -1,4 +1,4 @@
-package app.cairn.frontend.ui
+package app.hearth.home.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,9 +28,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
-import app.cairn.frontend.AppViewModel
-import app.cairn.frontend.InputBus
-import app.cairn.frontend.Pad
+import app.hearth.home.AppViewModel
+import app.hearth.home.InputBus
+import app.hearth.home.Pad
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import java.io.File
@@ -131,8 +131,8 @@ fun EmptyState(title: String, body: String, content: @Composable () -> Unit = {}
 @Composable
 fun Mark(size: Dp) {
     androidx.compose.foundation.Image(
-        androidx.compose.ui.res.painterResource(app.cairn.frontend.R.drawable.ic_mark),
-        contentDescription = "Cairn",
+        androidx.compose.ui.res.painterResource(app.hearth.home.R.drawable.ic_mark),
+        contentDescription = "Hearth",
         modifier = Modifier.size(size),
     )
 }

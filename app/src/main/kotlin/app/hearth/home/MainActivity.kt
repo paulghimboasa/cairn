@@ -1,4 +1,4 @@
-package app.cairn.frontend
+package app.hearth.home
 
 import android.content.Intent
 import android.net.Uri
@@ -11,7 +11,7 @@ import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import app.cairn.frontend.ui.AppRoot
+import app.hearth.home.ui.AppRoot
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
@@ -42,11 +42,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.refreshApps()
+        vm.resumeScan()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Pressing Home while Cairn is the home app brings the player back to the platform list.
+        // Pressing Home while Hearth is the home app brings the player back to the platform list.
         if (intent.hasCategory(Intent.CATEGORY_HOME)) vm.goHome()
     }
 

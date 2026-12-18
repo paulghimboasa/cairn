@@ -1,4 +1,4 @@
-package app.cairn.frontend.ui
+package app.hearth.home.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +11,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -57,16 +58,16 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.cairn.frontend.AppViewModel
-import app.cairn.frontend.Catalog
-import app.cairn.frontend.Dlg
-import app.cairn.frontend.GameEntry
-import app.cairn.frontend.LaunchEngine
-import app.cairn.frontend.LaunchKind
-import app.cairn.frontend.LaunchSpec
-import app.cairn.frontend.Pad
-import app.cairn.frontend.Screen
-import app.cairn.frontend.Scanner
+import app.hearth.home.AppViewModel
+import app.hearth.home.Catalog
+import app.hearth.home.Dlg
+import app.hearth.home.GameEntry
+import app.hearth.home.LaunchEngine
+import app.hearth.home.LaunchKind
+import app.hearth.home.LaunchSpec
+import app.hearth.home.Pad
+import app.hearth.home.Screen
+import app.hearth.home.Scanner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -148,7 +149,6 @@ private fun PlatformsNormal(vm: AppViewModel) {
 
     PadEffect(vm) {
         when (it) {
-            Pad.R1 -> vm.open(Screen.Apps)
             Pad.L1 -> if (d.settings.rootGranted) vm.openSwitcher()
             Pad.Y -> vm.open(Screen.Search)
             Pad.START -> vm.open(Screen.Settings)
@@ -158,21 +158,22 @@ private fun PlatformsNormal(vm: AppViewModel) {
     }
 
     val hints = buildList {
-        add("A" to "Open"); add("B" to "Game launcher"); add("Y" to "Search"); add("R1" to "Apps")
+        add("A" to "Open"); add("B" to "Library"); add("Y" to "Search")
         if (d.settings.rootGranted) add("L1" to "Switch")
         add("Select" to "View"); add("Start" to "Settings")
     }
     Frame(
-        "Cairn",
+        "Hearth",
         hints,
         headerCenter = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Mark(30.dp)
-                Label("Cairn", size = 26, weight = FontWeight.SemiBold)
+                Label("Hearth", size = 26, weight = FontWeight.SemiBold)
             }
         },
         status = true,
         hasTrailing = false,
+        onSearch = { vm.open(Screen.Search) },
         bar = {
             MainBar(
                 vm, hints, emptySet(),
@@ -180,7 +181,23 @@ private fun PlatformsNormal(vm: AppViewModel) {
             )
         },
     ) {
-        if (tiles.isEmpty()) {
+        if (d.systems.isEmpty()) {
+            // nothing found yet: the folders exist but hold no games, or no folder was chosen
+            EmptyState(
+                "No platforms yet",
+                if (d.settings.romRoot.isBlank()) "Choose the folder that holds your games, or add a platform yourself."
+                else "Copy your games into the platform folders in " + d.settings.romRoot.substringAfter("/storage/").let { "…/" + it.substringAfter('/', it) } + ", then press Rescan. Hearth adds each platform it finds games for.",
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CButton("Rescan", { vm.rescan() }, Modifier.focusRequester(fr), primary = true)
+                    CButton("Add platform", { vm.dialog = Dlg.AddSystem })
+                }
+                Spacer(Modifier.height(4.dp))
+                CButton("Choose another folder", {
+                    vm.pickFolder?.invoke { path -> vm.set { it.copy(romRoot = path) }; vm.rescan() }
+                })
+            }
+        } else if (tiles.isEmpty()) {
             EmptyState("No platforms yet", "Add a platform and point it at the folder with your games.") {
                 CButton("Add a platform", { vm.dialog = Dlg.AddSystem }, Modifier.focusRequester(fr), primary = true)
             }
@@ -266,12 +283,22 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
         runCatching { reqs[i]?.requestFocus() }
     }
 
-    // Start on the game that was played last (when the player wants that), otherwise on the first one.
-    LaunchedEffect(Unit) {
+    // Focus: only the Home button or gesture jumps to the game played last. Everything else (B, search, settings,
+    // switching platform) returns to the game that was focused on this platform before, or to the first one.
+    var restored by remember(s.systemId) { mutableStateOf(false) }
+    LaunchedEffect(vm.homeTick, s.systemId) {
         if (games.isNotEmpty()) {
-            val last = if (d.settings.returnToGame) games.indexOfFirst { it.id == d.settings.lastGameId } else -1
-            focusIdx(if (last > 0) last else 0)
+            val lastId = if (vm.jumpToLast && d.settings.returnToGame) d.settings.lastGameId else null
+            val target = lastId?.let { id -> games.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+                ?: vm.focusMemory[s.systemId]?.let { id -> games.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+                ?: 0
+            vm.jumpToLast = false
+            focusIdx(target)
         }
+        restored = true
+    }
+    LaunchedEffect(fi, restored) {
+        if (restored) games.getOrNull(fi)?.let { vm.focusMemory[s.systemId] = it.id }
     }
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -316,14 +343,18 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
         if (isPc) add(BarAction("Add game", Icons.plus) { vm.dialog = Dlg.AddPcGame })
         if (!special && !s.hidden) add(BarAction("Platform", Icons.platform) { vm.open(Screen.SystemEdit(s.systemId)) })
     }
-    val hints = if (isPc) listOf("A" to "Play", "X" to "Options", "Select" to "View") else listOf("A" to "Play", "X" to "Options", "Y" to "Favorite", "L2/R2" to "A–Z", "Select" to "View")
+    val hints = if (isPc) listOf("A" to "Play", "X" to "Options", "Select" to "View") else buildList {
+        add("A" to "Play"); add("X" to "Options"); add("Y" to "Favorite")
+        // jumping by letter only makes sense in the platform lists, which are sorted by name
+        if (!special && d.settings.sort == 0) add("L2/R2" to "A–Z")
+        add("Select" to "View")
+    }
 
     Frame(
         title,
         hints,
         trailing = {},
-        // these act on the highlighted game, so only a controller can use them. Touch uses a long press instead.
-        inert = setOf("X", "Y", "L2", "R2"),
+        onSearch = { vm.open(Screen.Search) },
         headerCenter = {
             if (!s.hidden && (special || sys != null)) PlatformTabs(vm, d.systems, s.systemId)
             else Label(title, size = 26, weight = FontWeight.SemiBold)
@@ -331,7 +362,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
         status = !compact,
         hasTrailing = false,
         bar = {
-            MainBar(vm, hints, setOf("X", "Y", "L2", "R2"), if (cards) Icons.cards else if (grid) Icons.apps else Icons.list, { vm.cycleGameView() }, extras)
+            MainBar(vm, hints, emptySet(), if (cards) Icons.cards else if (grid) Icons.apps else Icons.list, { vm.cycleGameView() }, extras)
         },
     ) {
         if (games.isEmpty()) {
@@ -501,25 +532,44 @@ private fun GameCards(
         }
     }
 
+    val emuName = vm.emulatorFor(g)?.name
+    val details = listOfNotNull(
+        emuName?.let { "Emulator" to it },
+        regionOf(g.path)?.let { "Region" to it },
+        fileInfo(g.path)?.let { "File" to it },
+        if (g.discs > 1) "Discs" to g.discs.toString() else null,
+    )
+    val fav = m?.favorite == true
+
     if (compact) {
       BoxWithConstraints(Modifier.fillMaxSize()) {
         // a wide cover shape (16:9) gets a lower deck so it fits the width
-        val phoneH = minOf(190.dp, (maxWidth - side * 2 - 66.dp) / ratioValue(ratio)).coerceAtLeast(90.dp)
+        val phoneH = minOf(250.dp, (maxWidth - side * 2 - 66.dp) / ratioValue(ratio)).coerceAtLeast(110.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = 8.dp)) {
             Deck(phoneH, 22.dp, Modifier.align(Alignment.CenterHorizontally))
             Spacer(Modifier.height(14.dp))
             SubLabel((at + 1).toString() + " / " + games.size, size = 13, maxLines = 1)
-            Label(g.title, size = 22, weight = FontWeight.SemiBold, maxLines = 3)
-            if (info.isNotEmpty()) SubLabel(info, Modifier.padding(top = 4.dp), 13, 2)
-            meta.take(4).forEach { (k, v) ->
-                Spacer(Modifier.height(8.dp))
-                Label(k, size = 12, color = p.sub)
-                Label(v, size = 15, maxLines = 2)
+            Label(g.title, size = 22, weight = FontWeight.SemiBold, maxLines = 2)
+            if (info.isNotEmpty()) SubLabel(info, Modifier.padding(top = 2.dp), 13, 2)
+            // an info grid, two columns
+            val grid2 = meta.take(4).chunked(2)
+            grid2.forEach { rowItems ->
+                Row(Modifier.padding(top = 8.dp)) {
+                    rowItems.forEach { (k, v) ->
+                        Column(Modifier.weight(1f)) { Label(k, size = 12, color = p.sub); Label(v, size = 15, maxLines = 1) }
+                    }
+                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
-            if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = 14.dp), 15, p.text.copy(alpha = 0.85f), maxLines = 8)
-            Row(Modifier.padding(top = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CButton("Play", { vm.play(g) }, Modifier.weight(1f), primary = true)
-                CButton("Options", { vm.dialog = Dlg.GameMenu(g) })
+            if (!summary.isNullOrBlank()) {
+                Label(summary, Modifier.padding(top = 12.dp), 15, p.text.copy(alpha = 0.85f), maxLines = 3)
+                Label("More", Modifier.clip(RoundedCornerShape(50)).clickable { vm.dialog = Dlg.Info(g.title, summary) }.padding(vertical = 4.dp), 14, p.accent, FontWeight.SemiBold)
+            }
+            // Play exists only here: a phone held upright has no controller
+            Row(Modifier.padding(top = 14.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                HButton({ vm.play(g) }, Modifier.weight(1f), label = "Play", kind = BtnKind.Primary, size = 48.dp)
+                HButton({ vm.toggleFavorite(g) }, glyph = if (fav) "★" else "☆", size = 48.dp)
+                HButton({ vm.dialog = Dlg.GameMenu(g) }, icon = Icons.more, size = 48.dp)
             }
         }
       }
@@ -538,19 +588,42 @@ private fun GameCards(
                     Label(g.title, size = if (small) 24 else 30, weight = FontWeight.SemiBold, maxLines = 2)
                     if (info.isNotEmpty()) SubLabel(info, Modifier.padding(top = 2.dp), 14, 1)
                     if (meta.isNotEmpty()) {
-                        Spacer(Modifier.height(if (small) 6.dp else 14.dp))
-                        if (small) SubLabel(meta.joinToString("  ·  ") { it.second }, size = 14, maxLines = 1) else MetaColumns(meta)
+                        Spacer(Modifier.height(if (small) 6.dp else 12.dp))
+                        MetaColumns(meta, if (small) 15 else 16)
                     }
-                    if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = if (small) 6.dp else 12.dp), 15, p.text.copy(alpha = 0.85f), maxLines = if (small) 2 else 4)
+                    if (!summary.isNullOrBlank()) {
+                        Label(summary, Modifier.padding(top = if (small) 6.dp else 10.dp), 15, p.text.copy(alpha = 0.85f), maxLines = 4)
+                        Label("More", Modifier.clip(RoundedCornerShape(50)).clickable { vm.dialog = Dlg.Info(g.title, summary) }.padding(vertical = 2.dp), 14, p.accent, FontWeight.SemiBold)
+                    }
                     Spacer(Modifier.weight(1f))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CButton("Play", { vm.play(g) }, primary = true)
-                        CButton("Options", { vm.dialog = Dlg.GameMenu(g) })
+                    if (details.isNotEmpty()) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+                        Spacer(Modifier.height(8.dp))
+                        MetaColumns(details, 15)
                     }
                 }
             }
         }
     }
+}
+
+/** The region from the file name, for example "(USA)" or "(Europe)". Null when the name has none. */
+private fun regionOf(path: String): String? {
+    if (path.startsWith("manual:")) return null
+    val name = File(path).nameWithoutExtension
+    val known = listOf("USA", "Europe", "Japan", "World", "Korea", "China", "Australia", "Brazil", "France", "Germany", "Spain", "Italy", "Asia", "Canada")
+    val found = Regex("\\(([^)]*)\\)").findAll(name).flatMap { it.groupValues[1].split(',').map { x -> x.trim() } }.filter { it in known }.toList()
+    return found.firstOrNull()?.let { if (found.size > 1) found.take(2).joinToString(", ") else it }
+}
+
+/** "SFC · 4 MB": the file type and its size. Null for entries that are not a single file. */
+private fun fileInfo(path: String): String? {
+    if (path.startsWith("manual:")) return null
+    val f = File(path)
+    if (!f.isFile) return null
+    val mb = f.length() / (1024.0 * 1024.0)
+    val size = if (mb >= 1024) String.format("%.1f GB", mb / 1024) else if (mb >= 10) String.format("%.0f MB", mb) else String.format("%.1f MB", mb)
+    return f.extension.uppercase() + "  ·  " + size
 }
 
 // ======================= Apps =======================
@@ -564,7 +637,7 @@ fun AppsScreen(vm: AppViewModel) {
 
     PadEffect(vm) {
         when (it) {
-            Pad.L1 -> vm.back()
+            Pad.Y -> vm.open(Screen.Search)
             Pad.SELECT -> vm.set { x -> x.copy(appsGrid = !x.appsGrid) }
             Pad.START -> vm.open(Screen.Settings)
             else -> {}
@@ -572,12 +645,15 @@ fun AppsScreen(vm: AppViewModel) {
     }
 
     Frame(
-        "Apps", listOf("A" to "Open", "B" to "Back", "L1" to "Platforms", "Select" to "View"),
-        trailing = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CButton(if (grid) "List" else "Grid", { vm.set { x -> x.copy(appsGrid = !x.appsGrid) } })
-                CButton("Home app", { vm.openHomeSettings() })
-            }
+        "Apps", listOf("A" to "Open", "B" to "Back", "Select" to "View"),
+        hasTrailing = false,
+        status = true,
+        onSearch = { vm.open(Screen.Search) },
+        bar = {
+            MainBar(
+                vm, listOf("A" to "Open", "B" to "Back"), emptySet(),
+                if (grid) Icons.apps else Icons.list, { vm.set { x -> x.copy(appsGrid = !x.appsGrid) } }, showApps = false,
+            )
         },
     ) {
         if (grid) {
@@ -690,41 +766,51 @@ fun SearchScreen(vm: AppViewModel) {
             }
         } else {
             Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Column(Modifier.width(470.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.weight(1f).lift(2.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
-                            Label(if (vm.query.isEmpty()) "Type a title" else vm.query, size = 20, color = if (vm.query.isEmpty()) p.sub else p.text, maxLines = 1)
-                        }
-                        CButton("Delete", { vm.query = vm.query.dropLast(1) })
+                Column(Modifier.width(400.dp)) {
+                    Box(Modifier.fillMaxWidth().lift(2.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        Label(if (vm.query.isEmpty()) "Type a title" else vm.query, size = 18, color = if (vm.query.isEmpty()) p.sub else p.text, maxLines = 1)
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
+                    // a compact keyboard: six rows and a button row fit even on a short landscape screen
                     keyRows.forEachIndexed { r, row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(bottom = 3.dp)) {
                             row.forEachIndexed { c, ch ->
-                                FocusBox({ type(ch) }, (if (r == 0 && c == 0) Modifier.focusRequester(fr) else Modifier).size(42.dp), RoundedCornerShape(10.dp), background = p.surface) {
-                                    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) { Label(ch.toString(), size = 17) }
-                                }
+                                HButton({ type(ch) }, (if (r == 0 && c == 0) Modifier.focusRequester(fr) else Modifier), glyph = ch.toString(), size = 33.dp)
                             }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CButton("Shift", { shift = !shift }, primary = shift)
-                        CButton("Space", { vm.query += " " })
-                        CButton("Clear", { vm.query = "" })
+                    Spacer(Modifier.height(1.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        HButton({ shift = !shift }, label = "Shift", kind = if (shift) BtnKind.Primary else BtnKind.Normal, size = 36.dp)
+                        HButton({ vm.query += " " }, label = "Space", size = 36.dp)
+                        HButton({ vm.query = vm.query.dropLast(1) }, label = "Delete", size = 36.dp)
+                        HButton({ vm.query = "" }, label = "Clear", size = 36.dp)
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) { results2(Modifier.fillMaxSize()) }
-                // the cover of the highlighted result
+                // the cover of the highlighted result, with the next matches peeking out below it
                 val shown = focused?.takeIf { f -> results.any { it.id == f.id } }
                 if (shown != null) {
-                    Column(Modifier.width(170.dp).fillMaxHeight().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val at = results.indexOfFirst { it.id == shown.id }
+                    val next = results.drop(at + 1).take(3)
+                    Column(Modifier.width(112.dp).fillMaxHeight().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         CoverArt(
                             remember(shown.id, d.meta[shown.id]?.cover) { vm.coverOf(shown) }, shown.title,
                             d.systems.find { it.id == shown.systemId }?.artRatio ?: "3:4", Modifier.fillMaxWidth(),
                         )
-                        Spacer(Modifier.height(8.dp))
-                        Label(shown.title, size = 15, maxLines = 3, weight = FontWeight.Medium)
-                        SubLabel(d.systems.find { it.id == shown.systemId }?.name ?: "", maxLines = 1)
+                        Spacer(Modifier.height(6.dp))
+                        Label(shown.title, size = 13, maxLines = 2, weight = FontWeight.Medium)
+                        SubLabel(d.systems.find { it.id == shown.systemId }?.name ?: "", maxLines = 1, size = 12)
+                        if (next.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                next.forEachIndexed { k, x ->
+                                    Box(Modifier.weight(1f).alpha(0.75f - 0.2f * k)) {
+                                        CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, d.systems.find { it.id == x.systemId }?.artRatio ?: "3:4", Modifier.fillMaxWidth())
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -796,21 +882,21 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
                     if (emu != null) {
                         val how = when (emu.kind) {
                             LaunchKind.DIRECT -> if (emu.verified) "Starts the game directly" else "Starts the game directly. Not verified on a device yet"
-                            LaunchKind.SHORTCUT -> "Uses home screen shortcuts. Cairn must be the home app"
+                            LaunchKind.SHORTCUT -> "Uses home screen shortcuts. Hearth must be the home app"
                             LaunchKind.LEARNED -> "Uses shortcuts, or one you teach it per game"
                             LaunchKind.OPEN_ONLY -> "Only opens the app"
                         }
                         CheckLine("Launch method", emu.verified, how)
                         if (emu.note.isNotBlank()) SubLabel(emu.note, maxLines = 4)
                     }
-                    if (emu?.id == "retroarch") SubLabel("Cairn cannot see RetroArch's cores. If a game does not start, install the core inside RetroArch.", maxLines = 3)
+                    if (emu?.id == "retroarch") SubLabel("Hearth cannot see RetroArch's cores. If a game does not start, install the core inside RetroArch.", maxLines = 3)
                 }
             }
 
             item { SectionTitle("Danger zone") }
             item {
-                SettingRow("Remove platform", "Games stay on your device. Only Cairn forgets them") {
-                    vm.dialog = Dlg.Confirm("Remove " + sys.name + "?", "Cairn forgets this platform, its covers and favorites. Your files are not touched.") { vm.removeSystem(id) }
+                SettingRow("Remove platform", "Games stay on your device. Only Hearth forgets them") {
+                    vm.dialog = Dlg.Confirm("Remove " + sys.name + "?", "Hearth forgets this platform, its covers and favorites. Your files are not touched.") { vm.removeSystem(id) }
                 }
             }
         }
@@ -849,7 +935,7 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
             }
             item {
                 SubLabel(
-                    "Cairn turns this into an Android intent and starts it. It is never run as a shell command, so only the options listed here are understood.",
+                    "Hearth turns this into an Android intent and starts it. It is never run as a shell command, so only the options listed here are understood.",
                     Modifier.padding(horizontal = 14.dp, vertical = 4.dp), 14, 3,
                 )
             }
@@ -885,7 +971,7 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
                     SettingRow("Add extra", "Key and value, as text") {
                         vm.dialog = Dlg.Text("Extra as key=value", "") { v ->
                             val k = v.substringBefore('=').trim()
-                            if (k.isNotBlank() && v.contains('=')) save(base.copy(extras = base.extras + app.cairn.frontend.Extra(k, v.substringAfter('=').trim())))
+                            if (k.isNotBlank() && v.contains('=')) save(base.copy(extras = base.extras + app.hearth.home.Extra(k, v.substringAfter('=').trim())))
                             else vm.say("Write it as key=value")
                         }
                     }
@@ -928,13 +1014,13 @@ fun FirstRunScreen(vm: AppViewModel) {
             when (step) {
                 0 -> {
                     Mark(64.dp)
-                    Label("Cairn", size = 34, weight = FontWeight.SemiBold)
-                    SubLabel("A quiet launcher for your retro games. It starts your emulators and keeps your library tidy. Games and artwork stay on your device.", Modifier.padding(vertical = 8.dp), 17, 4)
+                    Label("Hearth", size = 34, weight = FontWeight.SemiBold)
+                    SubLabel("Your retro games, gathered in one warm place. Hearth starts your emulators, keeps your library tidy and fetches artwork. Everything stays on your device.", Modifier.padding(vertical = 8.dp), 17, 4)
                     CButton("Start", { step = 1 }, Modifier.focusRequester(fr), primary = true)
                 }
                 1 -> {
                     Label("Allow access to your files", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Cairn needs the \"All files\" permission to read your ROM folders. Nothing is uploaded.", Modifier.padding(vertical = 8.dp), 17, 3)
+                    SubLabel("Hearth needs the \"All files\" permission to read your ROM folders. Nothing is uploaded.", Modifier.padding(vertical = 8.dp), 17, 3)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!access) CButton("Open the permission screen", { vm.requestStorageAccess() }, Modifier.focusRequester(fr), primary = true)
                         else { Pill("Allowed", true); CButton("Next", { step = 2 }, Modifier.focusRequester(fr), primary = true) }
@@ -943,34 +1029,38 @@ fun FirstRunScreen(vm: AppViewModel) {
                 }
                 2 -> {
                     Label("Where are your games?", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Pick the folder that holds one folder per platform, for example Roms/snes. Cairn adds the platforms it finds. You can change everything later.", Modifier.padding(vertical = 8.dp), 17, 4)
+                    SubLabel("Pick the folder that holds one folder per platform, for example Roms/snes. Hearth adds a platform when its folder holds games. You can change everything later. No folder yet? Hearth can create one for you.", Modifier.padding(vertical = 8.dp), 16, 4)
                     if (d.settings.romRoot.isNotBlank()) {
-                        SubLabel(d.settings.romRoot + "  ·  " + d.systems.size + " platforms", Modifier.padding(bottom = 8.dp), 15, 2)
+                        SubLabel(
+                            d.settings.romRoot + "  ·  " + if (d.systems.isEmpty()) "folders ready, no games yet" else d.systems.size.toString() + " platforms",
+                            Modifier.padding(bottom = 8.dp), 15, 2,
+                        )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CButton(if (d.settings.romRoot.isBlank()) "Choose folder" else "Choose another", {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CButton(if (d.settings.romRoot.isBlank()) "Choose a folder" else "Choose another", {
                             vm.pickFolder?.invoke { path ->
                                 vm.set { it.copy(romRoot = path) }
-                                Catalog.systems.forEach { def -> if (Scanner.findFolder(path, def) != null) vm.addSystem(def) }
+                                vm.rescan()
                             }
                         }, Modifier.focusRequester(fr), primary = d.settings.romRoot.isBlank())
+                        CButton("Create a Hearth folder", { vm.dialog = Dlg.CreateFolder })
                         CButton("Next", { step = 3 }, primary = d.settings.romRoot.isNotBlank())
                     }
                 }
                 3 -> {
-                    val names = app.cairn.frontend.Scrapers.all.map { it.name }
+                    val names = app.hearth.home.Scrapers.all.map { it.name }
                     Label("Where should artwork come from?", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Libretro works without an account. The others need a free key. If the preferred source finds nothing, Cairn tries the next one. You can change this later under Settings, Artwork.", Modifier.padding(vertical = 8.dp), 16, 4)
+                    SubLabel("Libretro works without an account. The others need a free key. If the preferred source finds nothing, Hearth tries the next one. You can change this later under Settings, Artwork.", Modifier.padding(vertical = 8.dp), 16, 4)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         DropRow(vm, "Preferred scraper", null, names, d.settings.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } }
-                        app.cairn.frontend.ui.keyRows(vm, d.settings).forEach { r -> SettingRow(r.title, r.sub, r.state) { r.edit() } }
+                        app.hearth.home.ui.keyRows(vm, d.settings).forEach { r -> SettingRow(r.title, r.sub, r.state) { r.edit() } }
                     }
                     Spacer(Modifier.height(8.dp))
                     CButton("Next", { step = if (vm.rootAvailable) 4 else 5 }, Modifier.focusRequester(fr), primary = true)
                 }
                 4 -> {
                     Label("Root access (optional)", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Cairn can list your running apps and close them from a Switch button, which helps with a controller. This needs root. Cairn asks only when you press the button below, and uses root for nothing else.", Modifier.padding(vertical = 8.dp), 17, 5)
+                    SubLabel("Hearth can list your running apps and close them from a Switch button, which helps with a controller. This needs root. Hearth asks only when you press the button below, and uses root for nothing else.", Modifier.padding(vertical = 8.dp), 17, 5)
                     if (d.settings.rootGranted) Pill("Granted. The Switch button is on.", true)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!d.settings.rootGranted) CButton("Grant root", { vm.requestRoot { step = 5 } }, Modifier.focusRequester(fr), primary = true)
@@ -978,13 +1068,23 @@ fun FirstRunScreen(vm: AppViewModel) {
                     }
                 }
                 else -> {
-                    Label("Make it yours", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Pick a look. The rest is in Settings.", Modifier.padding(vertical = 8.dp), 17, 2)
-                    Segmented(listOf("Light", "Dark", "AMOLED", "System"), d.settings.theme.ordinal, { i -> vm.set { it.copy(theme = app.cairn.frontend.ThemeMode.values()[i]) } }, focus = fr)
-                    Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CButton("Finish", { vm.finishFirstRun() }, primary = true)
-                        CButton("Use Cairn as home app", { vm.openHomeSettings() })
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Label("Make it yours", size = 26, weight = FontWeight.SemiBold)
+                            SubLabel("Pick a look. The rest is in Settings.", Modifier.padding(vertical = 8.dp), 17, 2)
+                            Segmented(listOf("Light", "Dark", "AMOLED", "System"), d.settings.theme.ordinal, { i -> vm.set { it.copy(theme = app.hearth.home.ThemeMode.values()[i]) } }, focus = fr)
+                            Spacer(Modifier.height(14.dp))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CButton("Finish", { vm.finishFirstRun() }, primary = true)
+                                CButton("Use Hearth as home app", { vm.openHomeSettings() })
+                            }
+                        }
+                        // the logo stands on its own, without a backdrop
+                        if (!LocalCompact.current) {
+                            Spacer(Modifier.width(24.dp))
+                            Mark(190.dp)
+                            Spacer(Modifier.width(12.dp))
+                        }
                     }
                 }
             }

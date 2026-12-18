@@ -1,4 +1,4 @@
-package app.cairn.frontend.ui
+package app.hearth.home.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,17 +33,17 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.cairn.frontend.AppViewModel
-import app.cairn.frontend.Backup
-import app.cairn.frontend.BuildConfig
-import app.cairn.frontend.Catalog
-import app.cairn.frontend.Dlg
-import app.cairn.frontend.EmulatorDef
-import app.cairn.frontend.LaunchKind
-import app.cairn.frontend.Pad
-import app.cairn.frontend.Screen
-import app.cairn.frontend.ThemeMode
-import app.cairn.frontend.Updater
+import app.hearth.home.AppViewModel
+import app.hearth.home.Backup
+import app.hearth.home.BuildConfig
+import app.hearth.home.Catalog
+import app.hearth.home.Dlg
+import app.hearth.home.EmulatorDef
+import app.hearth.home.LaunchKind
+import app.hearth.home.Pad
+import app.hearth.home.Screen
+import app.hearth.home.ThemeMode
+import app.hearth.home.Updater
 
 private val groups = listOf(
     "Look" to listOf("Appearance", "Layout"),
@@ -88,7 +88,9 @@ fun SettingsScreen(vm: AppViewModel) {
                             (if (idx == page) Modifier.focusRequester(fr) else Modifier).fillMaxWidth().heightIn(min = 48.dp),
                             selected = !compact && idx == page,
                             onFocus = {
-                                if (idx != page && !compact && System.currentTimeMillis() - bodyLost[0] < 400) {
+                                val now = System.currentTimeMillis()
+                                // a dialog (drop-down, slider...) that just closed hands the focus back: it must not switch the page
+                                if (idx != page && !compact && (now - bodyLost[0] < 400 || vm.dialog != null || now - vm.dialogClosedAt < 900)) {
                                     // focus was pushed out of the page: take it back to the selected entry
                                     bodyLost[0] = 0
                                     runCatching { fr.requestFocus() }
@@ -166,7 +168,10 @@ private fun LayoutPage(vm: AppViewModel) {
         item {
             DropRow(vm, "Game screen style", "Classic shows lists, grids and cards. Showcase shows a large background picture and a row of covers. Showcase looks best with a SteamGridDB key", listOf("Classic", "Showcase"), s.gameStyle.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(gameStyle = i) } }
         }
-        item { ToggleRow("Open game page first", "A on a game opens its page. Turn off to start the game directly. Hold A for the game menu", s.gamePageFirst) { v -> vm.set { x -> x.copy(gamePageFirst = v) } } }
+        if (s.gameStyle == 1) {
+            item { SectionTitle("Showcase") }
+            item { ToggleRow("Open game page first", "A on a game opens its page. Turn off to start the game directly. Hold A for the game menu. Classic always starts the game", s.gamePageFirst) { v -> vm.set { x -> x.copy(gamePageFirst = v) } } }
+        }
         item { SectionTitle("Size and order") }
         item { ChoiceRow("Interface size", "Scales everything together", listOf("Small", "Default", "Large"), s.uiSize) { i -> vm.set { x -> x.copy(uiSize = i) } } }
         item { ChoiceRow("Sort games by", null, listOf("Name", "Last played", "Most played"), s.sort) { i -> vm.set { x -> x.copy(sort = i) } } }
@@ -181,10 +186,10 @@ private fun LayoutPage(vm: AppViewModel) {
         }
         item { SectionTitle("Start and home") }
         item {
-            DropRow(vm, "Start screen", "B switches between the two screens. The game launcher shows the last platform you started a game from, or the top platform after Cairn was closed", listOf("Platform chooser", "Game launcher"), s.startScreen.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(startScreen = i) } }
+            DropRow(vm, "Start screen", "B switches between the two screens. The Library shows the last platform you started a game from, or the top platform after Hearth was closed", listOf("Systems", "Library"), s.startScreen.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(startScreen = i) } }
         }
-        item { SettingRow("Home app", if (vm.isHome()) "Cairn is your home app" else "Make Cairn start when you press Home", "Open") { vm.openHomeSettings() } }
-        item { ToggleRow("Return to the last game", "After quitting an emulator the list shows the game you just played", s.returnToGame) { v -> vm.set { x -> x.copy(returnToGame = v) } } }
+        item { SettingRow("Home app", if (vm.isHome()) "Hearth is your home app" else "Make Hearth start when you press Home", "Open") { vm.openHomeSettings() } }
+        item { ToggleRow("Return to the last game", "Pressing Home takes you back to the game you played last. Everywhere else the list keeps the game you had selected", s.returnToGame) { v -> vm.set { x -> x.copy(returnToGame = v) } } }
         item { SectionTitle("Motion") }
         item { ToggleRow("Animations", "Short and simple. Turn off for instant changes", s.animations) { v -> vm.set { x -> x.copy(animations = v) } } }
     }
@@ -196,7 +201,6 @@ private fun AppearancePage(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val names = listOf("Off white" to "Warm light background", "Dark grey" to "The default", "Black" to "True black for AMOLED screens", "Follow system" to "Switches with Android")
     val p = LocalPal.current
-    val blurs = listOf(0, 6, 12, 20, 30)
     Page {
         item { SectionTitle("Theme") }
         names.forEachIndexed { i, (t, s) ->
@@ -217,7 +221,7 @@ private fun AppearancePage(vm: AppViewModel) {
                 }
             }
         }
-        item { SubLabel(accentNames[d.settings.accent.coerceIn(0, 9)], Modifier.padding(horizontal = 14.dp, vertical = 6.dp), 15) }
+        item { SubLabel(accentNames[d.settings.accent.coerceIn(0, accentNames.size - 1)], Modifier.padding(horizontal = 14.dp, vertical = 6.dp), 15) }
         item { SectionTitle("Background image") }
         item {
             SettingRow("Choose an image", if (d.settings.bgImage == null) "Using the plain theme background" else "Custom image in use") {
@@ -226,8 +230,8 @@ private fun AppearancePage(vm: AppViewModel) {
         }
         if (d.settings.bgImage != null) item { SettingRow("Remove image") { vm.setBackground(null) } }
         item {
-            ChoiceRow("Blur", "Softer backgrounds keep text readable", blurs.map { if (it == 0) "Off" else "$it" }, blurs.indexOf(d.settings.bgBlur).coerceAtLeast(0)) { i ->
-                vm.set { x -> x.copy(bgBlur = blurs[i]) }
+            SettingRow("Blur", "Softer backgrounds keep text readable", if (d.settings.bgBlur == 0) "Off" else d.settings.bgBlur.toString()) {
+                vm.dialog = Dlg.Slider("Background blur", 0, 30, d.settings.bgBlur, "") { v -> vm.set { x -> x.copy(bgBlur = v) } }
             }
         }
     }
@@ -242,9 +246,7 @@ private fun PlatformsPage(vm: AppViewModel) {
             SettingRow("Main ROM folder", d.settings.romRoot.ifBlank { "Not set" }, "Choose") {
                 vm.pickFolder?.invoke { path ->
                     vm.set { it.copy(romRoot = path) }
-                    Catalog.systems.forEach { def ->
-                        if (d.systems.none { it.id == def.id } && app.cairn.frontend.Scanner.findFolder(path, def) != null) vm.addSystem(def)
-                    }
+                    // platforms are added for the folders that hold games
                     vm.rescan()
                 }
             }
@@ -278,20 +280,20 @@ private fun BackupPage(vm: AppViewModel) {
     val files = remember(s.lastBackup) { Backup.list() }
     Page {
         item { SectionTitle("Back up") }
-        item { SettingRow("Back up now", "Saved in Documents/Cairn") { vm.backupNow() } }
+        item { SettingRow("Back up now", "Saved in Documents/Hearth") { vm.backupNow() } }
         item { ToggleRow("Weekly backup", "Keeps the newest ten", s.weeklyBackup) { v -> vm.set { x -> x.copy(weeklyBackup = v) } } }
         item { ToggleRow("Include API keys", "Off by default. Anyone with the file could use them", s.backupKeys) { v -> vm.set { x -> x.copy(backupKeys = v) } } }
         item { SectionTitle("Restore") }
-        if (files.isEmpty()) item { SubLabel("No backups found in Documents/Cairn.", Modifier.padding(horizontal = 14.dp), 15) }
+        if (files.isEmpty()) item { SubLabel("No backups found in Documents/Hearth.", Modifier.padding(horizontal = 14.dp), 15) }
         files.forEach { f ->
             item {
-                SettingRow(f.name.removePrefix("cairn-backup-").removeSuffix(".json"), null, "Restore") {
+                SettingRow(f.name.removePrefix("hearth-backup-").removeSuffix(".json"), null, "Restore") {
                     vm.dialog = Dlg.Confirm("Restore this backup?", "Your current platforms, favorites and settings are replaced. API keys on this device stay unless the backup has its own.", danger = true) { vm.restore(f) }
                 }
             }
         }
         item { SectionTitle("From other frontends") }
-        item { SubLabel("Scan your platforms first so Cairn knows your games.", Modifier.padding(horizontal = 14.dp), 14, 2) }
+        item { SubLabel("Scan your platforms first so Hearth knows your games.", Modifier.padding(horizontal = 14.dp), 14, 2) }
         item { SettingRow("ES-DE", "Pick the ES-DE folder. Favorites and covers come over") { vm.pickFolder?.invoke { vm.importFrom("esde", it) } } }
         item { SettingRow("Pegasus", "Pick the folder with metadata.pegasus.txt. Launch commands come over") { vm.pickFolder?.invoke { vm.importFrom("pegasus", it) } } }
         item { SettingRow("Folder of images", "Pictures named like the games become covers") { vm.pickFolder?.invoke { vm.importFrom("media", it) } } }
@@ -302,7 +304,7 @@ private fun BackupPage(vm: AppViewModel) {
 private fun ArtworkPage(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val s = d.settings
-    val names = app.cairn.frontend.Scrapers.all.map { it.name }
+    val names = app.hearth.home.Scrapers.all.map { it.name }
     Page {
         item { SectionTitle("Source") }
         item { DropRow(vm, "Preferred scraper", "Tried first", names, s.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } } }
@@ -319,8 +321,8 @@ private fun ArtworkPage(vm: AppViewModel) {
 internal class KeyRow(val title: String, val sub: String, val state: String, val edit: () -> Unit)
 
 /** The key and account fields of every scraper that needs one. Used by Settings and by the first-run setup. */
-internal fun keyRows(vm: AppViewModel, s: app.cairn.frontend.Settings): List<KeyRow> {
-    fun row(title: String, sub: String, value: String, secret: Boolean = true, save: (app.cairn.frontend.Settings, String) -> app.cairn.frontend.Settings) =
+internal fun keyRows(vm: AppViewModel, s: app.hearth.home.Settings): List<KeyRow> {
+    fun row(title: String, sub: String, value: String, secret: Boolean = true, save: (app.hearth.home.Settings, String) -> app.hearth.home.Settings) =
         KeyRow(title, sub, if (value.isBlank()) "Not set" else "Set") {
             vm.dialog = Dlg.Text(title, value, secret) { v -> vm.set { x -> save(x, v.trim()) } }
         }
@@ -353,7 +355,7 @@ private fun EmulatorsPage(vm: AppViewModel) {
                     LaunchKind.OPEN_ONLY -> "Opens the app"
                 }
                 SettingRow(e.name, (if (installed) "Installed" else "Not installed") + "  ·  " + how + if (e.verified) "" else "  ·  not verified") {
-                    vm.dialog = Dlg.Info(e.name, e.note.ifBlank { "No notes." } + if (e.spec != null) "\n\n" + app.cairn.frontend.LaunchEngine.specToCommand(e.spec!!) else "")
+                    vm.dialog = Dlg.Info(e.name, e.note.ifBlank { "No notes." } + if (e.spec != null) "\n\n" + app.hearth.home.LaunchEngine.specToCommand(e.spec!!) else "")
                 }
             }
         }
@@ -385,7 +387,7 @@ private fun ControlsPage(vm: AppViewModel) {
                 if (s.nintendoLayout) 1 else 0,
             ) { i -> vm.set { x -> x.copy(nintendoLayout = i == 1) } }
         }
-        item { SettingRow("Learn the confirm button", "Press the button that should confirm and Cairn sets the layout", "Start") { vm.askConfirmButton() } }
+        item { SettingRow("Learn the confirm button", "Press the button that should confirm and Hearth sets the layout", "Start") { vm.askConfirmButton() } }
         item { ToggleRow("Vibration", null, s.haptics) { v -> vm.set { x -> x.copy(haptics = v) } } }
         item {
             SettingRow("Button help", "What every button does") {
@@ -399,7 +401,7 @@ private fun ControlsPage(vm: AppViewModel) {
         item { SettingRow("All files access", "Needed to read your ROM folders", if (vm.hasStorageAccess()) "Allowed" else "Not allowed") { vm.requestStorageAccess() } }
         item {
             SettingRow(
-                "Root access", "Optional. Adds a Switch button that lists running apps and closes them. Cairn only asks when you press this",
+                "Root access", "Optional. Adds a Switch button that lists running apps and closes them. Hearth only asks when you press this",
                 if (!vm.rootAvailable) "No root found" else if (s.rootGranted) "Granted" else "Not granted",
             ) {
                 if (!vm.rootAvailable) vm.say("This device has no su binary")
@@ -419,7 +421,7 @@ private fun AboutPage(vm: AppViewModel) {
     val u = vm.update
     Page {
         item { SectionTitle("Updates") }
-        item { SettingRow("Cairn " + BuildConfig.VERSION_NAME, "Updates come only from GitHub releases") { vm.checkUpdate() } }
+        item { SettingRow("Hearth " + BuildConfig.VERSION_NAME, "Updates come only from GitHub releases") { vm.checkUpdate() } }
         if (u != null && u.newer) item { SettingRow("Version " + u.version + " is available", "Downloaded and checked against its SHA-256 first", "Install") { vm.installUpdate() } }
         item { ToggleRow("Check automatically", null, s.autoUpdate) { v -> vm.set { x -> x.copy(autoUpdate = v) } } }
         item { ToggleRow("Include pre-releases", null, s.prerelease) { v -> vm.set { x -> x.copy(prerelease = v) } } }
@@ -432,6 +434,6 @@ private fun AboutPage(vm: AppViewModel) {
         item { SettingRow("Copy launch log", "For bug reports. Contains game titles and emulator names") { vm.copyLog() } }
         item { SettingRow("Diagnostics", "Emulators found, folders, permissions") { vm.dialog = Dlg.Info("Diagnostics", vm.diagnostics()) } }
         item { SectionTitle("About") }
-        item { SubLabel("Cairn is a launcher. It does not include any games, firmware or keys. Bring your own files.", Modifier.padding(horizontal = 14.dp), 14, 3) }
+        item { SubLabel("Hearth is a launcher. It does not include any games, firmware or keys. Bring your own files.", Modifier.padding(horizontal = 14.dp), 14, 3) }
     }
 }

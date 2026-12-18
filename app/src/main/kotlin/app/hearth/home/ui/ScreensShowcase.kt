@@ -1,10 +1,12 @@
-package app.cairn.frontend.ui
+package app.hearth.home.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -40,6 +42,8 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -52,11 +56,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.cairn.frontend.AppViewModel
-import app.cairn.frontend.Dlg
-import app.cairn.frontend.GameEntry
-import app.cairn.frontend.Pad
-import app.cairn.frontend.Screen
+import app.hearth.home.AppViewModel
+import app.hearth.home.Dlg
+import app.hearth.home.GameEntry
+import app.hearth.home.Pad
+import app.hearth.home.Screen
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import java.io.File
@@ -81,14 +85,6 @@ private fun Backdrop(hero: File?, cover: File?, blurred: Boolean) {
         // stronger toward the bottom, where the text sits
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(p.bg.copy(alpha = 0.35f), p.bg.copy(alpha = 0.55f), p.bg.copy(alpha = 0.94f)))))
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(p.bg.copy(alpha = 0.7f), Color.Transparent))))
-    }
-}
-
-@Composable
-private fun RoundButton(onClick: () -> Unit, size: Dp = 48.dp, content: @Composable () -> Unit) {
-    val p = LocalPal.current
-    FocusBox(onClick, Modifier.size(size), CircleShape, background = p.surface) {
-        Box(Modifier.align(Alignment.Center)) { content() }
     }
 }
 
@@ -148,11 +144,9 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
             @Composable
             fun Actions() {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FocusBox({ vm.play(g) }, Modifier.focusRequester(fr).heightIn(min = 52.dp), RoundedCornerShape(50), background = p.accent) {
-                        Label("▶  Play", Modifier.padding(horizontal = 34.dp, vertical = 14.dp), 18, p.onAccent, FontWeight.SemiBold)
-                    }
-                    RoundButton({ vm.toggleFavorite(g) }) { Label(if (fav) "★" else "☆", size = 22, color = if (fav) Star else p.text) }
-                    RoundButton({ vm.dialog = Dlg.GameMenu(g) }) { SvgIcon(Icons.settings, size = 22.dp) }
+                    HButton({ vm.play(g) }, Modifier.focusRequester(fr), label = "▶  Play", kind = BtnKind.Primary, size = 52.dp)
+                    HButton({ vm.toggleFavorite(g) }, glyph = if (fav) "★" else "☆", size = 52.dp)
+                    HButton({ vm.dialog = Dlg.GameMenu(g) }, icon = Icons.more, size = 52.dp)
                 }
             }
 
@@ -192,7 +186,13 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
 
 // ======================= showcase =======================
 
-/** The Showcase style of the games screen: blurred hero background, the focused game as a landscape card, the next covers in a row. */
+private const val WIDE = 460f / 215f
+
+/**
+ * The Showcase style of the games screen. Landscape: a blurred background that follows the focused game and one row that
+ * scrolls sideways: the game played last as a wide capsule first, then 2:3 covers. Portrait: a carousel of covers.
+ * A opens the game page (when that is on), B comes back to the same game.
+ */
 @Composable
 fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
     val d by vm.data.collectAsState()
@@ -205,21 +205,41 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
         "__recent" -> "Recent"
         else -> sys?.name ?: "Games"
     }
-    val games: List<GameEntry> = remember(d, s) {
+    val base: List<GameEntry> = remember(d, s) {
         when (s.systemId) {
             "__fav" -> vm.favorites()
             "__recent" -> vm.recent()
             else -> vm.gamesOf(s.systemId, false)
         }
     }
+    // the game played last comes first, as the wide capsule, when it belongs to this list
+    val lastId = d.settings.lastGameId
+    val lastGame = lastId?.let { id -> base.find { it.id == id } }
+    val games: List<GameEntry> = remember(base, lastGame?.id) { if (lastGame != null) listOf(lastGame) + base.filter { it.id != lastGame.id } else base }
+
     var idx by remember(s.systemId) { mutableStateOf(0) }
+    var restored by remember(s.systemId) { mutableStateOf(false) }
     val fr = rememberAutoFocus(s.systemId)
-    LaunchedEffect(s.systemId, games.size) {
-        val last = if (d.settings.returnToGame) games.indexOfFirst { it.id == d.settings.lastGameId } else -1
-        idx = if (last > 0) last else 0
+
+    // Focus: only Home jumps to the game played last. Everything else returns to the game that was focused on this platform.
+    LaunchedEffect(vm.homeTick, s.systemId, games.size) {
+        if (games.isNotEmpty() && !restored) {
+            val fromHome = vm.jumpToLast && d.settings.returnToGame
+            val target = (if (fromHome) 0 else null)
+                ?: vm.focusMemory[s.systemId]?.let { id -> games.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+                ?: 0
+            vm.jumpToLast = false
+            idx = target
+        }
+        if (games.isNotEmpty()) restored = true
+    }
+    LaunchedEffect(vm.homeTick) {
+        // Home pressed while this screen is already showing
+        if (restored && vm.jumpToLast && d.settings.returnToGame) { idx = 0; vm.jumpToLast = false }
     }
     val at = idx.coerceIn(0, (games.size - 1).coerceAtLeast(0))
     val g = games.getOrNull(at)
+    LaunchedEffect(at, restored, games.size) { if (restored) games.getOrNull(at)?.let { vm.focusMemory[s.systemId] = it.id } }
 
     // the background follows the focused game after a short pause, so scrolling quickly does not flicker
     var bgId by remember { mutableStateOf<String?>(null) }
@@ -228,26 +248,12 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
     }
     val bgGame = games.find { it.id == bgId } ?: g
 
-    fun menu() {
-        val root = d.settings.rootGranted
-        val items = buildList { add("Settings"); add("Apps"); if (root) add("Switch apps"); add("Use Classic style"); if (!special) add("Platform settings"); add("Add platform") }
-        vm.dialog = Dlg.Pick("Menu", items, -1) { i ->
-            when (items[i]) {
-                "Settings" -> vm.open(Screen.Settings)
-                "Apps" -> vm.open(Screen.Apps)
-                "Switch apps" -> vm.openSwitcher()
-                "Use Classic style" -> vm.set { x -> x.copy(gameStyle = 0) }
-                "Platform settings" -> vm.open(Screen.SystemEdit(s.systemId))
-                else -> vm.dialog = Dlg.AddSystem
-            }
-        }
-    }
-
     PadEffect(vm) { pad ->
         when (pad) {
             Pad.X -> if (g != null) vm.dialog = Dlg.GameMenu(g)
             Pad.Y -> if (g != null) vm.toggleFavorite(g)
             Pad.START -> vm.open(Screen.Settings)
+            Pad.SELECT -> {}
             Pad.L1, Pad.R1 -> {
                 val ids = vm.cycleIds()
                 val i = ids.indexOf(s.systemId)
@@ -257,8 +263,11 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
         }
     }
 
-    val hints = listOf("A" to "Open", "Y" to "Favorite", "L1/R1" to "Platform", "B" to "Platforms")
+    val hints = listOf("A" to (if (d.settings.gamePageFirst) "Open" else "Play"), "X" to "Options", "Y" to "Favorite", "B" to "Systems")
     val noArt = !vm.canFetchArt() && d.meta.values.none { it.hero != null }
+    val extras = buildList {
+        if (!special) add(BarAction("Platform", Icons.platform) { vm.open(Screen.SystemEdit(s.systemId)) })
+    }
 
     Box(Modifier.fillMaxSize()) {
         Crossfade(bgGame?.id, label = "showcaseBg") { gid ->
@@ -268,109 +277,219 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
         }
         Frame(
             title, hints,
-            trailing = {
-                RoundButton({ vm.open(Screen.Search) }, 44.dp) { SvgIcon(Icons.search, size = 20.dp) }
-                Spacer(Modifier.width(8.dp))
-                RoundButton({ menu() }, 44.dp) { SvgIcon(Icons.more, size = 20.dp) }
-            },
             headerCenter = { PlatformTabs(vm, d.systems, s.systemId) },
             status = !compact,
-            hasTrailing = true,
-            bar = {
-                if (compact) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to "Open", "L1/R1" to "Platform"), emptySet()) }
-                        StatusBar()
-                    }
-                } else HintBar(hints)
-            },
+            hasTrailing = false,
+            onSearch = { vm.open(Screen.Search) },
+            bar = { MainBar(vm, hints, emptySet(), null, null, extras) },
         ) {
             if (games.isEmpty()) {
                 EmptyState("No games found", if (special) "Play something or mark a game as a favorite and it shows up here." else "Check the platform's folder, then scan again.") {
                     if (!special) CButton("Scan again", { vm.rescan() }, Modifier.focusRequester(fr), primary = true)
                 }
             } else if (noArt) {
-                EmptyState("Showcase looks best with artwork", "It shows a large background picture of each game. Those come from SteamGridDB, which needs a free key.") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CButton("Add SteamGridDB key", { vm.settingsPage = 3; vm.open(Screen.Settings) }, Modifier.focusRequester(fr), primary = true)
-                        CButton("Use Classic", { vm.set { x -> x.copy(gameStyle = 0) } })
-                    }
+                EmptyState("Showcase looks best with artwork", "It shows a large background picture of each game. Those come from SteamGridDB, which needs a free key. You can switch to Classic in Settings, Layout.") {
+                    CButton("Add SteamGridDB key", { vm.settingsPage = 3; vm.open(Screen.Settings) }, Modifier.focusRequester(fr), primary = true)
                 }
             } else if (g != null) {
-                val m = d.meta[g.id]
                 val ratio = if (special) d.settings.favCoverShape else (sys?.artRatio ?: "2:3")
-                val rowState = rememberLazyListState()
-                val swipe = Modifier.pointerInput(at, games.size) {
-                    var dx = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { dx = 0f },
-                        onDragEnd = { if (dx < -80f && at < games.lastIndex) idx = at + 1 else if (dx > 80f && at > 0) idx = at - 1 },
-                        onHorizontalDrag = { _, a -> dx += a },
-                    )
-                }
-                BoxWithConstraints(Modifier.fillMaxSize().then(swipe)) {
-                    val side = if (compact) 16.dp else 28.dp
-                    // the landscape card takes about 45% of the height, the covers below it the rest
-                    val cardH = if (compact) ((maxWidth - side * 2) * 9f / 16f).coerceAtMost(maxHeight * 0.4f) else (maxHeight * 0.46f).coerceIn(120.dp, 260.dp)
-                    val rowH = if (compact) 110.dp else (maxHeight * 0.30f).coerceIn(90.dp, 190.dp)
-                    Column(Modifier.fillMaxSize().padding(horizontal = side, vertical = 6.dp), verticalArrangement = Arrangement.Bottom) {
-                        Label(g.title, size = if (compact) 22 else 28, weight = FontWeight.SemiBold, maxLines = 1)
-                        SubLabel(
-                            (at + 1).toString() + " / " + games.size + "  ·  " + (vm.emulatorFor(g)?.name ?: "No emulator") +
-                                (if (special) "  ·  " + (d.systems.find { it.id == g.systemId }?.name ?: "") else ""),
-                            Modifier.padding(bottom = 8.dp), 14, 1,
-                        )
-                        val wide = fileOf(m?.wide) ?: fileOf(m?.hero)
-                        val cover = vm.coverOf(g)
-                        FocusBox(
-                            { vm.openGame(g) },
-                            Modifier.height(cardH).aspectRatio(16f / 9f).focusRequester(fr)
-                                .onPreviewKeyEvent { e ->
-                                    val left = e.key == Key.DirectionLeft
-                                    val right = e.key == Key.DirectionRight
-                                    if (!left && !right) return@onPreviewKeyEvent false
-                                    if (e.type == KeyEventType.KeyDown) {
-                                        if (right && at < games.lastIndex) idx = at + 1
-                                        if (left && at > 0) idx = at - 1
+                if (compact) ShowcasePortrait(vm, games, at, { idx = it }, ratio, lastGame?.id, fr)
+                else ShowcaseLandscape(vm, games, at, { idx = it }, ratio, lastGame?.id, special, fr)
+            }
+        }
+    }
+}
+
+private fun regionOfPath(path: String): String? {
+    if (path.startsWith("manual:")) return null
+    val name = File(path).nameWithoutExtension
+    val known = listOf("USA", "Europe", "Japan", "World", "Korea", "China", "Australia", "Brazil", "France", "Germany", "Spain", "Italy", "Asia", "Canada")
+    return Regex("\\(([^)]*)\\)").findAll(name).flatMap { it.groupValues[1].split(',').map { x -> x.trim() } }.firstOrNull { it in known }
+}
+
+private fun fileLine(path: String): String? {
+    if (path.startsWith("manual:")) return null
+    val f = File(path)
+    if (!f.isFile) return null
+    val mb = f.length() / (1024.0 * 1024.0)
+    val size = if (mb >= 1024) String.format("%.1f GB", mb / 1024) else if (mb >= 10) String.format("%.0f MB", mb) else String.format("%.1f MB", mb)
+    return f.extension.uppercase() + " · " + size
+}
+
+@Composable
+private fun LastPlayedChip(modifier: Modifier = Modifier) {
+    val p = LocalPal.current
+    Box(modifier.clip(RoundedCornerShape(50)).background(p.accent).padding(horizontal = 10.dp, vertical = 3.dp)) {
+        Label("Last played", size = 12, color = p.onAccent, weight = FontWeight.SemiBold)
+    }
+}
+
+/** One row that scrolls sideways. The focused game sits at the left edge; the ones before it have scrolled out. */
+@Composable
+private fun ShowcaseLandscape(
+    vm: AppViewModel, games: List<GameEntry>, at: Int, onAt: (Int) -> Unit, ratio: String, lastId: String?, special: Boolean,
+    fr: androidx.compose.ui.focus.FocusRequester,
+) {
+    val d by vm.data.collectAsState()
+    val p = LocalPal.current
+    val g = games[at]
+    val m = d.meta[g.id]
+    val rowState = rememberLazyListState()
+    var rowFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(at) { runCatching { rowState.animateScrollToItem(at) } }
+    val info = listOfNotNull(
+        (at + 1).toString() + " / " + games.size,
+        vm.emulatorFor(g)?.name ?: "No emulator",
+        if (special) d.systems.find { it.id == g.systemId }?.name else null,
+        if (g.discs > 1) g.discs.toString() + " discs" else null,
+    ).joinToString("  ·  ")
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val rowH = (maxHeight * 0.5f).coerceIn(120.dp, 210.dp)
+        Column(Modifier.fillMaxSize().padding(vertical = 6.dp), verticalArrangement = Arrangement.Bottom) {
+            Column(Modifier.padding(horizontal = 28.dp)) {
+                Label(g.title, size = 28, weight = FontWeight.SemiBold, maxLines = 1)
+                SubLabel(info, Modifier.padding(bottom = 4.dp), 14, 1)
+                val summary = m?.summary
+                if (!summary.isNullOrBlank() && maxHeight > 330.dp) Label(summary, Modifier.fillMaxWidth(0.7f).padding(bottom = 8.dp), 14, p.text.copy(alpha = 0.85f), maxLines = 2)
+                else Spacer(Modifier.height(6.dp))
+            }
+            FocusBox(
+                { vm.openGame(g) },
+                Modifier.fillMaxWidth().focusRequester(fr).onFocusChanged { rowFocused = it.hasFocus }
+                    .onPreviewKeyEvent { e ->
+                        val left = e.key == Key.DirectionLeft
+                        val right = e.key == Key.DirectionRight
+                        if (!left && !right) return@onPreviewKeyEvent false
+                        if (e.type == KeyEventType.KeyDown) {
+                            if (right && at < games.lastIndex) onAt(at + 1)
+                            if (left && at > 0) onAt(at - 1)
+                        }
+                        true
+                    },
+                RoundedCornerShape(0.dp), plain = true, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
+            ) {
+                LazyRow(Modifier.fillMaxWidth().height(rowH + 8.dp), state = rowState, contentPadding = PaddingValues(horizontal = 28.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), userScrollEnabled = true) {
+                    itemsIndexed(games, key = { _, x -> x.id }) { i, x ->
+                        val on = i == at
+                        val isLast = x.id == lastId && i == 0
+                        val xm = d.meta[x.id]
+                        val shape = RoundedCornerShape(12.dp)
+                        val ring = if (on && rowFocused) Modifier.border(3.dp, p.accent, shape) else Modifier
+                        val tap = Modifier.clickable { if (on) vm.openGame(x) else onAt(i) }
+                        if (isLast) {
+                            // the wide capsule of the game played last; without a wide picture the cover is shown blurred behind itself
+                            val wide = fileOf(xm?.wide) ?: fileOf(xm?.hero)
+                            val cover = vm.coverOf(x)
+                            Box(Modifier.height(rowH).aspectRatio(WIDE).lift(4.dp, shape).clip(shape).background(p.surface2).then(ring).then(tap)) {
+                                when {
+                                    wide != null -> AsyncImage(wide, x.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    cover != null -> {
+                                        AsyncImage(cover, null, Modifier.fillMaxSize().blur(24.dp, BlurredEdgeTreatment.Unbounded), contentScale = ContentScale.Crop)
+                                        AsyncImage(cover, x.title, Modifier.fillMaxHeight().aspectRatio(ratioValue(ratio)).align(Alignment.Center), contentScale = ContentScale.Crop)
                                     }
-                                    true
-                                },
-                            RoundedCornerShape(14.dp), onLongClick = { vm.dialog = Dlg.GameMenu(g) },
-                        ) {
-                            Crossfade(g.id, label = "showcaseCard") { _ ->
-                                Box(Modifier.fillMaxSize().background(p.surface2)) {
-                                    when {
-                                        wide != null -> AsyncImage(wide, g.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                        cover != null -> {
-                                            AsyncImage(cover, null, Modifier.fillMaxSize().blur(24.dp, BlurredEdgeTreatment.Unbounded), contentScale = ContentScale.Crop)
-                                            AsyncImage(cover, g.title, Modifier.fillMaxHeight().aspectRatio(ratioValue(ratio)).align(Alignment.Center), contentScale = ContentScale.Crop)
-                                        }
-                                        else -> Label(g.title, Modifier.align(Alignment.Center).padding(16.dp), 20, p.sub, maxLines = 3)
-                                    }
-                                    if (m?.favorite == true) Label("★", Modifier.align(Alignment.TopEnd).padding(10.dp), 20, Star)
+                                    else -> Label(x.title, Modifier.align(Alignment.Center).padding(16.dp), 20, p.sub, maxLines = 3)
                                 }
+                                LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(10.dp))
+                                if (xm?.favorite == true) Label("★", Modifier.align(Alignment.TopEnd).padding(10.dp), 18, Star)
+                            }
+                        } else {
+                            Box(Modifier.height(rowH).then(ring.clip(shape)).then(tap)) {
+                                CoverArt(remember(x.id, xm?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.fillMaxHeight(), uniform = special)
+                                if (xm?.favorite == true) Label("★", Modifier.align(Alignment.TopEnd).padding(8.dp), 16, Star)
                             }
                         }
-                        Spacer(Modifier.height(14.dp))
-                        // the games after the focused one; a tap on a cover moves the card to it
-                        LaunchedEffect(at) { runCatching { rowState.scrollToItem(0) } }
-                        Box(Modifier.fillMaxWidth().height(rowH)) {
-                            val rest = games.drop(at + 1)
-                            LazyRow(Modifier.fillMaxSize(), state = rowState, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                itemsIndexed(rest, key = { _, x -> x.id }) { k, x ->
-                                    CoverArt(
-                                        remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio,
-                                        Modifier.fillMaxHeight().clickable { idx = at + 1 + k },
-                                    )
-                                }
-                            }
-                            // the row fades out at the right edge
-                            Box(Modifier.align(Alignment.CenterEnd).width(48.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color.Transparent, p.bg.copy(alpha = 0.9f)))))
-                        }
-                        Spacer(Modifier.height(4.dp))
                     }
                 }
             }
+            Spacer(Modifier.height(2.dp))
         }
+    }
+}
+
+/** Portrait: a carousel of covers. The focused one is large in the middle, the next ones peek out dimmed. */
+@Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun ShowcasePortrait(
+    vm: AppViewModel, games: List<GameEntry>, at: Int, onAt: (Int) -> Unit, ratio: String, lastId: String?,
+    fr: androidx.compose.ui.focus.FocusRequester,
+) {
+    val d by vm.data.collectAsState()
+    val p = LocalPal.current
+    val g = games[at]
+    val m = d.meta[g.id]
+    val fav = m?.favorite == true
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = at) { games.size }
+    LaunchedEffect(pager.currentPage) { if (pager.currentPage != at) onAt(pager.currentPage) }
+    LaunchedEffect(at) { if (pager.currentPage != at) runCatching { pager.animateScrollToPage(at) } }
+    val meta = listOfNotNull(
+        vm.emulatorFor(g)?.name, regionOfPath(g.path), if (g.discs > 1) g.discs.toString() + " discs" else null, fileLine(g.path),
+    )
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val coverH = (maxHeight * 0.40f).coerceIn(190.dp, 340.dp)
+        val coverW = coverH * ratioValue(ratio)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            FocusBox(
+                { vm.openGame(g) },
+                Modifier.fillMaxWidth().focusRequester(fr).onPreviewKeyEvent { e ->
+                    val left = e.key == Key.DirectionLeft
+                    val right = e.key == Key.DirectionRight
+                    if (!left && !right) return@onPreviewKeyEvent false
+                    if (e.type == KeyEventType.KeyDown) {
+                        if (right && at < games.lastIndex) onAt(at + 1)
+                        if (left && at > 0) onAt(at - 1)
+                    }
+                    true
+                },
+                RoundedCornerShape(0.dp), plain = true, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
+            ) {
+                androidx.compose.foundation.pager.HorizontalPager(
+                    pager, Modifier.fillMaxWidth().height(coverH + 24.dp),
+                    contentPadding = PaddingValues(horizontal = (maxWidth - coverW) / 2),
+                    pageSize = androidx.compose.foundation.pager.PageSize.Fixed(coverW),
+                    pageSpacing = 14.dp, verticalAlignment = Alignment.CenterVertically,
+                    key = { games[it].id },
+                ) { page ->
+                    val x = games[page]
+                    val off = ((pager.currentPage - page) + pager.currentPageOffsetFraction).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
+                    Box(
+                        Modifier.graphicsLayer { val sc = 1f - 0.14f * off; scaleX = sc; scaleY = sc; alpha = 1f - 0.45f * off }
+                            .clickable { if (page == at) vm.openGame(x) else onAt(page) },
+                    ) {
+                        CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(coverH))
+                        if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(8.dp))
+                    }
+                }
+            }
+            // dots for the games around the focused one
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val from = (at - 3).coerceAtLeast(0)
+                val to = (at + 3).coerceAtMost(games.lastIndex)
+                for (i in from..to) Box(Modifier.size(if (i == at) 8.dp else 6.dp).clip(CircleShape).background(if (i == at) p.accent else p.sub.copy(alpha = 0.5f)))
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Label(g.title, size = 22, weight = FontWeight.SemiBold, maxLines = 2)
+                SubLabel((at + 1).toString() + " / " + games.size, Modifier.padding(top = 2.dp), 13, 1)
+                if (meta.isNotEmpty()) {
+                    FlowRowChips(meta)
+                }
+                val summary = m?.summary
+                if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = 10.dp), 15, p.text.copy(alpha = 0.88f), maxLines = 3)
+                Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    HButton({ vm.play(g) }, Modifier.weight(1f), label = "Play", kind = BtnKind.Primary, size = 50.dp)
+                    HButton({ vm.toggleFavorite(g) }, glyph = if (fav) "★" else "☆", size = 50.dp)
+                    HButton({ vm.dialog = Dlg.GameMenu(g) }, icon = Icons.more, size = 50.dp)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun FlowRowChips(items: List<String>) {
+    androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        items.forEach { Pill(it) }
     }
 }

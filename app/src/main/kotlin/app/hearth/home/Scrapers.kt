@@ -1,4 +1,4 @@
-package app.cairn.frontend
+package app.hearth.home
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -33,6 +33,12 @@ interface Scraper {
     fun searchFor(g: GameEntry, systemId: String?, ratio: String, key: String): List<CoverCandidate> = search(g.title, ratio, key)
     /** Hero, logo and landscape art. Sources without any return nothing. Throws [IOException] when offline or when the key is rejected. */
     fun art(g: GameEntry, systemId: String?, key: String): GameArt = GameArt(null, null, null)
+    /** Several wide capsules ([wide] true) or backgrounds to pick from. Sources that only know one give that one. */
+    fun artCandidates(g: GameEntry, systemId: String?, key: String, wide: Boolean): List<CoverCandidate> {
+        val a = art(g, systemId, key)
+        val u = (if (wide) a.wide else a.hero) ?: return emptyList()
+        return listOf(CoverCandidate(u, u, name))
+    }
 }
 
 object Scrapers {
@@ -72,6 +78,20 @@ object Scrapers {
             (o["score"]?.jsonPrimitive?.doubleOrNull ?: 0.0) to url
         }?.maxByOrNull { it.first }?.second
 
+        override fun artCandidates(g: GameEntry, systemId: String?, key: String, wide: Boolean): List<CoverCandidate> {
+            if (key.isBlank()) throw IOException("No API key")
+            val h = mapOf("Authorization" to "Bearer $key")
+            val found = parse(Net.get("https://www.steamgriddb.com/api/v2/search/autocomplete/" + enc(g.title), h)).jsonObject
+            val id = found["data"]?.jsonArray?.firstOrNull()?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull ?: return emptyList()
+            val path = if (wide) "grids/game/$id?dimensions=460x215,920x430&types=static" else "heroes/game/$id?types=static"
+            val arr: JsonArray = parse(Net.get("https://www.steamgriddb.com/api/v2/$path", h)).jsonObject["data"]?.jsonArray ?: return emptyList()
+            return arr.mapNotNull { e ->
+                val o: JsonObject = e.jsonObject
+                val url = o["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                Triple(o["score"]?.jsonPrimitive?.doubleOrNull ?: 0.0, url, o["thumb"]?.jsonPrimitive?.contentOrNull ?: url)
+            }.sortedByDescending { it.first }.map { CoverCandidate(it.second, it.third, name) }
+        }
+
         override fun art(g: GameEntry, systemId: String?, key: String): GameArt {
             if (key.isBlank()) throw IOException("No API key")
             val h = mapOf("Authorization" to "Bearer $key")
@@ -108,11 +128,11 @@ object Scrapers {
             val dev = p.getOrElse(0) { "" }
             val devPass = p.getOrElse(1) { "" }
             if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them under Artwork")
-            val sid = ids[systemId] ?: throw IOException("ScreenScraper has no id for this platform in Cairn")
+            val sid = ids[systemId] ?: throw IOException("ScreenScraper has no id for this platform in Hearth")
             val user = p.getOrElse(2) { "" }
             val pass = p.getOrElse(3) { "" }
             val rom = java.io.File(g.path).name.ifBlank { g.title }
-            var url = "https://api.screenscraper.fr/api2/jeuInfos.php?output=json&softname=Cairn&devid=" + enc(dev) + "&devpassword=" + enc(devPass) +
+            var url = "https://api.screenscraper.fr/api2/jeuInfos.php?output=json&softname=Hearth&devid=" + enc(dev) + "&devpassword=" + enc(devPass) +
                 "&systemeid=" + sid + "&romnom=" + enc(rom)
             if (user.isNotBlank()) url += "&ssid=" + enc(user) + "&sspassword=" + enc(pass)
             val root = parse(Net.get(url)).jsonObject
@@ -133,7 +153,7 @@ object Scrapers {
             val user = p.getOrElse(2) { "" }
             val pass = p.getOrElse(3) { "" }
             val rom = java.io.File(g.path).name.ifBlank { g.title }
-            var url = "https://api.screenscraper.fr/api2/jeuInfos.php?output=json&softname=Cairn&devid=" + enc(dev) + "&devpassword=" + enc(devPass) +
+            var url = "https://api.screenscraper.fr/api2/jeuInfos.php?output=json&softname=Hearth&devid=" + enc(dev) + "&devpassword=" + enc(devPass) +
                 "&systemeid=" + sid + "&romnom=" + enc(rom)
             if (user.isNotBlank()) url += "&ssid=" + enc(user) + "&sspassword=" + enc(pass)
             val medias = parse(Net.get(url)).jsonObject["response"]?.jsonObject?.get("jeu")?.jsonObject?.get("medias")?.jsonArray ?: return GameArt(null, null, null)

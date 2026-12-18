@@ -1,6 +1,6 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 
-package app.cairn.frontend.ui
+package app.hearth.home.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -51,19 +51,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.cairn.frontend.AppData
-import app.cairn.frontend.LongPress
-import app.cairn.frontend.ThemeMode
+import app.hearth.home.AppData
+import app.hearth.home.LongPress
+import app.hearth.home.ThemeMode
 
 class Pal(
     val bg: Color, val surface: Color, val surface2: Color,
     val text: Color, val sub: Color, val line: Color,
     val accent: Color, val onAccent: Color, val dark: Boolean,
+    /** The one fill and edge of every secondary button, so circles, pills and hint keys all match. */
+    val btn: Color, val btnEdge: Color,
 )
 
-val accentNames = listOf("Mint", "Blue", "Violet", "Pink", "Red", "Orange", "Yellow", "Lime", "Cyan", "Grey")
+val accentNames = listOf("Amber", "Mint", "Blue", "Violet", "Pink", "Red", "Orange", "Yellow", "Lime", "Cyan", "Grey")
 val accentColors = listOf(
-    Color(0xFF7CE0C3), Color(0xFF6AA9FF), Color(0xFFA58BFF), Color(0xFFFF7EB6), Color(0xFFFF6B6B),
+    Color(0xFFFFB454), Color(0xFF7CE0C3), Color(0xFF6AA9FF), Color(0xFFA58BFF), Color(0xFFFF7EB6), Color(0xFFFF6B6B),
     Color(0xFFFFA24D), Color(0xFFF2D14B), Color(0xFFA6E05A), Color(0xFF4DD6E8), Color(0xFFC8CDD6),
 )
 
@@ -72,11 +74,11 @@ fun palette(mode: ThemeMode, accent: Int, systemDark: Boolean): Pal {
     val base = accentColors[accent.coerceIn(0, accentColors.size - 1)]
     return when (m) {
         ThemeMode.LIGHT -> {
-            val a = androidx.compose.ui.graphics.lerp(base, Color.Black, 0.35f)
-            Pal(Color(0xFFF4F1EA), Color(0xFFFFFFFF), Color(0xFFE9E5DB), Color(0xFF1B1C1F), Color(0xFF6A6D74), Color(0x22000000), a, Color.White, false)
+            val a = androidx.compose.ui.graphics.lerp(base, Color.Black, 0.22f)
+            Pal(Color(0xFFF4F1EA), Color(0xFFFFFFFF), Color(0xFFDDD8CB), Color(0xFF1B1C1F), Color(0xFF6A6D74), Color(0x22000000), a, Color(0xFF1B1409), false, Color(0xFFECE8DF), Color(0x1F000000))
         }
-        ThemeMode.AMOLED -> Pal(Color(0xFF000000), Color(0xFF0B0C0E), Color(0xFF16181C), Color(0xFFF2F3F5), Color(0xFF8D919A), Color(0x22FFFFFF), base, Color(0xFF101114), true)
-        else -> Pal(Color(0xFF14161B), Color(0xFF1D2026), Color(0xFF2A2E36), Color(0xFFF2F3F5), Color(0xFF9AA0AA), Color(0x22FFFFFF), base, Color(0xFF101114), true)
+        ThemeMode.AMOLED -> Pal(Color(0xFF000000), Color(0xFF0B0C0E), Color(0xFF16181C), Color(0xFFF2F3F5), Color(0xFF8D919A), Color(0x22FFFFFF), base, Color(0xFF101114), true, Color(0xFF0B0C0E), Color(0x14FFFFFF))
+        else -> Pal(Color(0xFF14161B), Color(0xFF1D2026), Color(0xFF2A2E36), Color(0xFFF2F3F5), Color(0xFF9AA0AA), Color(0x22FFFFFF), base, Color(0xFF101114), true, Color(0xFF1D2026), Color(0x14FFFFFF))
     }
 }
 
@@ -90,7 +92,7 @@ val LocalCompact = staticCompositionLocalOf { false }
 val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
-fun CairnTheme(data: AppData, content: @Composable () -> Unit) {
+fun HearthTheme(data: AppData, content: @Composable () -> Unit) {
     val sysDark = isSystemInDarkTheme()
     val pal = palette(data.settings.theme, data.settings.accent, sysDark)
     CompositionLocalProvider(LocalPal provides pal, LocalAnim provides data.settings.animations) { content() }
@@ -119,6 +121,11 @@ fun Modifier.lift(elevation: Dp, shape: Shape, tint: Color = Color.Black): Modif
     return this.shadow(e, shape, clip = false, ambientColor = tint, spotColor = tint)
 }
 
+/** The focus target that was focused last, so closing a dialog can hand the focus back to the row that opened it. */
+object LastFocus {
+    @Volatile var current: androidx.compose.ui.focus.FocusRequester? = null
+}
+
 /** The one building block for everything that can be focused with a controller. */
 @Composable
 fun FocusBox(
@@ -130,18 +137,23 @@ fun FocusBox(
     onFocus: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     elevate: Boolean = true,
+    /** A thin edge while not focused (buttons). */
+    edge: Color? = null,
+    /** Takes focus and clicks but draws nothing: the content shows its own focus. */
+    plain: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val p = LocalPal.current
     val anim = LocalAnim.current
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused && anim) 1.03f else 1f, tween(120), label = "focusScale")
+    val own = remember { androidx.compose.ui.focus.FocusRequester() }
+    val scale by animateFloatAsState(if (focused && anim && !plain) 1.03f else 1f, tween(120), label = "focusScale")
     // an accent-filled item keeps its fill when focused, so its dark text stays readable; the white ring shows the focus
     val keepFill = background == p.accent
     val rest = background ?: if (selected) p.accent.copy(alpha = 0.16f) else Color.Transparent
     // buttons and tiles with a fill rest on a small shadow; whatever has focus lifts higher
     val raised = elevate && background != null && background != Color.Transparent
-    val elev by animateDpAsState(if (!elevate) 0.dp else if (focused) 4.dp else if (raised) 3.dp else 0.dp, tween(if (anim) 120 else 0), label = "focusLift")
+    val elev by animateDpAsState(if (!elevate || plain) 0.dp else if (focused) 4.dp else if (raised) 3.dp else 0.dp, tween(if (anim) 120 else 0), label = "focusLift")
     // the held A button runs the long-press action of the item that has focus
     androidx.compose.runtime.SideEffect { if (focused) LongPress.current = onLongClick }
     Box(
@@ -149,35 +161,79 @@ fun FocusBox(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .lift(elev, shape, if (focused && elevate) p.accent.copy(alpha = 0.45f) else Color.Black)
             .clip(shape)
-            .background(if (focused && !keepFill) p.surface2 else rest, shape)
-            .then(if (focused) Modifier.border(2.dp, if (keepFill) p.text else p.accent, shape) else Modifier)
+            .background(if (plain) Color.Transparent else if (focused && !keepFill) p.surface2 else rest, shape)
+            .then(if (plain) Modifier else if (focused) Modifier.border(2.dp, if (keepFill) p.text else p.accent, shape) else if (edge != null) Modifier.border(1.dp, edge, shape) else Modifier)
+            .focusRequester(own)
             .onFocusChanged {
                 focused = it.isFocused
-                if (it.isFocused) { LongPress.current = onLongClick; onFocus?.invoke() } else if (LongPress.current === onLongClick) LongPress.current = null
+                if (it.isFocused) { LastFocus.current = own; LongPress.current = onLongClick; onFocus?.invoke() } else if (LongPress.current === onLongClick) LongPress.current = null
             }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         content = content,
     )
 }
 
+enum class BtnKind { Normal, Primary, Danger }
+
+/**
+ * The one button of the app. Always a full pill: with only an icon it has equal width and height, so it is a circle.
+ * Secondary buttons all share [Pal.btn]; primary uses the accent, danger a red tint.
+ */
+@Composable
+fun HButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: List<String>? = null,
+    label: String? = null,
+    kind: BtnKind = BtnKind.Normal,
+    size: Dp = 44.dp,
+    selected: Boolean = false,
+    /** Icon above a small label, for the narrow bottom bar. */
+    stacked: Boolean = false,
+    glyph: String? = null,
+    onFocus: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val p = LocalPal.current
+    val fill = when (kind) {
+        BtnKind.Primary -> p.accent
+        BtnKind.Danger -> Color(0x33FF6B6B)
+        else -> if (selected) p.surface2 else p.btn
+    }
+    val fg = when (kind) {
+        BtnKind.Primary -> p.onAccent
+        BtnKind.Danger -> if (p.dark) Color(0xFFFF8A8A) else Color(0xFFD93B3B)
+        else -> p.text
+    }
+    val iconOnly = label == null && !stacked
+    val sizeMod = if (iconOnly) Modifier.size(size) else Modifier.heightIn(min = size)
+    FocusBox(
+        onClick, modifier.then(sizeMod), RoundedCornerShape(50), background = fill, onFocus = onFocus, onLongClick = onLongClick,
+        edge = if (kind == BtnKind.Normal) p.btnEdge else null,
+    ) {
+        if (stacked) {
+            Column(Modifier.align(Alignment.Center).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (icon != null) SvgIcon(icon, color = fg)
+                if (label != null) Label(label, size = 12, color = p.sub)
+            }
+        } else {
+            Row(
+                Modifier.align(Alignment.Center).padding(horizontal = if (iconOnly) 0.dp else 18.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (icon != null) SvgIcon(icon, color = fg)
+                if (glyph != null) Label(glyph, size = 20, color = fg)
+                if (label != null) Label(label, size = 15, color = fg, weight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
 @Composable
 fun CButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     primary: Boolean = false, danger: Boolean = false,
-) {
-    val p = LocalPal.current
-    val bg = when {
-        primary -> p.accent
-        danger -> Color(0x33FF6B6B)
-        else -> p.surface
-    }
-    FocusBox(onClick, modifier.heightIn(min = 44.dp), RoundedCornerShape(50), background = bg) {
-        Label(
-            text, Modifier.padding(horizontal = 20.dp, vertical = 11.dp).align(Alignment.Center), 16,
-            if (primary) p.onAccent else if (danger) Color(0xFFFF8A8A) else p.text, FontWeight.Medium,
-        )
-    }
-}
+) = HButton(onClick, modifier, label = text, kind = if (primary) BtnKind.Primary else if (danger) BtnKind.Danger else BtnKind.Normal)
 
 @Composable
 fun SettingRow(
@@ -233,11 +289,11 @@ fun ChoiceRow(title: String, sub: String? = null, options: List<String>, index: 
 /** A row that opens a list to pick from, like a drop-down. A opens it, A on an entry picks it. */
 @Composable
 fun DropRow(
-    vm: app.cairn.frontend.AppViewModel, title: String, sub: String? = null, options: List<String>, index: Int,
+    vm: app.hearth.home.AppViewModel, title: String, sub: String? = null, options: List<String>, index: Int,
     modifier: Modifier = Modifier, onChange: (Int) -> Unit,
 ) {
     SettingRow(title, sub, options.getOrElse(index) { "" }, modifier) {
-        vm.dialog = app.cairn.frontend.Dlg.Pick(title, options, index, onChange)
+        vm.dialog = app.hearth.home.Dlg.Pick(title, options, index, onChange)
     }
 }
 
@@ -267,15 +323,15 @@ fun Pill(text: String, ok: Boolean? = null) {
 }
 
 /** Hint keys that a finger can press too: they send the same event as the controller button. */
-private fun padFor(key: String): app.cairn.frontend.Pad? = when (key) {
-    "X" -> app.cairn.frontend.Pad.X
-    "Y" -> app.cairn.frontend.Pad.Y
-    "L1" -> app.cairn.frontend.Pad.L1
-    "R1" -> app.cairn.frontend.Pad.R1
-    "L2" -> app.cairn.frontend.Pad.L2
-    "R2" -> app.cairn.frontend.Pad.R2
-    "Start" -> app.cairn.frontend.Pad.START
-    "Select" -> app.cairn.frontend.Pad.SELECT
+private fun padFor(key: String): app.hearth.home.Pad? = when (key) {
+    "X" -> app.hearth.home.Pad.X
+    "Y" -> app.hearth.home.Pad.Y
+    "L1" -> app.hearth.home.Pad.L1
+    "R1" -> app.hearth.home.Pad.R1
+    "L2" -> app.hearth.home.Pad.L2
+    "R2" -> app.hearth.home.Pad.R2
+    "Start" -> app.hearth.home.Pad.START
+    "Select" -> app.hearth.home.Pad.SELECT
     else -> null
 }
 
@@ -286,11 +342,11 @@ internal fun HintKey(key: String, inert: Boolean) {
     val pad = padFor(key)
     val act: (() -> Unit)? = when {
         inert -> null
-        pad != null -> ({ app.cairn.frontend.InputBus.events.tryEmit(pad); Unit })
+        pad != null -> ({ app.hearth.home.InputBus.events.tryEmit(pad); Unit })
         key == "B" -> back
         else -> null
     }
-    val m = Modifier.lift(2.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)).background(p.surface2)
+    val m = Modifier.clip(RoundedCornerShape(50)).background(p.btn).border(1.dp, p.btnEdge, RoundedCornerShape(50))
     Box((if (act != null) m.clickable(onClick = act) else m).heightIn(min = 30.dp).widthIn(min = 30.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
         Label(key, size = 13, color = p.text, weight = FontWeight.SemiBold)
     }
@@ -331,6 +387,8 @@ fun Frame(
     hasTrailing: Boolean = true,
     /** Replaces the hint bar at the bottom. */
     bar: (@Composable () -> Unit)? = null,
+    /** A search button left of the clock, on wide screens. On a narrow screen search sits in the bottom bar. */
+    onSearch: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val back = LocalBack.current
@@ -340,14 +398,16 @@ fun Frame(
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
-                FocusBox(back, Modifier.size(44.dp), CircleShape, background = p.surface) {
-                    Label("‹", Modifier.align(Alignment.Center), 28, weight = FontWeight.SemiBold)
-                }
+                HButton(back, icon = Icons.back)
                 Spacer(Modifier.width(12.dp))
             }
             if (headerCenter != null) Box(Modifier.weight(1f)) { headerCenter() }
             else Label(title, Modifier.weight(1f), 26, weight = FontWeight.SemiBold)
             if (!compact) { trailing() }
+            if (!compact && onSearch != null) {
+                if (status) Spacer(Modifier.width(12.dp))
+                HButton(onSearch, icon = Icons.search)
+            }
             if (status && (!compact || headerCenter == null)) {
                 if (!compact) Spacer(Modifier.width(16.dp))
                 StatusBar()

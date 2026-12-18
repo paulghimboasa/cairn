@@ -1,4 +1,4 @@
-package app.cairn.frontend.ui
+package app.hearth.home.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,8 +33,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.cairn.frontend.AppViewModel
-import app.cairn.frontend.RunningApp
+import app.hearth.home.AppViewModel
+import app.hearth.home.RunningApp
 import kotlinx.coroutines.delay
 
 /**
@@ -87,7 +87,7 @@ fun SwitcherScreen(vm: AppViewModel) {
     ) {
         when {
             vm.runningState == 1 -> EmptyState("Looking for running apps…", "This takes a moment.")
-            vm.runningState == 3 -> EmptyState("Root did not answer", "Check that Cairn is allowed in Magisk, then try again.") {
+            vm.runningState == 3 -> EmptyState("Root did not answer", "Check that Hearth is allowed in Magisk, then try again.") {
                 CButton("Try again", { vm.requestRoot { ok -> if (ok) vm.loadRunning() } }, primary = true)
             }
             list.isEmpty() -> EmptyState("No other apps are open", "Apps you start show up here.")

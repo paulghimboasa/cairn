@@ -1,4 +1,4 @@
-package app.cairn.frontend.ui
+package app.hearth.home.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -31,16 +31,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import app.cairn.frontend.AppData
-import app.cairn.frontend.AppViewModel
-import app.cairn.frontend.Screen
+import app.hearth.home.AppData
+import app.hearth.home.AppViewModel
+import app.hearth.home.Screen
 import coil.compose.AsyncImage
 import java.io.File
 
 @Composable
 fun AppRoot(vm: AppViewModel) {
     val d by vm.data.collectAsState()
-    CairnTheme(d) {
+    HearthTheme(d) {
         val p = LocalPal.current
         BoxWithConstraints(Modifier.fillMaxSize().background(p.bg)) {
             val base = LocalDensity.current
@@ -108,7 +108,7 @@ private fun Splash() {
     Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Mark(88.dp)
-            Label("Cairn", size = 28, weight = FontWeight.SemiBold)
+            Label("Hearth", size = 28, weight = FontWeight.SemiBold)
         }
     }
 }

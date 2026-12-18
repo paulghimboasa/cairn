@@ -1,4 +1,4 @@
-package app.cairn.frontend
+package app.hearth.home
 
 import android.app.Application
 import android.content.ClipData
@@ -41,11 +41,17 @@ sealed class Dlg {
     data class Confirm(val title: String, val message: String, val danger: Boolean = true, val action: () -> Unit) : Dlg()
     data class Emulator(val systemId: String, val gameId: String?) : Dlg()
     object AddSystem : Dlg()
+    /** First-run setup: make the Hearth ROM folder with one empty subfolder per platform. */
+    object CreateFolder : Dlg()
+    /** A value picked with a slider, for example the background blur. */
+    data class Slider(val title: String, val min: Int, val max: Int, val value: Int, val unit: String, val onSave: (Int) -> Unit) : Dlg()
+    /** Install an emulator from its official GitHub release. */
+    data class InstallEmulator(val emulatorId: String) : Dlg()
     data class SetupSystem(val systemId: String) : Dlg()
     data class Text(val title: String, val initial: String, val secret: Boolean = false, val onOk: (String) -> Unit) : Dlg()
     data class Info(val title: String, val body: String) : Dlg()
     object AddPcGame : Dlg()
-    /** Pick how Cairn starts a game with its emulator. [game] null means the whole platform. */
+    /** Pick how Hearth starts a game with its emulator. [game] null means the whole platform. */
     data class LaunchMethod(val game: GameEntry?, val systemId: String) : Dlg()
     /** A list to pick one entry from, like a drop-down. */
     data class Pick(val title: String, val options: List<String>, val selected: Int, val onPick: (Int) -> Unit) : Dlg()
@@ -60,7 +66,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val data = store.state
 
     var stack by mutableStateOf<List<Screen>>(listOf(Screen.Platforms))
-    var dialog by mutableStateOf<Dlg?>(null)
+    private var dialogState by mutableStateOf<Dlg?>(null)
+    var dialog: Dlg?
+        get() = dialogState
+        set(v) {
+            if (v != null && dialogState == null) { focusBeforeDialog = app.hearth.home.ui.LastFocus.current; screenBeforeDialog = stack.lastOrNull() }
+            if (v == null && dialogState != null) {
+                dialogClosedAt = System.currentTimeMillis()
+                // the focus goes back to the row that opened the dialog
+                val back = focusBeforeDialog
+                focusBeforeDialog = null
+                if (back != null) viewModelScope.launch { delay(160); if (dialogState == null && stack.lastOrNull() == screenBeforeDialog) runCatching { back.requestFocus() } }
+            }
+            dialogState = v
+        }
     var toast by mutableStateOf<String?>(null)
     var busy by mutableStateOf<String?>(null)
     var launching by mutableStateOf<String?>(null)
@@ -81,6 +100,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The platform the game launcher shows: the last one a game was started from in this run. Null after a full close. */
     var launchedSystem by mutableStateOf<String?>(null)
     var splash by mutableStateOf(true)
+
+    /**
+     * True right after the player came Home (the Home button or gesture, or a fresh start). Only then does a games screen
+     * jump to the game played last. Any other navigation clears it, so B, Search, Settings and platform switching keep
+     * the game that was focused before.
+     */
+    var jumpToLast by mutableStateOf(true)
+    /** Counts Home presses, so a games screen that is already showing runs its focus restore again. */
+    var homeTick by mutableStateOf(0)
+    /** The game that had the focus on each platform (or Favorites, Recent), for as long as the app runs. */
+    val focusMemory = HashMap<String, String>()
+    /** When the last dialog closed, in milliseconds. Settings ignores focus moves for a moment after that. */
+    var dialogClosedAt = 0L
+    private var focusBeforeDialog: androidx.compose.ui.focus.FocusRequester? = null
+    private var screenBeforeDialog: Screen? = null
 
     /** Set by MainActivity. They open the system pickers. */
     var pickFolder: (((String) -> Unit) -> Unit)? = null
@@ -110,7 +144,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { Backup.maybeWeekly(store) }
             refreshApps()
-            if (hasStorageAccess() && data.value.systems.isNotEmpty()) scanAll(silent = true)
+            if (hasStorageAccess() && (data.value.systems.isNotEmpty() || data.value.settings.romRoot.isNotBlank())) scanAll(silent = true)
             if (s.autoUpdate) {
                 runCatching { Updater.check(data.value.settings) }.getOrNull()?.let { if (it.newer) update = it }
             }
@@ -120,17 +154,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- navigation ----------
 
     val current: Screen get() = stack.last()
-    fun open(s: Screen) { stack = stack + s }
+    fun open(s: Screen) { jumpToLast = false; stack = stack + s }
 
     /** Switches the games screen to another platform without adding to the back stack. */
-    fun switchPlatform(id: String) { stack = stack.dropLast(1) + Screen.Games(id) }
+    fun switchPlatform(id: String) { jumpToLast = false; stack = stack.dropLast(1) + Screen.Games(id) }
     /** The platform the game launcher shows: the last one a game was started from, otherwise the top one of the order. */
     fun launcherSystem(): String? {
         val ids = data.value.systems.map { it.id }
         return launchedSystem?.takeIf { it in ids } ?: ids.firstOrNull()
     }
 
-    /** The stack of the screen Cairn opens on: the platform chooser, or the game launcher on top of it. */
+    /** The stack of the screen Hearth opens on: the platform chooser, or the game launcher on top of it. */
     private fun homeStack(): List<Screen> {
         val sys = launcherSystem()
         return if (data.value.settings.startScreen == 1 && sys != null) listOf(Screen.Platforms, Screen.Games(sys)) else listOf(Screen.Platforms)
@@ -146,12 +180,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** A on a game: its page, or straight into the game when the player turned the page off. */
-    fun openGame(g: GameEntry) { if (data.value.settings.gamePageFirst) open(Screen.Game(g.id)) else play(g) }
+    /**
+     * A on a game. Classic starts the game straight away and never shows the game page.
+     * Showcase opens the game page first, unless the player turned that off.
+     */
+    fun openGame(g: GameEntry) {
+        val st = data.value.settings
+        if (st.gameStyle == 1 && st.gamePageFirst) open(Screen.Game(g.id)) else play(g)
+    }
 
     fun gameById(id: String): GameEntry? = data.value.games.values.firstNotNullOfOrNull { l -> l.find { it.id == id } }?.let { named(it) }
 
-    fun goHome() { dialog = null; stack = homeStack() }
+    /** The Home button or gesture: back to the start screen, with the focus on the game played last. */
+    fun goHome() { dialog = null; jumpToLast = true; homeTick++; stack = homeStack() }
     fun showPlatforms() { dialog = null; stack = listOf(Screen.Platforms) }
 
     /** Opens the game launcher from the platform chooser. */
@@ -162,6 +203,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun back(): Boolean {
+        jumpToLast = false
         if (stoppable) { stopFetch(); return true }
         if (reorderMode) { reorderMode = false; return true }
         val dlg = dialog
@@ -202,6 +244,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun addSystem(def: SystemDef) {
         val d = data.value
         if (d.systems.any { it.id == def.id }) return
+        if (def.id in d.settings.ignoredSystems) store.update { it.copy(settings = it.settings.copy(ignoredSystems = it.settings.ignoredSystems - def.id)) }
         val folder = Scanner.findFolder(d.settings.romRoot, def)
             ?: if (def.id == "pc" || d.settings.romRoot.isBlank()) "" else d.settings.romRoot + "/" + def.folders.first()
         val cfg = SystemCfg(id = def.id, name = def.name, folder = folder, extensions = def.exts, emulatorId = def.emulator, artRatio = "2:3", catalogId = def.id)
@@ -227,7 +270,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeSystem(id: String) {
         scrapeQueue.remove(id)
-        store.update { it.copy(systems = it.systems.filterNot { s -> s.id == id }, games = it.games - id) }
+        store.update { it.copy(systems = it.systems.filterNot { s -> s.id == id }, games = it.games - id, settings = it.settings.copy(ignoredSystems = (it.settings.ignoredSystems + id).distinct())) }
         back()
     }
 
@@ -252,17 +295,70 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Looks in the ROM folder for platform folders that hold games and adds those platforms, each with the catalog's default emulator.
+     * Empty folders add nothing. A platform the player removed is not added again. Returns the ids that were added.
+     */
+    suspend fun discoverPlatforms(): List<String> {
+        val d = data.value
+        val root = d.settings.romRoot
+        if (root.isBlank() || !hasStorageAccess()) return emptyList()
+        val added = ArrayList<String>()
+        for (def in Catalog.systems) {
+            if (data.value.systems.any { it.id == def.id } || def.id in data.value.settings.ignoredSystems) continue
+            val folder = Scanner.findFolder(root, def) ?: continue
+            val probe = SystemCfg(id = def.id, name = def.name, folder = folder, extensions = def.exts, emulatorId = def.emulator, artRatio = "2:3", catalogId = def.id)
+            val any = withContext(Dispatchers.IO) { Scanner.scan(probe, true).isNotEmpty() }
+            if (!any) continue
+            store.update { it.copy(systems = it.systems + probe) }
+            added.add(def.id)
+        }
+        return added
+    }
+
+    /** Where Hearth makes its ROM folders: on the SD card (path of the volume) or on internal storage. */
+    fun storageChoices(): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        out.add("Internal storage" to "/storage/emulated/0/Hearth/Roms")
+        runCatching {
+            File("/storage").listFiles { f -> f.isDirectory && f.name != "emulated" && f.name != "self" && f.canRead() }.orEmpty()
+                .forEach { out.add(0, "SD card" to it.path + "/Hearth/Roms") }
+        }
+        return out
+    }
+
+    /**
+     * Makes the Hearth ROM folder with one empty subfolder per catalog platform. Existing folders stay as they are, nothing is copied or deleted.
+     * It sets up no platforms and no emulators: that happens when games show up and the folder is scanned.
+     */
+    fun createHearthFolders(root: String): Result<Int> = runCatching {
+        val base = File(root)
+        if (!base.exists() && !base.mkdirs()) throw java.io.IOException("Could not create " + root)
+        var made = 0
+        for (def in Catalog.systems) {
+            val f = File(base, def.folders.first())
+            if (!f.exists()) { if (f.mkdirs()) made++ }
+        }
+        set { it.copy(romRoot = root) }
+        made
+    }
+
     suspend fun scanAll(silent: Boolean = false) {
         if (!silent) busy = "Scanning your ROM folders"
+        val added = discoverPlatforms()
+        if (!silent && added.isNotEmpty()) say("Added " + added.size + " platform" + if (added.size == 1) "" else "s")
         for (s in data.value.systems) {
             if (!silent) busy = "Scanning " + s.name
             scanSystem(s.id)
+            if (s.id in added) queueScrape(s.id)
         }
         busy = null
         if (!silent) say("Scan finished")
     }
 
     fun rescan() { viewModelScope.launch { scanAll() } }
+    /** Coming back to Hearth with a ROM folder set but no platforms yet: look again quietly (the user may have just copied games in). */
+    fun resumeScan() { if (data.value.systems.isEmpty() && data.value.settings.romRoot.isNotBlank() && busy == null) viewModelScope.launch { scanAll(silent = true) } }
 
     /** Re-reads one platform's folder (for GameNative: its export folder) and reports what it found. */
     fun syncSystem(id: String) {
@@ -412,14 +508,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         dialog = Dlg.Info(
             "Teach a shortcut",
-            "Cairn opened the emulator. Find this game there and add a home screen shortcut for it. Cairn must be your home app to receive it.",
+            "Hearth opened the emulator. Find this game there and add a home screen shortcut for it. Hearth must be your home app to receive it.",
         )
     }
 
     fun copyLog() {
         val fmt = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
         val text = buildString {
-            append("Cairn ").append(BuildConfig.VERSION_NAME).append(" / Android ").append(Build.VERSION.RELEASE).append(" / ").append(Build.MODEL).append('\n')
+            append("Hearth ").append(BuildConfig.VERSION_NAME).append(" / Android ").append(Build.VERSION.RELEASE).append(" / ").append(Build.MODEL).append('\n')
             data.value.log.takeLast(30).forEach {
                 append(fmt.format(Date(it.time))).append("  ").append(if (it.ok) "OK  " else "FAIL ").append(it.game).append(" [").append(it.emulator).append(if (it.method.isNotBlank()) ", " + it.method else "").append("] ")
                 append(it.message).append('\n')
@@ -427,7 +523,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         val cm = ctx.getSystemService(ClipboardManager::class.java)
-        cm.setPrimaryClip(ClipData.newPlainText("Cairn launch log", text))
+        cm.setPrimaryClip(ClipData.newPlainText("Hearth launch log", text))
         say("Launch log copied")
     }
 
@@ -514,7 +610,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun confirmCloseAll() {
         if (running.isEmpty()) return
-        dialog = Dlg.Confirm("Close all " + running.size + " apps?", "Every app in this list is stopped. Cairn and system apps are not touched. Unsaved progress in those apps is lost.") {
+        dialog = Dlg.Confirm("Close all " + running.size + " apps?", "Every app in this list is stopped. Hearth and system apps are not touched. Unsaved progress in those apps is lost.") {
             viewModelScope.launch {
                 busy = "Closing apps"
                 val list = running
@@ -741,6 +837,74 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return got
     }
 
+    suspend fun fetchArtCandidates(g: GameEntry, s: Scraper, wide: Boolean): Result<List<CoverCandidate>> = withContext(Dispatchers.IO) {
+        runCatching { s.artCandidates(named(g), systemCfg(g.systemId)?.catalogId ?: g.systemId, keyFor(s), wide) }
+    }
+
+    /** Sets the wide capsule ([wide] true) or the background of a game from a picture on the web. */
+    fun setArtFromUrl(g: GameEntry, url: String, wide: Boolean) {
+        viewModelScope.launch {
+            busy = "Saving picture"
+            val m = data.value.meta[g.id]
+            val path = saveArt(url, g, if (wide) "wide" else "hero", if (wide) m?.wide else m?.hero)
+            editMeta(g.id) { if (wide) it.copy(wide = path, artTried = true) else it.copy(hero = path, artTried = true) }
+            busy = null
+        }
+    }
+
+    fun setArtFromUri(g: GameEntry, uri: Uri, wide: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val dest = newArtFile(g, if (wide) "wide" else "hero")
+            val ok = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } } }.isSuccess
+            withContext(Dispatchers.Main) {
+                if (!ok) { dest.delete(); say("Could not read that image"); return@withContext }
+                val m = data.value.meta[g.id]
+                (if (wide) m?.wide else m?.hero)?.let { File(it).delete() }
+                editMeta(g.id) { if (wide) it.copy(wide = dest.path, artTried = true) else it.copy(hero = dest.path, artTried = true) }
+            }
+        }
+    }
+
+    fun clearArt(g: GameEntry, wide: Boolean) {
+        val m = data.value.meta[g.id]
+        (if (wide) m?.wide else m?.hero)?.let { File(it).delete() }
+        editMeta(g.id) { if (wide) it.copy(wide = null) else it.copy(hero = null) }
+    }
+
+    // ---------- emulator install ----------
+
+    /** Opens the emulator's Google Play entry. */
+    fun openPlay(pkg: String) {
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { ctx.startActivity(i) }.isFailure) {
+            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                .onFailure { say("Could not open Google Play") }
+        }
+    }
+
+    /** Downloads the chosen release file of an emulator and hands it to Android's installer. Asks for the install permission first, once. */
+    fun installFromRelease(emu: EmulatorDef, rel: EmuRelease, asset: ReleaseAsset) {
+        if (!ctx.packageManager.canRequestPackageInstalls()) {
+            dialog = Dlg.Confirm(
+                "Allow Hearth to install apps",
+                "Android needs your OK once before Hearth can install an app. Hearth only installs emulators from their official GitHub releases, and Android still asks you to confirm every install. Confirm opens the Android setting.",
+                danger = false,
+            ) {
+                runCatching {
+                    ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+            return
+        }
+        dialog = null
+        viewModelScope.launch {
+            busy = "Downloading " + emu.name
+            val res = withContext(Dispatchers.IO) { runCatching { Installer.download(ctx, rel, asset, emu) } }
+            busy = null
+            res.onSuccess { Updater.install(ctx, it) }.onFailure { dialog = Dlg.Info("Could not install " + emu.name, it.message ?: "Something went wrong") }
+        }
+    }
+
     /** Downloads [url] to a new file. Returns its path, or [old] when there is nothing new or the download fails. The old file goes only when the new one is saved. */
     private suspend fun saveArt(url: String?, g: GameEntry, kind: String, old: String?): String? {
         if (url == null) return old
@@ -841,7 +1005,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Opens the dialog that waits for the player to press the button that should confirm. */
     fun askConfirmButton() {
-        dialog = Dlg.Info(LEARN_CONFIRM_TITLE, "Press the button on your controller that should confirm, the one labeled A on the controller. Cairn sets the layout from what the controller reports. Close this window to cancel.")
+        dialog = Dlg.Info(LEARN_CONFIRM_TITLE, "Press the button on your controller that should confirm, the one labeled A on the controller. Hearth sets the layout from what the controller reports. Close this window to cancel.")
     }
 
     fun learnConfirm(keyCode: Int) {
@@ -982,7 +1146,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun diagnostics(): String = buildString {
-        append("Cairn ").append(BuildConfig.VERSION_NAME).append('\n')
+        append("Hearth ").append(BuildConfig.VERSION_NAME).append('\n')
         append("Android ").append(Build.VERSION.RELEASE).append(" / ").append(Build.MODEL).append('\n')
         append("All files access: ").append(if (hasStorageAccess()) "yes" else "no").append('\n')
         append("Home app: ").append(if (isHome()) "yes" else "no").append('\n')
@@ -1010,4 +1174,4 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-typealias Settings0 = app.cairn.frontend.Settings
+typealias Settings0 = app.hearth.home.Settings

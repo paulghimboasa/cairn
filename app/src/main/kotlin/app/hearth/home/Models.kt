@@ -1,11 +1,11 @@
-package app.cairn.frontend
+package app.hearth.home
 
 import kotlinx.serialization.Serializable
 
 @Serializable
 enum class ThemeMode { LIGHT, DARK, AMOLED, SYSTEM }
 
-/** How Cairn starts a game with an emulator. */
+/** How Hearth starts a game with an emulator. */
 @Serializable
 enum class LaunchKind { DIRECT, SHORTCUT, LEARNED, OPEN_ONLY }
 
@@ -92,7 +92,7 @@ data class GameMeta(
     val hero: String? = null,
     val logo: String? = null,
     val wide: String? = null,
-    /** True once Cairn looked for hero, logo and landscape art, so it does not ask again and again. Resync clears it. */
+    /** True once Hearth looked for hero, logo and landscape art, so it does not ask again and again. Resync clears it. */
     val artTried: Boolean = false,
 )
 
@@ -134,7 +134,7 @@ data class Settings(
     val startScreen: Int = 0,
     /** 0 Classic (lists, grids, cards), 1 Showcase (hero art). */
     val gameStyle: Int = 0,
-    /** True: A on a game opens its page. False: A starts the game. */
+    /** Showcase only: true: A on a game opens its page. False: A starts the game. Classic always starts the game. */
     val gamePageFirst: Boolean = true,
     /** True once every platform was switched to the 2:3 cover shape (once, on the first start of this version). */
     val ratioMigrated: Boolean = false,
@@ -142,7 +142,7 @@ data class Settings(
     val showRecent: Boolean = true,
     /** One shape for the covers of Favorites and Recent in the grid and card views. */
     val favCoverShape: String = "2:3",
-    /** True once the player allowed root for Cairn. Cairn never asks for root on its own. */
+    /** True once the player allowed root for Hearth. Hearth never asks for root on its own. */
     val rootGranted: Boolean = false,
     val returnToGame: Boolean = true,
     val perGameEmulator: Boolean = true,
@@ -170,6 +170,8 @@ data class Settings(
     val lastGameId: String? = null,
     val lastSystemId: String? = null,
     val repo: String = "",
+    /** Platforms the player removed. A rescan does not add them back. */
+    val ignoredSystems: List<String> = emptyList(),
 )
 
 @Serializable

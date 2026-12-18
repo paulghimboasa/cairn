@@ -1,4 +1,4 @@
-package app.cairn.frontend.ui
+package app.hearth.home.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +47,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -54,14 +55,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.cairn.frontend.AppViewModel
-import app.cairn.frontend.CoverCandidate
-import app.cairn.frontend.Dlg
-import app.cairn.frontend.EmulatorDef
-import app.cairn.frontend.GameEntry
-import app.cairn.frontend.LaunchKind
-import app.cairn.frontend.Scrapers
-import app.cairn.frontend.Catalog
+import app.hearth.home.AppViewModel
+import app.hearth.home.CoverCandidate
+import app.hearth.home.Dlg
+import app.hearth.home.EmulatorDef
+import app.hearth.home.GameEntry
+import app.hearth.home.LaunchKind
+import app.hearth.home.Scrapers
+import app.hearth.home.Catalog
 import coil.compose.AsyncImage
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
@@ -100,6 +101,9 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.Confirm -> ConfirmDialog(vm, dlg)
                 is Dlg.Emulator -> EmulatorDialog(vm, dlg)
                 is Dlg.AddSystem -> AddSystemDialog(vm)
+                is Dlg.CreateFolder -> CreateFolderDialog(vm)
+                is Dlg.Slider -> SliderDialog(vm, dlg)
+                is Dlg.InstallEmulator -> InstallEmulatorDialog(vm, dlg.emulatorId)
                 is Dlg.SetupSystem -> SetupSystemDialog(vm, dlg.systemId)
                 is Dlg.Text -> TextDialog(vm, dlg.title, dlg.initial, dlg.secret, false) { dlg.onOk(it) }
                 is Dlg.Info -> InfoDialog(vm, dlg)
@@ -284,7 +288,123 @@ private fun EmulatorDialog(vm: AppViewModel, e: Dlg.Emulator) {
 @Composable
 private fun EmuRow(vm: AppViewModel, emu: EmulatorDef, current: String?, onPick: () -> Unit) {
     val installed = vm.isInstalled(emu)
-    SettingRow(emu.name, if (installed) "Installed" else "Not installed", if (current == emu.id) "Selected" else null, onClick = onPick)
+    val src = app.hearth.home.Installer.sources[emu.id]
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SettingRow(emu.name, if (installed) "Installed" else "Not installed", if (current == emu.id) "Selected" else null, Modifier.weight(1f), onClick = onPick)
+        if (!installed) {
+            Spacer(Modifier.width(8.dp))
+            when {
+                src?.repo != null -> HButton({ vm.dialog = Dlg.InstallEmulator(emu.id) }, label = "Install", size = 38.dp)
+                src?.play != null -> HButton({ vm.openPlay(src.play) }, label = "Google Play", size = 38.dp)
+                else -> Pill("Must be manually installed")
+            }
+        }
+    }
+}
+
+/** Shows what will be downloaded, from where, before anything is installed. */
+@Composable
+private fun InstallEmulatorDialog(vm: AppViewModel, id: String) {
+    val emu = vm.allEmulators().find { it.id == id }
+    val repo = app.hearth.home.Installer.sources[id]?.repo
+    val fr = rememberAutoFocus()
+    var state by remember { mutableStateOf<Result<app.hearth.home.EmuRelease>?>(null) }
+    LaunchedEffect(id) {
+        if (repo != null) state = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { app.hearth.home.Installer.release(repo) } }
+    }
+    if (emu == null || repo == null) { vm.dialog = null; return }
+    DTitle("Install " + emu.name)
+    SubLabel("Hearth downloads the app from the project's official release page on GitHub (github.com/" + repo + ") over HTTPS. Android asks you to confirm the install.", size = 14, maxLines = 4)
+    Spacer(Modifier.height(8.dp))
+    val r = state
+    when {
+        r == null -> SubLabel("Looking for the latest release…", size = 15)
+        r.isFailure -> SubLabel(r.exceptionOrNull()?.message ?: "Could not reach GitHub", size = 15, maxLines = 3)
+        else -> {
+            val rel = r.getOrNull()!!
+            SubLabel("Latest release: " + rel.tag, size = 14)
+            LazyColumn(Modifier.heightIn(max = 150.dp)) {
+                itemsIndexed(rel.assets) { i, a ->
+                    val mb = if (a.size > 0) String.format("%.0f MB", a.size / (1024.0 * 1024.0)) else null
+                    SettingRow(a.name, null, mb, if (i == 0) Modifier.focusRequester(fr) else Modifier) { vm.installFromRelease(emu, rel, a) }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    CButton("Cancel", { vm.dialog = null }, if (state?.isSuccess != true) Modifier.focusRequester(fr) else Modifier)
+}
+
+/** First-run: makes Hearth/Roms with one empty folder per platform, on the SD card or on internal storage. Sets up no platforms or emulators. */
+@Composable
+private fun CreateFolderDialog(vm: AppViewModel) {
+    val fr = rememberAutoFocus()
+    val choices = remember { vm.storageChoices() }
+    var sel by remember { mutableStateOf(0) }
+    DTitle("Create a Hearth folder")
+    SubLabel("Hearth makes one empty folder for each platform. Existing folders stay as they are. Nothing is copied or deleted, and no platforms or emulators are set up yet.", size = 14, maxLines = 3)
+    Spacer(Modifier.height(6.dp))
+    choices.forEachIndexed { i, (label, path) ->
+        SettingRow(label, path, if (sel == i) "✓" else null, if (i == 0) Modifier.focusRequester(fr) else Modifier) { sel = i }
+    }
+    Spacer(Modifier.height(4.dp))
+    SubLabel("Folders: " + Catalog.systems.joinToString(", ") { it.folders.first() }, size = 12, maxLines = 3)
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CButton("Create folders", {
+            vm.dialog = null
+            vm.createHearthFolders(choices[sel].second)
+                .onSuccess { n -> vm.say(if (n > 0) "Created $n folders. Copy your games in, then rescan." else "The folders already exist") }
+                .onFailure { vm.say(it.message ?: "Could not create the folders") }
+        }, primary = true)
+        CButton("Cancel", { vm.dialog = null })
+    }
+}
+
+/** A value picked with a slider. Left and right change it, A on Save keeps it, B cancels. A finger can drag. */
+@Composable
+private fun SliderDialog(vm: AppViewModel, d: Dlg.Slider) {
+    val p = LocalPal.current
+    val fr = rememberAutoFocus()
+    var v by remember { mutableStateOf(d.value) }
+    DTitle(d.title)
+    FocusBox(
+        {}, Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRequester(fr).onPreviewKeyEvent { e ->
+            val left = e.key == androidx.compose.ui.input.key.Key.DirectionLeft
+            val right = e.key == androidx.compose.ui.input.key.Key.DirectionRight
+            if (!left && !right) return@onPreviewKeyEvent false
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) v = (v + if (right) 1 else -1).coerceIn(d.min, d.max)
+            true
+        },
+        RoundedCornerShape(50),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val frac = (v - d.min).toFloat() / (d.max - d.min).coerceAtLeast(1)
+            Box(
+                Modifier.weight(1f).height(28.dp)
+                    .pointerInput(Unit) {
+                        detectTapGestures { o -> v = d.min + ((o.x / size.width).coerceIn(0f, 1f) * (d.max - d.min)).toInt() }
+                    }
+                    .pointerInput(Unit) {
+                        androidx.compose.foundation.gestures.detectHorizontalDragGestures { change, _ ->
+                            v = d.min + ((change.position.x / size.width).coerceIn(0f, 1f) * (d.max - d.min)).toInt()
+                        }
+                    },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(p.line))
+                Box(Modifier.fillMaxWidth(frac).height(8.dp).clip(RoundedCornerShape(50)).background(p.accent))
+            }
+            Spacer(Modifier.width(14.dp))
+            Label(if (v == d.min && d.min == 0) "Off" else v.toString() + d.unit, Modifier.width(48.dp), 17, weight = FontWeight.Medium)
+        }
+    }
+    SubLabel("Left and right change the value.", Modifier.padding(top = 6.dp), 13, 1)
+    Spacer(Modifier.height(12.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CButton("Save", { vm.dialog = null; d.onSave(v) }, primary = true)
+        CButton("Cancel", { vm.dialog = null })
+    }
 }
 
 @Composable
@@ -317,7 +437,7 @@ private fun SetupSystemDialog(vm: AppViewModel, id: String) {
     DTitle("Set up " + sys.name)
     // the body scrolls inside what the screen allows, so OK and Cancel stay reachable in landscape
     val screenH = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalView.current.height.toDp() }
-    val bodyMax = (screenH.value * 0.78f - 150f).coerceIn(110f, 380f).dp
+    val bodyMax = (screenH.value * 0.72f - 175f).coerceIn(90f, 360f).dp
     LazyColumn(Modifier.heightIn(max = bodyMax)) {
         item { SectionTitle("Cover format") }
         item {
@@ -341,11 +461,11 @@ private fun SetupSystemDialog(vm: AppViewModel, id: String) {
         items(rec, key = { it.id }) { emu ->
             EmuRow(vm, emu, sys.emulatorId) { vm.updateSystem(id) { it.copy(emulatorId = emu.id, customLaunch = null) } }
         }
-        item { SettingRow("More emulators", "Show every emulator Cairn knows") { vm.dialog = Dlg.Emulator(id, null) } }
+        item { SettingRow("More emulators", "Show every emulator Hearth knows") { vm.dialog = Dlg.Emulator(id, null) } }
     }
-    Spacer(Modifier.height(8.dp))
-    SubLabel("OK keeps the platform and fetches covers in the background. Cancel (B) removes it.", size = 13, maxLines = 2)
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(6.dp))
+    SubLabel("OK keeps it and fetches covers. B cancels.", size = 12, maxLines = 1)
+    Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CButton("✓  OK", { vm.finishSetup(id) }, primary = true)
         CButton("Cancel", { vm.cancelSetup(id) })
@@ -353,7 +473,7 @@ private fun SetupSystemDialog(vm: AppViewModel, id: String) {
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedSimple(
-    list: List<app.cairn.frontend.SystemDef>, fr: FocusRequester, onPick: (app.cairn.frontend.SystemDef) -> Unit,
+    list: List<app.hearth.home.SystemDef>, fr: FocusRequester, onPick: (app.hearth.home.SystemDef) -> Unit,
 ) {
     list.forEachIndexed { i, s ->
         item(key = s.id) {
@@ -369,28 +489,38 @@ private fun CoverDialog(vm: AppViewModel, g: GameEntry) {
     val p = LocalPal.current
     val scrapers = Scrapers.all
     var tab by remember { mutableStateOf(d.settings.scraper.coerceIn(0, scrapers.size - 1)) }
+    // 0 cover, 1 wide capsule, 2 background
+    var kind by remember { mutableStateOf(0) }
     var results by remember { mutableStateOf<Map<Int, Result<List<CoverCandidate>>>>(emptyMap()) }
-    var shown by remember(tab) { mutableStateOf(10) }
+    var shown by remember(tab, kind) { mutableStateOf(10) }
     val fr = rememberAutoFocus()
-    val ratio = vm.systemCfg(g.systemId)?.artRatio ?: "3:4"
+    val ratio = if (kind == 0) (vm.systemCfg(g.systemId)?.artRatio ?: "3:4") else "16:9"
+    val key = tab * 3 + kind
 
-    LaunchedEffect(tab) {
-        if (!results.containsKey(tab)) {
-            val r = vm.fetchCovers(g, scrapers[tab])
-            results = results + (tab to r)
+    LaunchedEffect(key) {
+        if (!results.containsKey(key)) {
+            val r = if (kind == 0) vm.fetchCovers(g, scrapers[tab]) else vm.fetchArtCandidates(g, scrapers[tab], kind == 1)
+            results = results + (key to r)
         }
     }
 
-    DTitle("Cover for " + g.title)
-    Segmented(scrapers.map { it.name }, tab, { tab = it }, focus = fr)
+    DTitle("Pictures for " + g.title)
+    Segmented(listOf("Cover", "Wide capsule", "Background"), kind, { kind = it }, focus = fr)
+    Spacer(Modifier.height(6.dp))
+    Segmented(scrapers.map { it.name }, tab, { tab = it })
     Spacer(Modifier.height(8.dp))
+    val m = d.meta[g.id]
+    val hasCurrent = when (kind) { 0 -> vm.coverOf(g) != null; 1 -> m?.wide != null; else -> m?.hero != null }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CButton("Upload my own", { vm.dialog = null; vm.pickImage?.invoke { uri -> vm.setCoverFromUri(g, uri) } })
-        if (vm.coverOf(g) != null) CButton("Remove cover", { vm.clearCover(g); vm.dialog = null }, danger = true)
+        CButton("Upload my own", {
+            vm.dialog = null
+            vm.pickImage?.invoke { uri -> if (kind == 0) vm.setCoverFromUri(g, uri) else vm.setArtFromUri(g, uri, kind == 1) }
+        })
+        if (hasCurrent) CButton("Remove", { if (kind == 0) vm.clearCover(g) else vm.clearArt(g, kind == 1); vm.dialog = null }, danger = true)
         CButton("Close", { vm.dialog = null })
     }
     Spacer(Modifier.height(10.dp))
-    val r = results[tab]
+    val r = results[key]
     when {
         r == null -> SubLabel("Searching " + scrapers[tab].name + "…", size = 16)
         r.isFailure -> {
@@ -400,18 +530,21 @@ private fun CoverDialog(vm: AppViewModel, g: GameEntry) {
         else -> {
             val all = r.getOrNull().orEmpty()
             if (all.isEmpty()) {
-                SubLabel("No covers found for this title.", size = 16)
+                SubLabel(if (kind == 0) "No covers found for this title." else "Nothing found here. SteamGridDB has the most wide pictures.", size = 16)
             } else {
                 val visible = all.take(shown)
                 LazyVerticalGrid(
-                    GridCells.Adaptive(if (ratio == "16:9") 200.dp else 110.dp), Modifier.heightIn(max = 300.dp),
+                    GridCells.Adaptive(if (ratio == "16:9") 200.dp else 110.dp), Modifier.heightIn(max = 260.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     itemsIndexed(visible) { i, c ->
-                        FocusBox({ vm.setCoverFromUrl(g, c.url); vm.dialog = null }, Modifier, RoundedCornerShape(10.dp)) {
+                        FocusBox({
+                            if (kind == 0) vm.setCoverFromUrl(g, c.url) else vm.setArtFromUrl(g, c.url, kind == 1)
+                            vm.dialog = null
+                        }, Modifier, RoundedCornerShape(10.dp)) {
                             Box(Modifier.padding(4.dp)) {
                                 AsyncImage(
-                                    model = c.thumb, contentDescription = "Cover " + (i + 1), contentScale = ContentScale.Crop,
+                                    model = c.thumb, contentDescription = "Picture " + (i + 1), contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxWidth().aspectRatioFor(ratio).clip(RoundedCornerShape(8.dp)).background(p.surface2),
                                 )
                             }
