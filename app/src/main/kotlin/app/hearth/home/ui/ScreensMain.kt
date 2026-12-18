@@ -495,9 +495,11 @@ private fun GameCards(
         val cardW = cardH * ratioValue(ratio)
         Box(modifier.width(cardW + off * peek).height(cardH).then(swipe)) {
             // the cards behind, farthest first, each a little smaller and fainter
-            for (k in peek downTo 1) {
-                val idx = at + k
-                val x = games.getOrNull(idx) ?: continue
+            // the stack is a loop: the next games come first, and the farthest card is the game just left
+            val behind = minOf(peek, games.size - 1)
+            for (k in behind downTo 1) {
+                val idx = if (k == behind) (at - 1 + games.size) % games.size else (at + k) % games.size
+                val x = games[idx]
                 val h = cardH * (1f - 0.07f * k)
                 Box(Modifier.align(Alignment.CenterStart).offset(x = off * k).alpha(1f - 0.2f * k).clickable { onSelect(idx) }) {
                     CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(h), uniform = uniform)

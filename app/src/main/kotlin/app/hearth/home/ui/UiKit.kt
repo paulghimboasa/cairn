@@ -187,7 +187,7 @@ fun HButton(
     icon: List<String>? = null,
     label: String? = null,
     kind: BtnKind = BtnKind.Normal,
-    size: Dp = 44.dp,
+    size: Dp = 40.dp,
     selected: Boolean = false,
     /** Icon above a small label, for the narrow bottom bar. */
     stacked: Boolean = false,
@@ -348,7 +348,7 @@ internal fun HintKey(key: String, inert: Boolean) {
         else -> null
     }
     val shape = RoundedCornerShape(50)
-    val size = Modifier.heightIn(min = 30.dp).widthIn(min = 30.dp)
+    val size = Modifier.heightIn(min = 40.dp).widthIn(min = 40.dp)
     if (act != null) {
         // focusable, so the accent outline shows when the D-pad reaches it
         FocusBox(act, size, shape, background = p.btn, edge = p.btnEdge, elevate = false) {
@@ -364,7 +364,7 @@ internal fun HintKey(key: String, inert: Boolean) {
 @Composable
 private fun HintGlyph(key: String, modifier: Modifier, color: Color) {
     androidx.compose.material3.Text(
-        key, modifier, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        key, modifier, color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
         style = androidx.compose.ui.text.TextStyle(
             platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
             lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(

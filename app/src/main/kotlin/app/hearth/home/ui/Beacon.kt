@@ -155,7 +155,7 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
                 val on = tab.first == activeId
                 FocusBox(
                     { vm.switchPlatform(tab.first) },
-                    Modifier.heightIn(min = 44.dp), RoundedCornerShape(50),
+                    Modifier.heightIn(min = 40.dp), RoundedCornerShape(50),
                     background = if (on) p.surface2 else Color.Transparent, elevate = false,
                     onLongClick = { if (!tab.first.startsWith("__")) vm.open(Screen.SystemEdit(tab.first)) },
                 ) {
