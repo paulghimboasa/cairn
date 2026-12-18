@@ -41,11 +41,11 @@ jobs:
       - name: Decode the keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/cairn.jks"
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/hearth.jks"
 
       - name: Build release APK
         env:
-          KEYSTORE_FILE: ${{ runner.temp }}/cairn.jks
+          KEYSTORE_FILE: ${{ runner.temp }}/hearth.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -57,14 +57,14 @@ jobs:
       - name: Name the APK and write its SHA-256
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/*.apk "dist/Cairn-${GITHUB_REF_NAME}.apk"
+          cp app/build/outputs/apk/release/*.apk "dist/Hearth-${GITHUB_REF_NAME}.apk"
           cd dist
-          sha256sum "Cairn-${GITHUB_REF_NAME}.apk" > "Cairn-${GITHUB_REF_NAME}.apk.sha256"
-          cat "Cairn-${GITHUB_REF_NAME}.apk.sha256"
+          sha256sum "Hearth-${GITHUB_REF_NAME}.apk" > "Hearth-${GITHUB_REF_NAME}.apk.sha256"
+          cat "Hearth-${GITHUB_REF_NAME}.apk.sha256"
 
       - name: Remove the keystore
         if: always()
-        run: rm -f "$RUNNER_TEMP/cairn.jks"
+        run: rm -f "$RUNNER_TEMP/hearth.jks"
 
       - name: Publish on GitHub
         uses: softprops/action-gh-release@v2

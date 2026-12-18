@@ -1,4 +1,4 @@
-package app.cairn.frontend
+package app.hearth.home
 
 import java.io.File
 import java.io.IOException
@@ -11,7 +11,7 @@ object Net {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15000
         c.readTimeout = 20000
-        c.setRequestProperty("User-Agent", "Cairn/" + BuildConfig.VERSION_NAME)
+        c.setRequestProperty("User-Agent", "Hearth/" + BuildConfig.VERSION_NAME)
         headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
         return c
     }

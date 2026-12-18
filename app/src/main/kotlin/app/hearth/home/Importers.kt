@@ -1,4 +1,4 @@
-package app.cairn.frontend
+package app.hearth.home
 
 import java.io.File
 

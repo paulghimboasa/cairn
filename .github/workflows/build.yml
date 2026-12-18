@@ -33,7 +33,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: cairn-debug-apk
+          name: hearth-debug-apk
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
@@ -45,10 +45,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/*.apk Cairn-debug.apk
-          cp app/build/outputs/apk/release/*.apk Cairn.apk
-          sha256sum Cairn-debug.apk Cairn.apk > Cairn.sha256
+          cp app/build/outputs/apk/debug/*.apk Hearth-debug.apk
+          cp app/build/outputs/apk/release/*.apk Hearth.apk
+          sha256sum Hearth-debug.apk Hearth.apk > Hearth.sha256
           gh release delete latest-debug --cleanup-tag --yes || true
-          gh release create latest-debug Cairn.apk Cairn-debug.apk Cairn.sha256 \
+          gh release create latest-debug Hearth.apk Hearth-debug.apk Hearth.sha256 \
             --prerelease --target "$GITHUB_SHA" --title "Latest debug build" \
-            --notes "Build of commit ${GITHUB_SHA::7}. Cairn.apk is the fast optimized build, use it. Cairn-debug.apk is slow and only for debugging. Neither is signed with a release key, so uninstall the previous build before installing."
+            --notes "Build of commit ${GITHUB_SHA::7}. Hearth.apk is the fast optimized build, use it. Hearth-debug.apk is slow and only for debugging. Neither is signed with a release key, so uninstall the previous build before installing."

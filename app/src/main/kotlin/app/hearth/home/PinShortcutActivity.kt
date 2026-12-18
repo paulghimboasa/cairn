@@ -1,4 +1,4 @@
-package app.cairn.frontend
+package app.hearth.home
 
 import android.app.Activity
 import android.content.pm.LauncherApps
@@ -6,7 +6,7 @@ import android.os.Bundle
 import android.widget.Toast
 
 /**
- * Emulators can "pin a shortcut" for a game. When Cairn is the home app it receives that request here.
+ * Emulators can "pin a shortcut" for a game. When Hearth is the home app it receives that request here.
  * The shortcut is remembered for the game the player is teaching, so it can be started later.
  */
 class PinShortcutActivity : Activity() {

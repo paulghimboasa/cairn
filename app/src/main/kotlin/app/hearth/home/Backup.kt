@@ -1,4 +1,4 @@
-package app.cairn.frontend
+package app.hearth.home
 
 import android.os.Environment
 import java.io.File
@@ -6,15 +6,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Backups are plain JSON files in Documents/Cairn. API keys are only included when the player allows it. */
+/** Backups are plain JSON files in Documents/Hearth. API keys are only included when the player allows it. */
 object Backup {
-    fun dir(): File = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "Cairn")
+    fun dir(): File = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "Hearth")
 
     fun write(store: Store, includeKeys: Boolean): File {
         val d = dir()
         d.mkdirs()
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val f = File(d, "cairn-backup-$stamp.json")
+        val f = File(d, "hearth-backup-$stamp.json")
         f.writeText(store.exportJson(includeKeys))
         // keep the newest ten
         list().drop(10).forEach { it.delete() }
@@ -22,7 +22,7 @@ object Backup {
     }
 
     fun list(): List<File> =
-        dir().listFiles { f -> f.isFile && f.name.startsWith("cairn-backup-") && f.extension == "json" }
+        dir().listFiles { f -> f.isFile && f.name.startsWith("hearth-backup-") && f.extension == "json" }
             .orEmpty().sortedByDescending { it.name }
 
     /** Restores everything except API keys, which stay as they are on this device unless the backup has them. */

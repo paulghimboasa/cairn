@@ -1,4 +1,4 @@
-package app.cairn.frontend
+package app.hearth.home
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
 data class RunningApp(val label: String, val pkg: String, val taskId: Int, val ago: String, val memory: String, val shot: Bitmap?)
 
 /**
- * Everything that needs root. Cairn only runs commands from the fixed templates below, with a package name that was
+ * Everything that needs root. Hearth only runs commands from the fixed templates below, with a package name that was
  * checked against the installed apps and task numbers that are plain digits. Text from a profile, a backup or the
  * internet never reaches the shell.
  */
@@ -107,7 +107,7 @@ object Root {
         return map
     }
 
-    /** The system's own screenshot of a task, if this Android keeps one where Cairn can read it. */
+    /** The system's own screenshot of a task, if this Android keeps one where Hearth can read it. */
     private fun snapshot(taskId: Int): Bitmap? {
         if (taskId <= 0) return null
         for (name in listOf("$taskId.jpg", "${taskId}_reduced.jpg")) {
@@ -132,7 +132,7 @@ object Root {
         }
     }
 
-    /** Recent apps that are installed with a launcher icon, without Cairn. Null: root did not answer. */
+    /** Recent apps that are installed with a launcher icon, without Hearth. Null: root did not answer. */
     fun running(installed: Map<String, String>, own: String): List<RunningApp>? {
         val tasks = recentTasks() ?: return null
         val shown = tasks.filter { it.pkg != own && installed.containsKey(it.pkg) }.take(12)

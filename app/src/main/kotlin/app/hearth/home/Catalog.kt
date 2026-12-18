@@ -1,4 +1,4 @@
-package app.cairn.frontend
+package app.hearth.home
 
 data class SystemDef(
     val id: String,
@@ -143,17 +143,17 @@ object Catalog {
             EmulatorDef(
                 id = "droiddeck", name = "DroidDeck", labels = listOf("DroidDeck"),
                 kind = LaunchKind.SHORTCUT, systems = listOf("pc"),
-                note = "Only documents home screen shortcuts, so Cairn starts those. Cairn must be the home app.",
+                note = "Only documents home screen shortcuts, so Hearth starts those. Hearth must be the home app.",
             ),
             EmulatorDef(
                 id = "winlator", name = "Winlator", packages = listOf("com.winlator"), labels = listOf("Winlator"),
                 kind = LaunchKind.SHORTCUT, systems = listOf("pc"),
-                note = "Uses shortcuts. Cairn must be the home app.",
+                note = "Uses shortcuts. Hearth must be the home app.",
             ),
             EmulatorDef(
                 id = "armsx2", name = "ARMSX2", labels = listOf("ARMSX2", "ARMSX2 Refresh"),
                 kind = LaunchKind.OPEN_ONLY, systems = listOf("ps2"),
-                note = "PS2 emulator. Found by app name because the package name is not confirmed. No documented way to start a game from outside, so Cairn opens the app. Unverified.",
+                note = "PS2 emulator. Found by app name because the package name is not confirmed. No documented way to start a game from outside, so Hearth opens the app. Unverified.",
             ),
             EmulatorDef(
                 id = "citron", name = "Citron", packages = listOf("org.citron.citron_emu"), labels = listOf("Citron"),
@@ -163,19 +163,19 @@ object Catalog {
             EmulatorDef(
                 id = "redream", name = "Redream", packages = listOf("io.recompiled.redream"), labels = listOf("redream"),
                 kind = LaunchKind.OPEN_ONLY, systems = listOf("dc"),
-                note = "Frontends report that a game cannot be started from outside on recent Android, so Cairn opens Redream's own game list.",
+                note = "Frontends report that a game cannot be started from outside on recent Android, so Hearth opens Redream's own game list.",
             ),
             EmulatorDef(
                 id = "lemuroid", name = "Lemuroid", packages = listOf("com.swordfish.lemuroid"), labels = listOf("Lemuroid"),
                 kind = LaunchKind.OPEN_ONLY,
                 systems = listOf("nes", "snes", "n64", "gb", "gbc", "gba", "nds", "psx", "psp", "md", "sms", "gg", "pce", "a2600", "lynx", "ngp", "ws", "arcade"),
-                note = "Libretro frontend for many systems. Cairn opens the app; pick the game there. Unverified.",
+                note = "Libretro frontend for many systems. Hearth opens the app; pick the game there. Unverified.",
             ),
         )
     }
 
     /**
-     * The ways Cairn can try to start a game with this emulator. The first one is the standard.
+     * The ways Hearth can try to start a game with this emulator. The first one is the standard.
      * The player picks another one per platform or per game when the standard does not work.
      */
     fun variants(e: EmulatorDef?): List<LaunchVariant> {
@@ -203,7 +203,7 @@ object Catalog {
                     "Same as standard, but the file is sent as a content link"))
         }
         if (e.kind != LaunchKind.SHORTCUT && e.kind != LaunchKind.LEARNED)
-            out.add(LaunchVariant("shortcut", "Home screen shortcut", LaunchKind.SHORTCUT, null, "Needs Cairn as home app. Uses a shortcut the emulator offers or one you pinned"))
+            out.add(LaunchVariant("shortcut", "Home screen shortcut", LaunchKind.SHORTCUT, null, "Needs Hearth as home app. Uses a shortcut the emulator offers or one you pinned"))
         if (e.kind != LaunchKind.OPEN_ONLY)
             out.add(LaunchVariant("open", "Just open the app", LaunchKind.OPEN_ONLY, null, "Starts the emulator, you pick the game there"))
         return out.distinctBy { it.id }

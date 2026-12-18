@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "app.cairn.frontend"
+    namespace = "app.hearth.home"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.cairn.frontend"
+        applicationId = "app.hearth.home"
         minSdk = 35
         targetSdk = 35
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()

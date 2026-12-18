@@ -1,4 +1,4 @@
-package app.cairn.frontend
+package app.hearth.home
 
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -158,7 +158,7 @@ object LaunchEngine {
             }
             return openApp(ctx, pkg, "No shortcut found for this game. Opened the app only.", "")
         }
-        return openApp(ctx, pkg, "Cairn is not the home app, so shortcuts cannot be started. Opened the app only.", "")
+        return openApp(ctx, pkg, "Hearth is not the home app, so shortcuts cannot be started. Opened the app only.", "")
     }
 
     // ---------- building intents ----------

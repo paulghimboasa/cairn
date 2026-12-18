@@ -1,4 +1,4 @@
-package app.cairn.frontend
+package app.hearth.home
 
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -58,10 +58,10 @@ object Scanner {
         val exts = (sys.extensions + (def?.exts ?: emptyList())).map { it.lowercase().trimStart('.') }.toSet()
         val sb = StringBuilder()
         sb.append("Folder: ").append(sys.folder.ifBlank { "not set" }).append('\n')
-        if (sys.folder.isBlank() || !root.exists()) return sb.append("The folder does not exist from Cairn's point of view. Check that Cairn has access to all files and choose the folder again.").toString()
+        if (sys.folder.isBlank() || !root.exists()) return sb.append("The folder does not exist from Hearth's point of view. Check that Hearth has access to all files and choose the folder again.").toString()
         if (!root.isDirectory) return sb.append("That path is not a folder.").toString()
         val top = root.listFiles()
-        sb.append("Readable: ").append(if (top != null) "yes, " + top.size + " items at the top level" else "no (Cairn is not allowed to list it)").append('\n')
+        sb.append("Readable: ").append(if (top != null) "yes, " + top.size + " items at the top level" else "no (Hearth is not allowed to list it)").append('\n')
         sb.append("Looking for: ").append(exts.sorted().joinToString(", ")).append('\n')
         var dirs = 0; var skipped = 0; var files = 0; var matched = 0
         val seen = HashMap<String, Int>()
