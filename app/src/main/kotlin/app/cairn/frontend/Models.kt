@@ -73,6 +73,12 @@ data class GameMeta(
     val cover: String? = null,
     /** "package|shortcutId" learned from a pinned shortcut. */
     val learned: String? = null,
+    /** Details from the scraper. Any of them can be missing. */
+    val released: String? = null,
+    val genre: String? = null,
+    val developer: String? = null,
+    val publisher: String? = null,
+    val summary: String? = null,
 )
 
 @Serializable
@@ -93,6 +99,8 @@ data class Settings(
     val bgBlur: Int = 12,
     val platformGrid: Boolean = false,
     val gameGrid: Boolean = false,
+    /** The swipeable card view of a platform. Wins over [gameGrid] when on. */
+    val gameCards: Boolean = false,
     val appsGrid: Boolean = true,
     /** 0 small, 1 default, 2 large. */
     val uiSize: Int = 1,

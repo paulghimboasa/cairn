@@ -199,7 +199,11 @@ private fun LayoutPage(vm: AppViewModel) {
     Page {
         item { SectionTitle("Views") }
         item { ChoiceRow("Platforms", null, view, if (s.platformGrid) 1 else 0) { i -> vm.set { x -> x.copy(platformGrid = i == 1) } } }
-        item { ChoiceRow("Games", null, view, if (s.gameGrid) 1 else 0) { i -> vm.set { x -> x.copy(gameGrid = i == 1) } } }
+        item {
+            ChoiceRow("Games", "The button in the bottom bar switches between them", listOf("List", "Grid", "Cards"), if (s.gameCards) 2 else if (s.gameGrid) 1 else 0) { i ->
+                vm.set { x -> x.copy(gameGrid = i == 1, gameCards = i == 2) }
+            }
+        }
         item { ChoiceRow("Apps", null, view, if (s.appsGrid) 1 else 0) { i -> vm.set { x -> x.copy(appsGrid = i == 1) } } }
         item { SectionTitle("Size and order") }
         item { ChoiceRow("Interface size", "Scales everything together", listOf("Small", "Default", "Large"), s.uiSize) { i -> vm.set { x -> x.copy(uiSize = i) } } }
@@ -331,7 +335,7 @@ private fun ControlsPage(vm: AppViewModel) {
     Page {
         item { SectionTitle("Buttons") }
         item {
-            ChoiceRow("Button layout", "Which button confirms", listOf("Nintendo (right button)", "Xbox (bottom button)"), if (s.nintendoLayout) 0 else 1) { i -> vm.set { x -> x.copy(nintendoLayout = i == 0) } }
+            ChoiceRow("Button layout", "If A does not confirm, switch this. Nintendo: the right button confirms. Xbox: the bottom button confirms.", listOf("Nintendo layout (right button confirms)", "Xbox layout (bottom button confirms)"), if (s.nintendoLayout) 0 else 1) { i -> vm.set { x -> x.copy(nintendoLayout = i == 0) } }
         }
         item { ToggleRow("Vibration", null, s.haptics) { v -> vm.set { x -> x.copy(haptics = v) } } }
         item { ToggleRow("Choose emulator per game", "Adds an emulator option to each game's menu", s.perGameEmulator) { v -> vm.set { x -> x.copy(perGameEmulator = v) } } }

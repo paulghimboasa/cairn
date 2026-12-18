@@ -46,6 +46,16 @@ object Catalog {
 
     fun system(id: String?): SystemDef? = systems.find { it.id == id }
 
+    private val shortNames = mapOf(
+        "nes" to "NES", "snes" to "SNES", "n64" to "N64", "gb" to "GB", "gbc" to "GBC", "gba" to "GBA", "nds" to "NDS", "n3ds" to "3DS",
+        "switch" to "SWITCH", "gc" to "GC", "wii" to "WII", "psx" to "PSX", "ps2" to "PS2", "psp" to "PSP", "md" to "MD", "sms" to "SMS",
+        "gg" to "GG", "saturn" to "SATURN", "dc" to "DC", "pce" to "PCE", "arcade" to "ARCADE", "a2600" to "2600", "lynx" to "LYNX",
+        "ngp" to "NGP", "ws" to "WS", "pc" to "PC",
+    )
+
+    /** A short tab label such as SNES or GBA. */
+    fun shortName(s: SystemCfg): String = shortNames[s.catalogId ?: s.id] ?: s.name.take(7).uppercase()
+
     private fun x(k: String, v: String, t: String = "s") = Extra(k, v, t)
 
     val emulators: List<EmulatorDef> by lazy {

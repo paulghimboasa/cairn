@@ -103,6 +103,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val current: Screen get() = stack.last()
     fun open(s: Screen) { stack = stack + s }
+
+    /** Switches the games screen to another platform without adding to the back stack. */
+    fun switchPlatform(id: String) { stack = stack.dropLast(1) + Screen.Games(id) }
     fun goHome() { dialog = null; stack = listOf(Screen.Platforms) }
     fun back(): Boolean {
         if (dialog != null) { dialog = null; return true }
@@ -412,6 +415,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             busy = null
             say(failed?.let { "Stopped: $it" } ?: "Found $done covers")
+        }
+    }
+
+    /** Release date, genre, developer, publisher and summary from TheGamesDB for every game of a system that has none yet. */
+    fun fetchDetails(systemId: String) {
+        val key = data.value.settings.gamesDbKey
+        if (key.isBlank()) { say("Details come from TheGamesDB. Enter its API key under Artwork first."); return }
+        viewModelScope.launch {
+            val list = data.value.games[systemId].orEmpty().filter { g -> val m = data.value.meta[g.id]; m?.summary == null && m?.released == null }
+            if (list.isEmpty()) { say("Every game already has its details"); return@launch }
+            var done = 0
+            var failed: String? = null
+            for ((n, g) in list.withIndex()) {
+                busy = "Details " + (n + 1) + " of " + list.size
+                val r = withContext(Dispatchers.IO) { runCatching { Scrapers.TheGamesDb.details(g.title, key) } }
+                if (r.isFailure) { failed = r.exceptionOrNull()?.message; break }
+                val info = r.getOrNull() ?: continue
+                editMeta(g.id) { it.copy(released = info.released, genre = info.genre, developer = info.developer, publisher = info.publisher, summary = info.summary) }
+                done++
+            }
+            busy = null
+            say(failed?.let { "Stopped: $it" } ?: "Found details for $done games")
+        }
+    }
+
+    /** List, then grid, then cards. */
+    fun cycleGameView() = set { x ->
+        when {
+            x.gameCards -> x.copy(gameCards = false, gameGrid = false)
+            x.gameGrid -> x.copy(gameCards = true)
+            else -> x.copy(gameGrid = true)
+        }
+    }
+
+    fun showScanReport(systemId: String) {
+        val sys = systemCfg(systemId) ?: return
+        viewModelScope.launch {
+            val text = withContext(Dispatchers.IO) { Scanner.report(sys) }
+            dialog = Dlg.Info("Scan report", text)
         }
     }
 

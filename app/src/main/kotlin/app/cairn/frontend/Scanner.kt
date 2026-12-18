@@ -51,6 +51,42 @@ object Scanner {
         }.sortedBy { it.title.lowercase() }
     }
 
+    /** A plain-text account of what the scan sees, for when games do not show up. */
+    fun report(sys: SystemCfg): String {
+        val root = File(sys.folder)
+        val def = Catalog.system(sys.catalogId)
+        val exts = (sys.extensions + (def?.exts ?: emptyList())).map { it.lowercase().trimStart('.') }.toSet()
+        val sb = StringBuilder()
+        sb.append("Folder: ").append(sys.folder.ifBlank { "not set" }).append('\n')
+        if (sys.folder.isBlank() || !root.exists()) return sb.append("The folder does not exist from Cairn's point of view. Check that Cairn has access to all files and choose the folder again.").toString()
+        if (!root.isDirectory) return sb.append("That path is not a folder.").toString()
+        val top = root.listFiles()
+        sb.append("Readable: ").append(if (top != null) "yes, " + top.size + " items at the top level" else "no (Cairn is not allowed to list it)").append('\n')
+        sb.append("Looking for: ").append(exts.sorted().joinToString(", ")).append('\n')
+        var dirs = 0; var skipped = 0; var files = 0; var matched = 0
+        val seen = HashMap<String, Int>()
+        val samples = ArrayList<String>()
+        root.walkTopDown().maxDepth(4)
+            .onEnter {
+                if (it == root) true
+                else if (it.name.startsWith(".") || it.name.lowercase() in skipDirs) { skipped++; false }
+                else { dirs++; true }
+            }
+            .forEach {
+                if (it.isFile) {
+                    files++
+                    val e = it.extension.lowercase()
+                    seen[e] = (seen[e] ?: 0) + 1
+                    if (e in exts) { matched++; if (samples.size < 3) samples.add(it.relativeTo(root).path) }
+                }
+            }
+        sb.append("Subfolders scanned: ").append(dirs).append(", skipped: ").append(skipped).append('\n')
+        sb.append("Files seen: ").append(files).append(", matching: ").append(matched).append('\n')
+        if (seen.isNotEmpty()) sb.append("File types seen: ").append(seen.entries.sortedByDescending { it.value }.take(8).joinToString(", ") { (if (it.key.isEmpty()) "(none)" else it.key) + " x" + it.value }).append('\n')
+        if (samples.isNotEmpty()) sb.append("For example: ").append(samples.joinToString("; ")).append('\n')
+        return sb.toString().trim()
+    }
+
     /** Turns a folder chosen in the system picker into a real path. Works for internal storage and SD cards. */
     fun treeUriToPath(uri: Uri): String? {
         val id = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: return null

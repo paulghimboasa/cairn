@@ -112,10 +112,10 @@ fun SubLabel(text: String, modifier: Modifier = Modifier, size: Int = 14, maxLin
 
 /** A soft drop shadow that follows [shape]. Dark themes get a stronger one, because black on near-black is hard to see. */
 @Composable
-fun Modifier.lift(elevation: Dp, shape: Shape): Modifier {
+fun Modifier.lift(elevation: Dp, shape: Shape, tint: Color = Color.Black): Modifier {
     if (elevation <= 0.dp) return this
     val e = if (LocalPal.current.dark) elevation * 1.6f else elevation
-    return this.shadow(e, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+    return this.shadow(e, shape, clip = false, ambientColor = tint, spotColor = tint)
 }
 
 /** The one building block for everything that can be focused with a controller. */
@@ -142,7 +142,7 @@ fun FocusBox(
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .lift(elev, shape)
+            .lift(elev, shape, if (focused && elevate) p.accent else Color.Black)
             .clip(shape)
             .background(if (focused) p.surface2 else rest, shape)
             .then(if (focused) Modifier.border(2.dp, p.accent, shape) else Modifier)
@@ -264,7 +264,7 @@ private fun padFor(key: String): app.cairn.frontend.Pad? = when (key) {
 }
 
 @Composable
-private fun HintKey(key: String, inert: Boolean) {
+internal fun HintKey(key: String, inert: Boolean) {
     val p = LocalPal.current
     val back = LocalBack.current
     val pad = padFor(key)
@@ -286,13 +286,19 @@ fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) 
     val compact = LocalCompact.current
     if (compact) return  // a phone held upright is used by touch: the hint keys would only take space
     Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-        hints.forEach { (k, v) ->
-            k.split("/").forEachIndexed { n, part ->
-                if (n > 0) Spacer(Modifier.width(4.dp))
-                HintKey(part, part in inert)
-            }
-            Label(v, Modifier.padding(start = 6.dp, end = 16.dp), 14, p.sub)
+        HintItems(hints, inert)
+    }
+}
+
+@Composable
+fun HintItems(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) {
+    val p = LocalPal.current
+    hints.forEach { (k, v) ->
+        k.split("/").forEachIndexed { n, part ->
+            if (n > 0) Spacer(Modifier.width(4.dp))
+            HintKey(part, part in inert)
         }
+        Label(v, Modifier.padding(start = 6.dp, end = 16.dp), 14, p.sub)
     }
 }
 
@@ -301,6 +307,14 @@ fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) 
 fun Frame(
     title: String, hints: List<Pair<String, String>>, trailing: @Composable () -> Unit = {},
     inert: Set<String> = emptySet(),
+    /** Replaces the plain title, for example with platform tabs. */
+    headerCenter: (@Composable () -> Unit)? = null,
+    /** Shows the clock and battery at the top right. */
+    status: Boolean = false,
+    /** False when [trailing] is empty, so a narrow screen does not reserve a blank row. */
+    hasTrailing: Boolean = true,
+    /** Replaces the hint bar at the bottom. */
+    bar: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val back = LocalBack.current
@@ -315,17 +329,22 @@ fun Frame(
                 }
                 Spacer(Modifier.width(12.dp))
             }
-            Label(title, Modifier.weight(1f), 26, weight = FontWeight.SemiBold)
-            if (!compact) trailing()
+            if (headerCenter != null) Box(Modifier.weight(1f)) { headerCenter() }
+            else Label(title, Modifier.weight(1f), 26, weight = FontWeight.SemiBold)
+            if (!compact) { trailing() }
+            if (status && (!compact || headerCenter == null)) {
+                if (!compact) Spacer(Modifier.width(16.dp))
+                StatusBar()
+            }
         }
-        if (compact) {
+        if (compact && hasTrailing) {
             // the actions go on their own row that scrolls sideways, so nothing is cut off
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = side, end = side, top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 trailing()
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-        HintBar(hints, inert)
+        if (bar != null) bar() else HintBar(hints, inert)
     }
 }
 

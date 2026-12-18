@@ -14,6 +14,9 @@ import java.net.URLEncoder
 
 data class CoverCandidate(val url: String, val thumb: String, val source: String)
 
+/** Text details of a game. Any field can be missing. */
+data class GameInfo(val released: String?, val genre: String?, val developer: String?, val publisher: String?, val summary: String?)
+
 interface Scraper {
     val name: String
     fun needsKey(): Boolean
@@ -64,6 +67,48 @@ object Scrapers {
     object TheGamesDb : Scraper {
         override val name = "TheGamesDB"
         override fun needsKey() = true
+
+        private var names: Map<String, Map<String, String>> = emptyMap()
+
+        /** Id to name lists (genres, developers, publishers). They rarely change, so each is fetched once per run of the app. */
+        private fun lookup(kind: String, key: String): Map<String, String> {
+            names[kind]?.let { return it }
+            val root = parse(Net.get("https://api.thegamesdb.net/v1/" + kind + "?apikey=" + enc(key))).jsonObject
+            val obj = root["data"]?.jsonObject?.get(kind.lowercase())?.jsonObject ?: return emptyMap()
+            val map = obj.mapValues { (_, v) -> v.jsonObject["name"]?.jsonPrimitive?.contentOrNull ?: "" }.filterValues { it.isNotBlank() }
+            names = names + (kind to map)
+            return map
+        }
+
+        private fun niceDate(s: String?): String? {
+            if (s.isNullOrBlank()) return null
+            return runCatching {
+                java.time.LocalDate.parse(s.take(10)).format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.ENGLISH))
+            }.getOrDefault(s)
+        }
+
+        private fun ids(e: kotlinx.serialization.json.JsonElement?): List<String> =
+            (e as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+
+        /** Release date, genre, developer, publisher and summary of the best match. The field names follow TheGamesDB's v1 documentation and are not verified on a device. */
+        fun details(title: String, key: String): GameInfo? {
+            if (key.isBlank()) throw IOException("No API key")
+            val root = parse(Net.get("https://api.thegamesdb.net/v1/Games/ByGameName?apikey=" + enc(key) + "&name=" + enc(title) + "&fields=overview,genres,publishers")).jsonObject
+            val g = root["data"]?.jsonObject?.get("games")?.jsonArray?.firstOrNull()?.jsonObject ?: return null
+            fun names(kind: String, e: kotlinx.serialization.json.JsonElement?): String? {
+                val list = ids(e)
+                if (list.isEmpty()) return null
+                val map = runCatching { lookup(kind, key) }.getOrDefault(emptyMap())
+                return list.mapNotNull { map[it] }.takeIf { it.isNotEmpty() }?.joinToString(", ")
+            }
+            return GameInfo(
+                released = niceDate(g["release_date"]?.jsonPrimitive?.contentOrNull),
+                genre = names("Genres", g["genres"]),
+                developer = names("Developers", g["developers"]),
+                publisher = names("Publishers", g["publishers"]),
+                summary = g["overview"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+            )
+        }
         override fun search(title: String, ratio: String, key: String): List<CoverCandidate> {
             if (key.isBlank()) throw IOException("No API key")
             val root = parse(Net.get("https://api.thegamesdb.net/v1/Games/ByGameName?apikey=" + enc(key) + "&name=" + enc(title) + "&include=boxart")).jsonObject
