@@ -192,7 +192,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun gameById(id: String): GameEntry? = data.value.games.values.firstNotNullOfOrNull { l -> l.find { it.id == id } }?.let { named(it) }
 
     /** The Home button or gesture: back to the start screen, with the focus on the game played last. */
-    fun goHome() { dialog = null; jumpToLast = true; homeTick++; stack = homeStack() }
+    /** The setup step lives here, so it survives the Home-app change and the activity coming back. */
+    var firstRunStep by mutableStateOf(0)
+    fun goHome() {
+        // Choosing Hearth as the home app sends a Home intent while setup is still running: stay in setup then.
+        if (!data.value.settings.firstRunDone) return
+        dialog = null; jumpToLast = true; homeTick++; stack = homeStack()
+    }
     fun showPlatforms() { dialog = null; stack = listOf(Screen.Platforms) }
 
     /** Opens the game launcher from the platform chooser. */

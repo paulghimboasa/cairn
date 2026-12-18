@@ -1001,7 +1001,7 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
 @Composable
 fun FirstRunScreen(vm: AppViewModel) {
     val d by vm.data.collectAsState()
-    var step by remember { mutableStateOf(0) }
+    var step by vm::firstRunStep
     var access by remember { mutableStateOf(vm.hasStorageAccess()) }
     val fr = rememberAutoFocus(step)
     LaunchedEffect(step) {
