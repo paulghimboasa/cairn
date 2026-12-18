@@ -393,7 +393,7 @@ private fun ControlsPage(vm: AppViewModel) {
             SettingRow("Button help", "What every button does") {
                 vm.dialog = Dlg.Info(
                     "Button help",
-                    "D-pad or stick: move\nA: select\nB: back, or switch between the platform chooser and the game launcher\nX: game menu\nY: favorite, or search on the platform list\nL1 / R1: switch platform, or page in settings\nL2 / R2: jump by letter\nSelect: list or grid\nStart: settings",
+                    "D-pad or stick: move\nA: select\nB: back, or switch between the platform chooser and the game launcher\nX: game menu\nY: favorite, or search on the platform list\nL1 / R1: switch platform, or page in settings\nSelect: list or grid\nStart: settings",
                 )
             }
         }

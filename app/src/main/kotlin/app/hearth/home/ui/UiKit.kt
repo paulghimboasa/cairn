@@ -328,8 +328,6 @@ private fun padFor(key: String): app.hearth.home.Pad? = when (key) {
     "Y" -> app.hearth.home.Pad.Y
     "L1" -> app.hearth.home.Pad.L1
     "R1" -> app.hearth.home.Pad.R1
-    "L2" -> app.hearth.home.Pad.L2
-    "R2" -> app.hearth.home.Pad.R2
     "Start" -> app.hearth.home.Pad.START
     "Select" -> app.hearth.home.Pad.SELECT
     else -> null

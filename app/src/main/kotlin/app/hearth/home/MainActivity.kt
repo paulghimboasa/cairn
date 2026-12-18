@@ -89,8 +89,6 @@ class MainActivity : ComponentActivity() {
             yKey -> Pad.Y
             KeyEvent.KEYCODE_BUTTON_L1 -> Pad.L1
             KeyEvent.KEYCODE_BUTTON_R1 -> Pad.R1
-            KeyEvent.KEYCODE_BUTTON_L2 -> Pad.L2
-            KeyEvent.KEYCODE_BUTTON_R2 -> Pad.R2
             KeyEvent.KEYCODE_BUTTON_START -> Pad.START
             KeyEvent.KEYCODE_BUTTON_SELECT -> Pad.SELECT
             else -> null

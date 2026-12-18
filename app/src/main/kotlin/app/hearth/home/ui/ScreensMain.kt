@@ -322,19 +322,6 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                     }
                 }
             }
-            Pad.L2, Pad.R2 -> {
-                if (games.isNotEmpty() && d.settings.sort == 0) {
-                    val letters = games.map { it.title.take(1).uppercase() }
-                    val cur = letters.getOrElse(fi) { "" }
-                    val idx = if (pad == Pad.R2) {
-                        letters.indexOfFirst { it > cur }
-                    } else {
-                        val prev = letters.filter { it < cur }.lastOrNull()
-                        if (prev == null) 0 else letters.indexOfFirst { it == prev }
-                    }
-                    if (idx >= 0) scope.launch { focusIdx(idx) }
-                }
-            }
         }
     }
 
@@ -345,7 +332,6 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
     }
     val hints = if (isPc) listOf("A" to "Play", "X" to "Options", "Select" to "View") else buildList {
         add("A" to "Play"); add("X" to "Options"); add("Y" to "Favorite")
-        // jumping by letter only makes sense in the platform lists, which are sorted by name
         add("Select" to "View")
     }
 
@@ -457,7 +443,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
 
 /**
  * A stack of covers: the selected game in front, the next ones peeking out to the right, and its details beside the stack.
- * The d-pad moves through the stack, A starts the game, X opens the options, L2 and R2 jump by letter.
+ * The d-pad moves through the stack, A starts the game, X opens the options.
  */
 @Composable
 private fun GameCards(
