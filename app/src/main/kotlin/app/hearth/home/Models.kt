@@ -166,6 +166,8 @@ data class Settings(
     val backupKeys: Boolean = false,
     val lastBackup: Long = 0,
     val firstRunDone: Boolean = false,
+    /** Where the setup stopped, so it carries on there after a restart (for example when Hearth becomes the home app). */
+    val firstRunStep: Int = 0,
     val romRoot: String = "",
     val lastGameId: String? = null,
     val lastSystemId: String? = null,

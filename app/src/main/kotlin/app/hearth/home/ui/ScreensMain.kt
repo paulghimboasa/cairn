@@ -1001,7 +1001,8 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
 @Composable
 fun FirstRunScreen(vm: AppViewModel) {
     val d by vm.data.collectAsState()
-    var step by vm::firstRunStep
+    val step = d.settings.firstRunStep
+    val setStep = { n: Int -> vm.firstRunStep = n }
     var access by remember { mutableStateOf(vm.hasStorageAccess()) }
     val fr = rememberAutoFocus(step)
     LaunchedEffect(step) {
@@ -1016,15 +1017,15 @@ fun FirstRunScreen(vm: AppViewModel) {
                     Mark(64.dp)
                     Label("Hearth", size = 34, weight = FontWeight.SemiBold)
                     SubLabel("Your retro games, gathered in one warm place. Hearth starts your emulators, keeps your library tidy and fetches artwork. Everything stays on your device.", Modifier.padding(vertical = 8.dp), 17, 4)
-                    CButton("Start", { step = 1 }, Modifier.focusRequester(fr), primary = true)
+                    CButton("Start", { setStep(1) }, Modifier.focusRequester(fr), primary = true)
                 }
                 1 -> {
                     Label("Allow access to your files", size = 26, weight = FontWeight.SemiBold)
                     SubLabel("Hearth needs the \"All files\" permission to read your ROM folders. Nothing is uploaded.", Modifier.padding(vertical = 8.dp), 17, 3)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!access) CButton("Open the permission screen", { vm.requestStorageAccess() }, Modifier.focusRequester(fr), primary = true)
-                        else { Pill("Allowed", true); CButton("Next", { step = 2 }, Modifier.focusRequester(fr), primary = true) }
-                        if (!access) CButton("Skip for now", { step = 2 })
+                        else { Pill("Allowed", true); CButton("Next", { setStep(2) }, Modifier.focusRequester(fr), primary = true) }
+                        if (!access) CButton("Skip for now", { setStep(2) })
                     }
                 }
                 2 -> {
@@ -1044,7 +1045,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                             }
                         }, Modifier.focusRequester(fr), primary = d.settings.romRoot.isBlank())
                         CButton("Create a Hearth folder", { vm.dialog = Dlg.CreateFolder })
-                        CButton("Next", { step = 3 }, primary = d.settings.romRoot.isNotBlank())
+                        CButton("Next", { setStep(3) }, primary = d.settings.romRoot.isNotBlank())
                     }
                 }
                 3 -> {
@@ -1056,15 +1057,15 @@ fun FirstRunScreen(vm: AppViewModel) {
                         app.hearth.home.ui.keyRows(vm, d.settings).forEach { r -> SettingRow(r.title, r.sub, r.state) { r.edit() } }
                     }
                     Spacer(Modifier.height(8.dp))
-                    CButton("Next", { step = if (vm.rootAvailable) 4 else 5 }, Modifier.focusRequester(fr), primary = true)
+                    CButton("Next", { setStep(if (vm.rootAvailable) 4 else 5) }, Modifier.focusRequester(fr), primary = true)
                 }
                 4 -> {
                     Label("Root access (optional)", size = 26, weight = FontWeight.SemiBold)
                     SubLabel("Hearth can list your running apps and close them from a Switch button, which helps with a controller. This needs root. Hearth asks only when you press the button below, and uses root for nothing else.", Modifier.padding(vertical = 8.dp), 17, 5)
                     if (d.settings.rootGranted) Pill("Granted. The Switch button is on.", true)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!d.settings.rootGranted) CButton("Grant root", { vm.requestRoot { step = 5 } }, Modifier.focusRequester(fr), primary = true)
-                        CButton(if (d.settings.rootGranted) "Next" else "Skip", { step = 5 }, if (d.settings.rootGranted) Modifier.focusRequester(fr) else Modifier, primary = d.settings.rootGranted)
+                        if (!d.settings.rootGranted) CButton("Grant root", { vm.requestRoot { setStep(5) } }, Modifier.focusRequester(fr), primary = true)
+                        CButton(if (d.settings.rootGranted) "Next" else "Skip", { setStep(5) }, if (d.settings.rootGranted) Modifier.focusRequester(fr) else Modifier, primary = d.settings.rootGranted)
                     }
                 }
                 else -> {

@@ -193,7 +193,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The Home button or gesture: back to the start screen, with the focus on the game played last. */
     /** The setup step lives here, so it survives the Home-app change and the activity coming back. */
-    var firstRunStep by mutableStateOf(0)
+    var firstRunStep: Int
+        get() = data.value.settings.firstRunStep
+        set(v) { if (v != data.value.settings.firstRunStep) set { it.copy(firstRunStep = v) } }
     fun goHome() {
         // Choosing Hearth as the home app sends a Home intent while setup is still running: stay in setup then.
         if (!data.value.settings.firstRunDone) return
@@ -1171,7 +1173,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun finishFirstRun() {
-        set { it.copy(firstRunDone = true) }
+        set { it.copy(firstRunDone = true, firstRunStep = 0) }
         stack = homeStack()
         viewModelScope.launch {
             scanAll()
