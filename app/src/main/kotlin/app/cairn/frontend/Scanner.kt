@@ -19,7 +19,8 @@ object Scanner {
         val root = File(sys.folder)
         if (sys.folder.isBlank() || !root.isDirectory) return emptyList()
         if (sys.catalogId == "pc" || sys.id == "pc") return GameNativeExport.scan(root)
-        val exts = sys.extensions.map { it.lowercase().trimStart('.') }.toSet()
+        // a saved system keeps its own copy of the list, so formats added later are merged in from the catalog
+        val exts = (sys.extensions + (Catalog.system(sys.catalogId)?.exts ?: emptyList())).map { it.lowercase().trimStart('.') }.toSet()
         val files = root.walkTopDown()
             .maxDepth(4)
             .onEnter { it == root || (!it.name.startsWith(".") && it.name.lowercase() !in skipDirs) }
