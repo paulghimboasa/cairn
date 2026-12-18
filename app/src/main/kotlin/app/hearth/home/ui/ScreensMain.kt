@@ -346,7 +346,6 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
     val hints = if (isPc) listOf("A" to "Play", "X" to "Options", "Select" to "View") else buildList {
         add("A" to "Play"); add("X" to "Options"); add("Y" to "Favorite")
         // jumping by letter only makes sense in the platform lists, which are sorted by name
-        if (!special && d.settings.sort == 0) add("L2/R2" to "A–Z")
         add("Select" to "View")
     }
 
