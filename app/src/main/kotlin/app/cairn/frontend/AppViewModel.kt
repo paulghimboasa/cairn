@@ -59,6 +59,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var update by mutableStateOf<UpdateInfo?>(null)
     var apps by mutableStateOf<List<AppInfo>>(emptyList())
     var settingsPage by mutableStateOf(0)
+    /** On a narrow screen Settings shows the page list first, then one page. True while a page is open. */
+    var settingsDetail by mutableStateOf(false)
     var query by mutableStateOf("")
     var splash by mutableStateOf(true)
 
@@ -104,10 +106,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun goHome() { dialog = null; stack = listOf(Screen.Platforms) }
     fun back(): Boolean {
         if (dialog != null) { dialog = null; return true }
+        if (settingsDetail && current is Screen.Settings) { settingsDetail = false; return true }
         if (stack.size > 1) { stack = stack.dropLast(1); return true }
         return false
     }
-    fun canBack() = dialog != null || stack.size > 1
+    fun canBack() = dialog != null || stack.size > 1 || settingsDetail
 
     fun say(msg: String) {
         toast = msg

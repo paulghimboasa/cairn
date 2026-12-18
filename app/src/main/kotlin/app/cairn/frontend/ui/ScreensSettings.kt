@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,42 +68,63 @@ fun SettingsScreen(vm: AppViewModel) {
         }
     }
 
-    Frame("Settings", listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page")) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 28.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            LazyColumn(Modifier.width(230.dp).fillMaxHeight(), contentPadding = PaddingValues(bottom = 12.dp)) {
-                var n = 0
-                groups.forEach { (g, items) ->
-                    item { SectionTitle(g) }
-                    items.forEach { name ->
-                        val idx = n++
-                        item {
-                            FocusBox(
-                                { vm.settingsPage = idx; focus.moveFocus(FocusDirection.Right) },
-                                (if (idx == page) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(),
-                                selected = idx == page,
-                                onFocus = { vm.settingsPage = idx },
-                            ) {
-                                Label(name, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), 17, if (idx == page) p.accent else p.text)
-                            }
+    val compact = LocalCompact.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.settingsDetail = false }
+
+    @Composable
+    fun NavList(mod: Modifier) {
+        LazyColumn(mod, contentPadding = PaddingValues(bottom = 12.dp)) {
+            var n = 0
+            groups.forEach { (g, items) ->
+                item { SectionTitle(g) }
+                items.forEach { name ->
+                    val idx = n++
+                    item {
+                        FocusBox(
+                            { vm.settingsPage = idx; if (compact) vm.settingsDetail = true else focus.moveFocus(FocusDirection.Right) },
+                            (if (idx == page) Modifier.focusRequester(fr) else Modifier).fillMaxWidth().heightIn(min = 48.dp),
+                            selected = !compact && idx == page,
+                            onFocus = { vm.settingsPage = idx },
+                        ) {
+                            Label(name, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), 17, if (!compact && idx == page) p.accent else p.text)
                         }
                     }
                 }
             }
-            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(p.surface.copy(alpha = 0.5f))) {
-                when (page) {
-                    0 -> ThemePage(vm)
-                    1 -> AccentPage(vm)
-                    2 -> BackgroundPage(vm)
-                    3 -> LayoutPage(vm)
-                    4 -> PlatformsPage(vm)
-                    5 -> ArtworkPage(vm)
-                    6 -> HiddenPage(vm)
-                    7 -> EmulatorsPage(vm)
-                    8 -> ControlsPage(vm)
-                    9 -> BackupPage(vm)
-                    10 -> ImportPage(vm)
-                    else -> AboutPage(vm)
-                }
+        }
+    }
+
+    @Composable
+    fun PageBody() {
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(p.surface.copy(alpha = 0.5f))) {
+            when (page) {
+                0 -> ThemePage(vm)
+                1 -> AccentPage(vm)
+                2 -> BackgroundPage(vm)
+                3 -> LayoutPage(vm)
+                4 -> PlatformsPage(vm)
+                5 -> ArtworkPage(vm)
+                6 -> HiddenPage(vm)
+                7 -> EmulatorsPage(vm)
+                8 -> ControlsPage(vm)
+                9 -> BackupPage(vm)
+                10 -> ImportPage(vm)
+                else -> AboutPage(vm)
+            }
+        }
+    }
+
+    val title = if (compact && vm.settingsDetail) pageNames[page] else "Settings"
+    Frame(title, listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page")) {
+        if (compact) {
+            // narrow screen: the page list first, then the chosen page on its own
+            Box(Modifier.fillMaxSize().padding(horizontal = sidePad())) {
+                if (vm.settingsDetail) PageBody() else NavList(Modifier.fillMaxSize())
+            }
+        } else {
+            Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                NavList(Modifier.width(230.dp).fillMaxHeight())
+                Box(Modifier.weight(1f).fillMaxHeight()) { PageBody() }
             }
         }
     }

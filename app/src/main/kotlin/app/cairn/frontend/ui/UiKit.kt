@@ -9,6 +9,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -76,6 +78,9 @@ fun palette(mode: ThemeMode, accent: Int, systemDark: Boolean): Pal {
 
 val LocalPal = staticCompositionLocalOf { palette(ThemeMode.DARK, 0, true) }
 val LocalAnim = staticCompositionLocalOf { true }
+
+/** True on narrow screens (a phone held upright). Layouts stack instead of sitting side by side. */
+val LocalCompact = staticCompositionLocalOf { false }
 
 /** Lets any screen show an on-screen back button for touch use. Null when there is nothing to go back to. */
 val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -210,7 +215,7 @@ fun Segmented(
     focus: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     val p = LocalPal.current
-    Row(modifier.clip(RoundedCornerShape(50)).background(p.surface).padding(3.dp)) {
+    Row(modifier.clip(RoundedCornerShape(50)).background(p.surface).horizontalScroll(rememberScrollState()).padding(3.dp)) {
         options.forEachIndexed { i, o ->
             val m = if (i == index && focus != null) Modifier.focusRequester(focus) else Modifier
             FocusBox({ onChange(i) }, m.heightIn(min = 40.dp), RoundedCornerShape(50), background = if (i == index) p.accent else Color.Transparent) {
@@ -262,6 +267,8 @@ private fun HintKey(key: String, inert: Boolean) {
 @Composable
 fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) {
     val p = LocalPal.current
+    val compact = LocalCompact.current
+    if (compact) return  // a phone held upright is used by touch: the hint keys would only take space
     Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
         hints.forEach { (k, v) ->
             k.split("/").forEachIndexed { n, part ->
@@ -282,8 +289,10 @@ fun Frame(
 ) {
     val back = LocalBack.current
     val p = LocalPal.current
+    val compact = LocalCompact.current
+    val side = if (compact) 16.dp else 28.dp
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
                 FocusBox(back, Modifier.size(44.dp), CircleShape, background = p.surface) {
                     Label("‹", Modifier.align(Alignment.Center), 28, weight = FontWeight.SemiBold)
@@ -291,9 +300,19 @@ fun Frame(
                 Spacer(Modifier.width(12.dp))
             }
             Label(title, Modifier.weight(1f), 26, weight = FontWeight.SemiBold)
-            trailing()
+            if (!compact) trailing()
+        }
+        if (compact) {
+            // the actions go on their own row that scrolls sideways, so nothing is cut off
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = side, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                trailing()
+            }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         HintBar(hints, inert)
     }
 }
+
+/** Side margin of a screen: tighter on a narrow phone. */
+@Composable
+fun sidePad(): androidx.compose.ui.unit.Dp = if (LocalCompact.current) 16.dp else 28.dp

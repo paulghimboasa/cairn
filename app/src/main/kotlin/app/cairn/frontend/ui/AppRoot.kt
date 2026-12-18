@@ -43,11 +43,17 @@ fun AppRoot(vm: AppViewModel) {
         BoxWithConstraints(Modifier.fillMaxSize().background(p.bg)) {
             val base = LocalDensity.current
             val heightPx = with(base) { maxHeight.toPx() }
+            val widthPx = with(base) { maxWidth.toPx() }
             val factor = listOf(0.9f, 1f, 1.12f)[d.settings.uiSize.coerceIn(0, 2)]
-            // 1 dp is 1/540 of the screen height, so every screen is laid out like the 960 x 540 mockup.
-            val scaled = Density(heightPx / 540f * factor, 1f)
-            CompositionLocalProvider(LocalDensity provides scaled) {
-                val canBack = vm.stack.size > 1 && vm.dialog == null
+            // One layout unit is a fixed share of the SHORT side (about 1/420), so text and buttons keep the same
+            // physical size in portrait and landscape. The result stays close to the device's own density.
+            val shortDp = minOf(widthPx, heightPx) / base.density
+            val ratio = (shortDp / 420f).coerceIn(0.9f, 1.7f)
+            val pxPerUnit = base.density * ratio * factor
+            val scaled = Density(pxPerUnit, 1f)
+            val compact = widthPx / pxPerUnit < 640f
+            CompositionLocalProvider(LocalDensity provides scaled, LocalCompact provides compact) {
+                val canBack = (vm.stack.size > 1 || vm.settingsDetail) && vm.dialog == null
                 CompositionLocalProvider(LocalBack provides (if (canBack) ({ vm.back(); Unit }) else null)) {
                 Box(Modifier.fillMaxSize()) {
                     Backdrop(d)

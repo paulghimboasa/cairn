@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -59,7 +62,7 @@ import app.cairn.frontend.Scrapers
 import app.cairn.frontend.Catalog
 import coil.compose.AsyncImage
 
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun DialogHost(vm: AppViewModel) {
     val dlg = vm.dialog ?: return
@@ -70,7 +73,7 @@ fun DialogHost(vm: AppViewModel) {
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.width(if (dlg is Dlg.Cover) 720.dp else 520.dp)
+            Modifier.fillMaxWidth(0.94f).widthIn(max = if (dlg is Dlg.Cover) 720.dp else 520.dp)
                 .clip(RoundedCornerShape(20.dp)).background(p.surface).padding(20.dp)
                 .pointerInput(Unit) { detectTapGestures { } }
                 // keeps the controller inside the dialog
@@ -261,6 +264,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedSimple(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CoverDialog(vm: AppViewModel, g: GameEntry) {
     val d by vm.data.collectAsState()
@@ -282,7 +286,7 @@ private fun CoverDialog(vm: AppViewModel, g: GameEntry) {
     DTitle("Cover for " + g.title)
     Segmented(scrapers.map { it.name }, tab, { tab = it }, focus = fr)
     Spacer(Modifier.height(8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CButton("Upload my own", { vm.dialog = null; vm.pickImage?.invoke { uri -> vm.setCoverFromUri(g, uri) } })
         if (vm.coverOf(g) != null) CButton("Remove cover", { vm.clearCover(g); vm.dialog = null }, danger = true)
         CButton("Close", { vm.dialog = null })
