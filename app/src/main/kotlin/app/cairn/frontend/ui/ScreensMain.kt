@@ -391,7 +391,7 @@ fun SearchScreen(vm: AppViewModel) {
             // on a phone the system keyboard is the better tool
             LaunchedEffect(Unit) { delay(150); runCatching { field.requestFocus() } }
             Column(Modifier.fillMaxSize().padding(horizontal = sidePad())) {
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 14.dp)) {
+                Box(Modifier.fillMaxWidth().lift(2.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 14.dp)) {
                     if (vm.query.isEmpty()) Label("Type a title", size = 18, color = p.sub)
                     androidx.compose.foundation.text.BasicTextField(
                         value = vm.query, onValueChange = { vm.query = it },
@@ -407,7 +407,7 @@ fun SearchScreen(vm: AppViewModel) {
         } else {
             Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Column(Modifier.width(380.dp)) {
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Box(Modifier.fillMaxWidth().lift(2.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
                         Label(if (vm.query.isEmpty()) "Type a title" else vm.query, size = 20, color = if (vm.query.isEmpty()) p.sub else p.text)
                     }
                     Spacer(Modifier.height(10.dp))
@@ -546,7 +546,7 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
             if (mode == 1) {
                 item { SectionTitle("Command") }
                 item {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).background(LocalPal.current.surface, RoundedCornerShape(10.dp)).padding(12.dp)) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).lift(2.dp, RoundedCornerShape(10.dp)).background(LocalPal.current.surface, RoundedCornerShape(10.dp)).padding(12.dp)) {
                         Label(LaunchEngine.specToCommand(base), size = 14, maxLines = 8)
                     }
                 }

@@ -65,7 +65,7 @@ fun ratioValue(r: String): Float {
 fun CoverArt(file: File?, title: String, ratio: String, modifier: Modifier = Modifier) {
     val p = LocalPal.current
     Box(
-        modifier.aspectRatio(ratioValue(ratio)).clip(RoundedCornerShape(10.dp)).background(p.surface2),
+        modifier.aspectRatio(ratioValue(ratio)).lift(3.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).background(p.surface2),
         contentAlignment = Alignment.Center,
     ) {
         if (file != null) {

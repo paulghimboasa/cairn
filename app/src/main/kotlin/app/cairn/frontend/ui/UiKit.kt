@@ -38,6 +38,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -107,6 +110,14 @@ fun Label(
 fun SubLabel(text: String, modifier: Modifier = Modifier, size: Int = 14, maxLines: Int = 2) =
     Label(text, modifier, size, LocalPal.current.sub, maxLines = maxLines)
 
+/** A soft drop shadow that follows [shape]. Dark themes get a stronger one, because black on near-black is hard to see. */
+@Composable
+fun Modifier.lift(elevation: Dp, shape: Shape): Modifier {
+    if (elevation <= 0.dp) return this
+    val e = if (LocalPal.current.dark) elevation * 1.6f else elevation
+    return this.shadow(e, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+}
+
 /** The one building block for everything that can be focused with a controller. */
 @Composable
 fun FocusBox(
@@ -117,6 +128,7 @@ fun FocusBox(
     background: Color? = null,
     onFocus: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    elevate: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val p = LocalPal.current
@@ -124,9 +136,13 @@ fun FocusBox(
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused && anim) 1.03f else 1f, tween(120), label = "focusScale")
     val rest = background ?: if (selected) p.accent.copy(alpha = 0.16f) else Color.Transparent
+    // buttons and tiles with a fill rest on a small shadow; whatever has focus lifts higher
+    val raised = elevate && background != null && background != Color.Transparent
+    val elev by animateDpAsState(if (!elevate) 0.dp else if (focused) 10.dp else if (raised) 3.dp else 0.dp, tween(if (anim) 120 else 0), label = "focusLift")
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .lift(elev, shape)
             .clip(shape)
             .background(if (focused) p.surface2 else rest, shape)
             .then(if (focused) Modifier.border(2.dp, p.accent, shape) else Modifier)
@@ -215,10 +231,10 @@ fun Segmented(
     focus: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     val p = LocalPal.current
-    Row(modifier.clip(RoundedCornerShape(50)).background(p.surface).horizontalScroll(rememberScrollState()).padding(3.dp)) {
+    Row(modifier.lift(2.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface).horizontalScroll(rememberScrollState()).padding(3.dp)) {
         options.forEachIndexed { i, o ->
             val m = if (i == index && focus != null) Modifier.focusRequester(focus) else Modifier
-            FocusBox({ onChange(i) }, m.heightIn(min = 40.dp), RoundedCornerShape(50), background = if (i == index) p.accent else Color.Transparent) {
+            FocusBox({ onChange(i) }, m.heightIn(min = 40.dp), RoundedCornerShape(50), background = if (i == index) p.accent else Color.Transparent, elevate = false) {
                 Label(o, Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), 15, if (i == index) p.onAccent else p.text)
             }
         }
@@ -258,7 +274,7 @@ private fun HintKey(key: String, inert: Boolean) {
         key == "B" -> back
         else -> null
     }
-    val m = Modifier.clip(RoundedCornerShape(8.dp)).background(p.surface2)
+    val m = Modifier.lift(2.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)).background(p.surface2)
     Box((if (act != null) m.clickable(onClick = act) else m).heightIn(min = 30.dp).widthIn(min = 30.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
         Label(key, size = 13, color = p.text, weight = FontWeight.SemiBold)
     }

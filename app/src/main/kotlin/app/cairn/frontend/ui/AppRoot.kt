@@ -132,14 +132,14 @@ private fun Overlays(vm: AppViewModel) {
     }
     AnimatedVisibility(busy != null && launching == null, enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.padding(top = 18.dp).clip(RoundedCornerShape(50)).background(p.surface2).padding(horizontal = 18.dp, vertical = 8.dp)) {
+            Box(Modifier.padding(top = 18.dp).lift(8.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface2).padding(horizontal = 18.dp, vertical = 8.dp)) {
                 Label(busy ?: "", size = 15)
             }
         }
     }
     AnimatedVisibility(toast != null, enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            Box(Modifier.padding(bottom = 48.dp).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(horizontal = 18.dp, vertical = 10.dp)) {
+            Box(Modifier.padding(bottom = 48.dp).lift(8.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(horizontal = 18.dp, vertical = 10.dp)) {
                 Label(toast ?: "", size = 15, maxLines = 3)
             }
         }

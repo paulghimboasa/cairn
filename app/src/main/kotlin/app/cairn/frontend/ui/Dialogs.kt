@@ -74,7 +74,7 @@ fun DialogHost(vm: AppViewModel) {
     ) {
         Column(
             Modifier.fillMaxWidth(0.94f).widthIn(max = if (dlg is Dlg.Cover) 720.dp else 520.dp)
-                .clip(RoundedCornerShape(20.dp)).background(p.surface).padding(20.dp)
+                .lift(24.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(p.surface).padding(20.dp)
                 .pointerInput(Unit) { detectTapGestures { } }
                 // keeps the controller inside the dialog
                 .focusProperties { exit = { FocusRequester.Cancel } }
@@ -152,7 +152,7 @@ private fun TextDialog(vm: AppViewModel, title: String, initial: String, secret:
     val fr = rememberAutoFocus()
     var text by remember { mutableStateOf(initial) }
     DTitle(title)
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(p.surface2).padding(12.dp)) {
+    Box(Modifier.fillMaxWidth().lift(2.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).background(p.surface2).padding(12.dp)) {
         BasicTextField(
             value = text, onValueChange = { text = it },
             textStyle = TextStyle(color = p.text, fontSize = 16.sp),
