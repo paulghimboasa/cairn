@@ -130,6 +130,9 @@ private fun GameMenu(vm: AppViewModel, g: GameEntry) {
     DTitle(g.title)
     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SettingRow("Play", modifier = Modifier.focusRequester(fr)) { vm.dialog = null; vm.play(g) }
+        SettingRow("Resync artwork", "Fetch cover, background art or details again") {
+            vm.dialog = Dlg.Pick("Resync " + g.title, listOf("Covers only", "Details only", "Covers and details"), -1) { i -> vm.resyncGame(g, if (i == 0) 0 else if (i == 1) 1 else 2) }
+        }
         SettingRow(if (m?.favorite == true) "Remove from favorites" else "Add to favorites") { vm.toggleFavorite(g); vm.dialog = null }
         SettingRow("Rename", if (m?.titleOverride != null) "Shown as you named it. Also used to find artwork" else "Also used to find artwork") {
             val orig = d.games[g.systemId].orEmpty().find { it.id == g.id }?.title ?: g.title
@@ -312,7 +315,15 @@ private fun SetupSystemDialog(vm: AppViewModel, id: String) {
     val isPc = id == "pc"
     val folderOk = sys.folder.isNotBlank() && java.io.File(sys.folder).let { it.isDirectory && it.canRead() }
     DTitle("Set up " + sys.name)
-    LazyColumn(Modifier.heightIn(max = 300.dp)) {
+    // the body scrolls inside what the screen allows, so OK and Cancel stay reachable in landscape
+    val screenH = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() }
+    val bodyMax = (screenH.value * 0.78f - 150f).coerceIn(110f, 380f).dp
+    LazyColumn(Modifier.heightIn(max = bodyMax)) {
+        item { SectionTitle("Cover format") }
+        item {
+            val shapes = listOf("2:3", "3:4", "1:1", "16:9")
+            DropRow(vm, "Cover format", "2:3 is the usual box art shape. Changeable later in the platform's settings", shapes, shapes.indexOf(sys.artRatio).coerceAtLeast(0)) { i -> vm.updateSystem(id) { it.copy(artRatio = shapes[i]) } }
+        }
         item { SectionTitle(if (isPc) "GameNative export folder" else "Where are the games?") }
         item {
             SettingRow(
@@ -332,9 +343,9 @@ private fun SetupSystemDialog(vm: AppViewModel, id: String) {
         }
         item { SettingRow("More emulators", "Show every emulator Cairn knows") { vm.dialog = Dlg.Emulator(id, null) } }
     }
-    Spacer(Modifier.height(12.dp))
-    SubLabel("OK keeps the platform and starts fetching covers in the background. Cancel (B) removes it again.", size = 14, maxLines = 3)
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(8.dp))
+    SubLabel("OK keeps the platform and fetches covers in the background. Cancel (B) removes it.", size = 13, maxLines = 2)
+    Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CButton("✓  OK", { vm.finishSetup(id) }, primary = true)
         CButton("Cancel", { vm.cancelSetup(id) })

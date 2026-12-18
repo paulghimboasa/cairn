@@ -85,6 +85,7 @@ private fun ScreenSwitch(vm: AppViewModel, s: Screen) {
         is Screen.SystemEdit -> SystemEditScreen(vm, s.systemId)
         is Screen.LaunchEdit -> LaunchEditScreen(vm, s.systemId)
         is Screen.FirstRun -> FirstRunScreen(vm)
+        is Screen.Game -> GamePageScreen(vm, s.gameId)
     }
 }
 

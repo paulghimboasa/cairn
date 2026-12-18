@@ -143,7 +143,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
         }
     }
 
-    fun openTile(t: Tile) { val g = t.game; if (g != null) vm.play(g) else vm.open(Screen.Games(t.id)) }
+    fun openTile(t: Tile) { val g = t.game; if (g != null) vm.openGame(g) else vm.open(Screen.Games(t.id)) }
     fun tileSettings(t: Tile): (() -> Unit)? = if (t.id.startsWith("__")) null else ({ vm.open(Screen.SystemEdit(t.id)) })
 
     PadEffect(vm) {
@@ -229,6 +229,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
 @Composable
 fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
     val d by vm.data.collectAsState()
+    if (d.settings.gameStyle == 1 && !s.hidden) { ShowcaseScreen(vm, s); return }
     val p = LocalPal.current
     val compact = LocalCompact.current
     val sys = vm.systemCfg(s.systemId)
@@ -286,8 +287,8 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             Pad.SELECT -> vm.cycleGameView()
             Pad.START -> vm.open(Screen.Settings)
             Pad.L1, Pad.R1 -> {
-                if (!special && !s.hidden) {
-                    val ids = d.systems.map { it.id }
+                if (!s.hidden) {
+                    val ids = vm.cycleIds()
                     val at = ids.indexOf(s.systemId)
                     if (at >= 0 && ids.size > 1) {
                         vm.switchPlatform(ids[(at + (if (pad == Pad.R1) 1 else ids.size - 1)) % ids.size])
@@ -324,7 +325,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
         // these act on the highlighted game, so only a controller can use them. Touch uses a long press instead.
         inert = setOf("X", "Y", "L2", "R2"),
         headerCenter = {
-            if (!special && !s.hidden && sys != null) PlatformTabs(vm, d.systems, s.systemId)
+            if (!s.hidden && (special || sys != null)) PlatformTabs(vm, d.systems, s.systemId)
             else Label(title, size = 26, weight = FontWeight.SemiBold)
         },
         status = !compact,
@@ -360,7 +361,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                     val m = d.meta[g.id]
                     val req = reqs.getOrPut(i) { FocusRequester() }
                     FocusBox(
-                        { vm.play(g) }, Modifier.fillMaxWidth().focusRequester(req),
+                        { vm.openGame(g) }, Modifier.fillMaxWidth().focusRequester(req),
                         RoundedCornerShape(14.dp), onFocus = { fi = i }, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
                     ) {
                         // the title only shows on the selected cover, so the grid stays calm
@@ -385,7 +386,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                         val m = d.meta[g.id]
                         val req = reqs.getOrPut(i) { FocusRequester() }
                         FocusBox(
-                            { vm.play(g) }, Modifier.fillMaxWidth().focusRequester(req),
+                            { vm.openGame(g) }, Modifier.fillMaxWidth().focusRequester(req),
                             onFocus = { fi = i }, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
                         ) {
                             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -415,7 +416,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                     val shown = games.getOrNull(fi)
                     if (shown != null) {
                         Box(Modifier.fillMaxHeight().padding(top = 8.dp, bottom = 8.dp, end = sidePad()), contentAlignment = Alignment.TopCenter) {
-                            CoverArt(remember(shown.id, d.meta[shown.id]?.cover) { vm.coverOf(shown) }, shown.title, ratioOf(shown), Modifier.fillMaxHeight())
+                            CoverArt(remember(shown.id, d.meta[shown.id]?.cover) { vm.coverOf(shown) }, shown.title, ratioOf(shown), if (ratioValue(ratioOf(shown)) > 1.2f) Modifier.width(240.dp) else Modifier.fillMaxHeight())
                         }
                     }
                 }
@@ -481,7 +482,7 @@ private fun GameCards(
                 }
             }
             FocusBox(
-                { vm.play(g) },
+                { vm.openGame(g) },
                 Modifier.align(Alignment.CenterStart).focusRequester(deckReq).height(cardH)
                     .onPreviewKeyEvent { e ->
                         val left = e.key == Key.DirectionLeft
@@ -501,8 +502,11 @@ private fun GameCards(
     }
 
     if (compact) {
+      BoxWithConstraints(Modifier.fillMaxSize()) {
+        // a wide cover shape (16:9) gets a lower deck so it fits the width
+        val phoneH = minOf(190.dp, (maxWidth - side * 2 - 66.dp) / ratioValue(ratio)).coerceAtLeast(90.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = 8.dp)) {
-            Deck(190.dp, 22.dp, Modifier.align(Alignment.CenterHorizontally))
+            Deck(phoneH, 22.dp, Modifier.align(Alignment.CenterHorizontally))
             Spacer(Modifier.height(14.dp))
             SubLabel((at + 1).toString() + " / " + games.size, size = 13, maxLines = 1)
             Label(g.title, size = 22, weight = FontWeight.SemiBold, maxLines = 3)
@@ -518,9 +522,11 @@ private fun GameCards(
                 CButton("Options", { vm.dialog = Dlg.GameMenu(g) })
             }
         }
+      }
     } else {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val cardH = (maxHeight - 32.dp).coerceIn(170.dp, 340.dp)
+            // the cover stack takes at most about 45% of the width, so a 16:9 cover shrinks instead of pushing the details out
+            val cardH = minOf((maxHeight - 32.dp).coerceIn(170.dp, 340.dp), (maxWidth * 0.45f - 66.dp) / ratioValue(ratio)).coerceAtLeast(110.dp)
             val small = cardH < 250.dp
             Row(
                 Modifier.fillMaxSize().padding(horizontal = side, vertical = 16.dp),
@@ -649,7 +655,7 @@ fun SearchScreen(vm: AppViewModel) {
                 groups.forEach { (sid, list) ->
                     item(key = "h-$sid") { SectionTitle((d.systems.find { it.id == sid }?.name ?: sid) + "  ·  " + list.size) }
                     itemsIndexed(list, key = { _, g -> g.id }) { _, g ->
-                        FocusBox({ vm.play(g) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { focused = g }, onLongClick = { vm.dialog = Dlg.GameMenu(g) }) {
+                        FocusBox({ vm.openGame(g) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { focused = g }, onLongClick = { vm.dialog = Dlg.GameMenu(g) }) {
                             Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (compact) {
                                     CoverArt(remember(d.meta[g.id]?.cover) { vm.coverOf(g) }, g.title, d.systems.find { it.id == g.systemId }?.artRatio ?: "3:4", Modifier.height(40.dp))
@@ -774,6 +780,9 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
 
             item { SectionTitle("Artwork") }
             item { ChoiceRow("Box art shape", "Used for covers on this platform", ratios, ratios.indexOf(sys.artRatio).coerceAtLeast(0)) { i -> vm.updateSystem(id) { it.copy(artRatio = ratios[i]) } } }
+            item {
+                DropRow(vm, "Resync artwork", "Fetches everything again from the sources and replaces the old pictures. Keeps the old one where nothing new is found", listOf("Covers only", "Details only", "Covers and details"), -1) { i -> vm.resyncSystem(id, if (i == 0) 0 else if (i == 1) 1 else 2) }
+            }
             item { SettingRow("Find missing covers", "Tries " + vm.currentScraper().name + if (d.settings.scraperFallback) ", then the other sources" else "") { vm.autoCovers(id) } }
             item { SettingRow("Fetch game details", "Release date, genre, developer, publisher and summary from TheGamesDB") { vm.fetchDetails(id) } }
             item { SettingRow("Scan report", "Shows what the scan sees in this folder, for when games are missing") { vm.showScanReport(id) } }

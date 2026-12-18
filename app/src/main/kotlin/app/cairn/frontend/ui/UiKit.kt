@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cairn.frontend.AppData
+import app.cairn.frontend.LongPress
 import app.cairn.frontend.ThemeMode
 
 class Pal(
@@ -140,17 +141,19 @@ fun FocusBox(
     val rest = background ?: if (selected) p.accent.copy(alpha = 0.16f) else Color.Transparent
     // buttons and tiles with a fill rest on a small shadow; whatever has focus lifts higher
     val raised = elevate && background != null && background != Color.Transparent
-    val elev by animateDpAsState(if (!elevate) 0.dp else if (focused) 10.dp else if (raised) 3.dp else 0.dp, tween(if (anim) 120 else 0), label = "focusLift")
+    val elev by animateDpAsState(if (!elevate) 0.dp else if (focused) 4.dp else if (raised) 3.dp else 0.dp, tween(if (anim) 120 else 0), label = "focusLift")
+    // the held A button runs the long-press action of the item that has focus
+    androidx.compose.runtime.SideEffect { if (focused) LongPress.current = onLongClick }
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .lift(elev, shape, if (focused && elevate) p.accent else Color.Black)
+            .lift(elev, shape, if (focused && elevate) p.accent.copy(alpha = 0.45f) else Color.Black)
             .clip(shape)
             .background(if (focused && !keepFill) p.surface2 else rest, shape)
             .then(if (focused) Modifier.border(2.dp, if (keepFill) p.text else p.accent, shape) else Modifier)
             .onFocusChanged {
                 focused = it.isFocused
-                if (it.isFocused) onFocus?.invoke()
+                if (it.isFocused) { LongPress.current = onLongClick; onFocus?.invoke() } else if (LongPress.current === onLongClick) LongPress.current = null
             }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         content = content,

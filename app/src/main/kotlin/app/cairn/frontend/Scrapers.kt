@@ -17,6 +17,13 @@ data class CoverCandidate(val url: String, val thumb: String, val source: String
 /** Text details of a game. Any field can be missing. */
 data class GameInfo(val released: String?, val genre: String?, val developer: String?, val publisher: String?, val summary: String?)
 
+/** Wide pictures of a game: a background (hero), a logo and a landscape card. Any can be missing. */
+data class GameArt(val hero: String?, val logo: String?, val wide: String?) {
+    fun isEmpty() = hero == null && logo == null && wide == null
+    /** Keeps what this one has and fills the gaps from [o]. */
+    fun or(o: GameArt) = GameArt(hero ?: o.hero, logo ?: o.logo, wide ?: o.wide)
+}
+
 interface Scraper {
     val name: String
     fun needsKey(): Boolean
@@ -24,6 +31,8 @@ interface Scraper {
     fun search(title: String, ratio: String, key: String): List<CoverCandidate>
     /** Like [search], but with the whole game, for sources that match on the file name and the system. */
     fun searchFor(g: GameEntry, systemId: String?, ratio: String, key: String): List<CoverCandidate> = search(g.title, ratio, key)
+    /** Hero, logo and landscape art. Sources without any return nothing. Throws [IOException] when offline or when the key is rejected. */
+    fun art(g: GameEntry, systemId: String?, key: String): GameArt = GameArt(null, null, null)
 }
 
 object Scrapers {
@@ -55,6 +64,25 @@ object Scrapers {
                 val score = o["score"]?.jsonPrimitive?.doubleOrNull ?: 0.0
                 Triple(score, url, thumb)
             }.sortedByDescending { it.first }.map { CoverCandidate(it.second, it.third, name) }
+        }
+
+        private fun best(arr: JsonArray?): String? = arr?.mapNotNull { e ->
+            val o = e.jsonObject
+            val url = o["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            (o["score"]?.jsonPrimitive?.doubleOrNull ?: 0.0) to url
+        }?.maxByOrNull { it.first }?.second
+
+        override fun art(g: GameEntry, systemId: String?, key: String): GameArt {
+            if (key.isBlank()) throw IOException("No API key")
+            val h = mapOf("Authorization" to "Bearer $key")
+            val found = parse(Net.get("https://www.steamgriddb.com/api/v2/search/autocomplete/" + enc(g.title), h)).jsonObject
+            val id = found["data"]?.jsonArray?.firstOrNull()?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull ?: return GameArt(null, null, null)
+            fun list(path: String): JsonArray? = runCatching { parse(Net.get("https://www.steamgriddb.com/api/v2/$path", h)).jsonObject["data"]?.jsonArray }.getOrNull()
+            return GameArt(
+                hero = best(list("heroes/game/$id?types=static")),
+                logo = best(list("logos/game/$id?types=static")),
+                wide = best(list("grids/game/$id?dimensions=460x215,920x430&types=static")),
+            )
         }
     }
 
@@ -94,6 +122,27 @@ object Scrapers {
             return boxes.sortedBy { m -> order.indexOf(m["region"]?.jsonPrimitive?.contentOrNull).let { if (it < 0) 99 else it } }
                 .mapNotNull { m -> m["url"]?.jsonPrimitive?.contentOrNull?.let { CoverCandidate(it, it, name) } }
         }
+
+        /** Background from the "fanart" media, logo from "wheel", landscape card from "screenmarquee". The media names follow the API documentation and are not verified on a device. */
+        override fun art(g: GameEntry, systemId: String?, key: String): GameArt {
+            val p = key.split("|")
+            val dev = p.getOrElse(0) { "" }
+            val devPass = p.getOrElse(1) { "" }
+            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them under Artwork")
+            val sid = ids[systemId] ?: return GameArt(null, null, null)
+            val user = p.getOrElse(2) { "" }
+            val pass = p.getOrElse(3) { "" }
+            val rom = java.io.File(g.path).name.ifBlank { g.title }
+            var url = "https://api.screenscraper.fr/api2/jeuInfos.php?output=json&softname=Cairn&devid=" + enc(dev) + "&devpassword=" + enc(devPass) +
+                "&systemeid=" + sid + "&romnom=" + enc(rom)
+            if (user.isNotBlank()) url += "&ssid=" + enc(user) + "&sspassword=" + enc(pass)
+            val medias = parse(Net.get(url)).jsonObject["response"]?.jsonObject?.get("jeu")?.jsonObject?.get("medias")?.jsonArray ?: return GameArt(null, null, null)
+            val order = listOf("us", "wor", "eu", "jp")
+            fun pick(type: String): String? = medias.mapNotNull { it as? JsonObject }.filter { it["type"]?.jsonPrimitive?.contentOrNull == type }
+                .sortedBy { m -> order.indexOf(m["region"]?.jsonPrimitive?.contentOrNull).let { if (it < 0) 99 else it } }
+                .firstNotNullOfOrNull { it["url"]?.jsonPrimitive?.contentOrNull }
+            return GameArt(hero = pick("fanart"), logo = pick("wheel"), wide = pick("screenmarquee"))
+        }
     }
 
     /** IGDB (Twitch). The key string is "clientId:clientSecret" of a free Twitch developer application. */
@@ -125,6 +174,20 @@ object Scrapers {
                 val img = e.jsonObject["cover"]?.jsonObject?.get("image_id")?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                 CoverCandidate("https://images.igdb.com/igdb/image/upload/t_cover_big/$img.jpg", "https://images.igdb.com/igdb/image/upload/t_cover_small/$img.jpg", name)
             }
+        }
+
+        /** A background from the game's artworks, or a screenshot when it has none. IGDB has no logos or landscape cards. */
+        override fun art(g: GameEntry, systemId: String?, key: String): GameArt {
+            val id = key.substringBefore(':')
+            val secret = key.substringAfter(':', "")
+            if (id.isBlank() || secret.isBlank()) throw IOException("No IGDB client id and secret")
+            val t = tokenFor(id, secret)
+            val body = "search \"" + g.title.replace("\\", " ").replace("\"", " ") + "\"; fields name,artworks.image_id,screenshots.image_id; limit 1;"
+            val arr = parse(Net.post("https://api.igdb.com/v4/games", body, mapOf("Client-ID" to id, "Authorization" to "Bearer $t", "Accept" to "application/json"))).jsonArray
+            val o = arr.firstOrNull()?.jsonObject ?: return GameArt(null, null, null)
+            fun first(k: String) = o[k]?.jsonArray?.firstOrNull()?.jsonObject?.get("image_id")?.jsonPrimitive?.contentOrNull
+            val img = first("artworks") ?: first("screenshots") ?: return GameArt(null, null, null)
+            return GameArt(hero = "https://images.igdb.com/igdb/image/upload/t_1080p/$img.jpg", logo = null, wide = null)
         }
     }
 

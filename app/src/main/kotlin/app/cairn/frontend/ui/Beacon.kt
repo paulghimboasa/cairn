@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import app.cairn.frontend.Dlg
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +68,7 @@ object Icons {
     val publisher = listOf("M4 20V9l8-5 8 5v11z", "M10 20v-6h4v6")
     val platform = listOf("M7 9h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.4 1.8L15 15H9l-.6.8A3 3 0 0 1 3 14v-1a4 4 0 0 1 4-4z", "M8 11.5v3M6.5 13h3", "M16 12.5h.01M18 13.5h.01")
     val plus = listOf("M12 5v14M5 12h14")
+    val more = listOf("M5 12h.01M12 12h.01M19 12h.01")
     val layers = listOf("M12 4l8 4.5-8 4.5-8-4.5z", "M4 12.5l8 4.5 8-4.5", "M4 16.5l8 4.5 8-4.5")
     val close = listOf("M6 6l12 12M18 6L6 18")
     val battery = listOf("M8.5 4h7a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M10 4V2.5h4V4")
@@ -132,21 +134,28 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
     val p = LocalPal.current
     val compact = LocalCompact.current
     val state = rememberLazyListState()
-    val at = systems.indexOfFirst { it.id == activeId }
+    val tabs = vm.cycleIds().map { id ->
+        when (id) {
+            "__fav" -> id to "Favorites"
+            "__recent" -> id to "Recent"
+            else -> id to (systems.find { it.id == id }?.let { Catalog.shortName(it) } ?: id)
+        }
+    }
+    val at = tabs.indexOfFirst { it.first == activeId }
     LaunchedEffect(at) { if (at >= 0) state.animateScrollToItem((at - 1).coerceAtLeast(0)) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (!compact) { HintKey("L1", false); Spacer(Modifier.width(8.dp)) }
         LazyRow(Modifier.weight(1f, fill = false), state = state, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            itemsIndexed(systems, key = { _, s -> s.id }) { _, s ->
-                val on = s.id == activeId
+            itemsIndexed(tabs, key = { _, s -> s.first }) { _, tab ->
+                val on = tab.first == activeId
                 Box(
                     Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50))
                         .background(if (on) p.surface2 else Color.Transparent)
-                        .pointerInput(s.id) { detectTapGestures(onTap = { vm.switchPlatform(s.id) }, onLongPress = { vm.open(Screen.SystemEdit(s.id)) }) }
+                        .pointerInput(tab.first) { detectTapGestures(onTap = { vm.switchPlatform(tab.first) }, onLongPress = { if (!tab.first.startsWith("__")) vm.open(Screen.SystemEdit(tab.first)) }) }
                         .padding(horizontal = 18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Label(Catalog.shortName(s), size = 16, color = if (on) p.text else p.sub, weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                    Label(tab.second, size = 16, color = if (on) p.text else p.sub, weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }
         }
@@ -190,23 +199,33 @@ fun MainBar(
     val p = LocalPal.current
     val compact = LocalCompact.current
     val apps = BarAction("Apps", Icons.apps) { vm.open(Screen.Apps) }
-    val settings = BarAction("Settings", Icons.settings) { vm.open(Screen.Settings) }
+    // Settings, the app switcher and Add platform live behind one button
+    val rootNow = vm.data.collectAsState().value.settings.rootGranted
+    val more = BarAction("More", Icons.more) {
+        val items = buildList {
+            add("Settings"); if (rootNow) add("Switch apps"); add("Change view"); add("Add platform")
+        }
+        vm.dialog = Dlg.Pick("More", items, -1) { i ->
+            when (items[i]) {
+                "Settings" -> vm.open(Screen.Settings)
+                "Switch apps" -> vm.openSwitcher()
+                "Change view" -> onView()
+                else -> vm.dialog = Dlg.AddSystem
+            }
+        }
+    }
     val view = BarAction("View", viewIcon, onView)
     val search = BarAction("Search", Icons.search) { vm.open(Screen.Search) }
-    // the switcher needs root, so its button only exists once the player allowed root
-    val rootOn by vm.data.collectAsState()
-    val switch = if (rootOn.settings.rootGranted) listOf(BarAction("Switch", Icons.layers) { vm.openSwitcher() }) else emptyList()
     if (compact) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            (listOf(view, search, apps, settings) + switch + extras).forEach { NavButton(it, Modifier.weight(1f)) }
+            (listOf(view, search, apps, more) + extras).forEach { NavButton(it, Modifier.weight(1f)) }
         }
     } else {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BarButton(apps, true)
-            BarButton(settings, true)
             BarButton(view, false)
             BarButton(search, false)
-            switch.forEach { BarButton(it, true) }
+            BarButton(more, false)
             extras.forEach { BarButton(it, true) }
             Spacer(Modifier.weight(1f))
             HintItems(hints, inert)

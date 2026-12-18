@@ -50,6 +50,18 @@ class MainActivity : ComponentActivity() {
         if (intent.hasCategory(Intent.CATEGORY_HOME)) vm.goHome()
     }
 
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var aDown = false
+    private var aLong = false
+    private val longRun = Runnable {
+        val action = LongPress.current
+        if (aDown && action != null) {
+            aLong = true
+            window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            action()
+        }
+    }
+
     private fun synthetic(e: KeyEvent, code: Int) = KeyEvent(
         e.downTime, e.eventTime, e.action, code, e.repeatCount, e.metaState, e.deviceId, e.scanCode, e.flags, e.source,
     )
@@ -86,7 +98,27 @@ class MainActivity : ComponentActivity() {
             if (down && e.repeatCount == 0) InputBus.events.tryEmit(pad)
             return true
         }
-        if (code == confirmKey) return super.dispatchKeyEvent(synthetic(e, KeyEvent.KEYCODE_DPAD_CENTER))
+        if (code == confirmKey) {
+            // A held for half a second acts as a long press (the game menu and so on); a short press is a normal click
+            if (e.action == KeyEvent.ACTION_DOWN) {
+                if (e.repeatCount == 0) {
+                    aLong = false
+                    aDown = true
+                    handler.removeCallbacks(longRun)
+                    handler.postDelayed(longRun, 500)
+                }
+                return true
+            }
+            handler.removeCallbacks(longRun)
+            val wasDown = aDown
+            aDown = false
+            if (aLong) { aLong = false; return true }
+            if (wasDown) {
+                super.dispatchKeyEvent(synthetic(KeyEvent(e.downTime, e.downTime, KeyEvent.ACTION_DOWN, code, 0), KeyEvent.KEYCODE_DPAD_CENTER))
+                return super.dispatchKeyEvent(synthetic(e, KeyEvent.KEYCODE_DPAD_CENTER))
+            }
+            return true
+        }
         if (code == backKey) {
             if (e.action == KeyEvent.ACTION_UP) vm.back()
             return true

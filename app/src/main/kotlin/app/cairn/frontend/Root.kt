@@ -59,6 +59,15 @@ object Root {
         return run("am force-stop $p", 15)?.code == 0
     }
 
+    /**
+     * Takes the stopped app's card out of Android's recent apps. Android has no single documented command for this, so a few
+     * known forms are tried one after the other. The task id is a number read from the system's own list. Not verified on every device.
+     */
+    fun removeTask(taskId: Int) {
+        if (taskId <= 0) return
+        for (cmd in listOf("cmd activity task remove $taskId", "am stack remove $taskId", "am task remove $taskId")) run(cmd, 8)
+    }
+
     private val taskRe = Regex("Task\\{[0-9a-f]+ #(\\d+)")
     private val pkgPatterns = listOf(Regex("cmp=([\\w.]+)/"), Regex("realActivity=\\{?([\\w.]+)/"), Regex("A=\\d+:([\\w.]+)"), Regex("affinity=(?:\\d+:)?([\\w.]+)"))
     private val activeRe = Regex("lastActiveTime=(\\d+)")

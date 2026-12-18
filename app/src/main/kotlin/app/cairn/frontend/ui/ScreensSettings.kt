@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,8 @@ fun SettingsScreen(vm: AppViewModel) {
 
     val compact = LocalCompact.current
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.settingsDetail = false }
+    // When a setting changes, its row can be rebuilt and the focus falls back to the first entry of the page list. Without this guard that entry switched the page to Appearance.
+    val bodyLost = remember { LongArray(2) }
 
     @Composable
     fun NavList(mod: Modifier) {
@@ -84,7 +87,13 @@ fun SettingsScreen(vm: AppViewModel) {
                             { vm.settingsPage = idx; if (compact) vm.settingsDetail = true else focus.moveFocus(FocusDirection.Right) },
                             (if (idx == page) Modifier.focusRequester(fr) else Modifier).fillMaxWidth().heightIn(min = 48.dp),
                             selected = !compact && idx == page,
-                            onFocus = { vm.settingsPage = idx },
+                            onFocus = {
+                                if (idx != page && !compact && System.currentTimeMillis() - bodyLost[0] < 400) {
+                                    // focus was pushed out of the page: take it back to the selected entry
+                                    bodyLost[0] = 0
+                                    runCatching { fr.requestFocus() }
+                                } else vm.settingsPage = idx
+                            },
                         ) {
                             Label(name, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), 17, if (!compact && idx == page) p.accent else p.text)
                         }
@@ -96,7 +105,13 @@ fun SettingsScreen(vm: AppViewModel) {
 
     @Composable
     fun PageBody() {
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(p.surface.copy(alpha = 0.5f))) {
+        Box(
+            Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(p.surface.copy(alpha = 0.5f))
+                .onFocusChanged { st ->
+                    if (st.hasFocus) bodyLost[1] = 1L
+                    else if (bodyLost[1] == 1L) { bodyLost[1] = 0L; bodyLost[0] = System.currentTimeMillis() }
+                },
+        ) {
             when (page) {
                 0 -> AppearancePage(vm)
                 1 -> LayoutPage(vm)
@@ -148,6 +163,10 @@ private fun LayoutPage(vm: AppViewModel) {
             }
         }
         item { ChoiceRow("Apps", null, view, if (s.appsGrid) 1 else 0) { i -> vm.set { x -> x.copy(appsGrid = i == 1) } } }
+        item {
+            DropRow(vm, "Game screen style", "Classic shows lists, grids and cards. Showcase shows a large background picture and a row of covers. Showcase looks best with a SteamGridDB key", listOf("Classic", "Showcase"), s.gameStyle.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(gameStyle = i) } }
+        }
+        item { ToggleRow("Open game page first", "A on a game opens its page. Turn off to start the game directly. Hold A for the game menu", s.gamePageFirst) { v -> vm.set { x -> x.copy(gamePageFirst = v) } } }
         item { SectionTitle("Size and order") }
         item { ChoiceRow("Interface size", "Scales everything together", listOf("Small", "Default", "Large"), s.uiSize) { i -> vm.set { x -> x.copy(uiSize = i) } } }
         item { ChoiceRow("Sort games by", null, listOf("Name", "Last played", "Most played"), s.sort) { i -> vm.set { x -> x.copy(sort = i) } } }

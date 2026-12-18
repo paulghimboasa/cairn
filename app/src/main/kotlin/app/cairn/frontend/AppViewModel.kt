@@ -32,6 +32,7 @@ sealed class Screen {
     data class SystemEdit(val systemId: String) : Screen()
     data class LaunchEdit(val systemId: String) : Screen()
     object FirstRun : Screen()
+    data class Game(val gameId: String) : Screen()
 }
 
 sealed class Dlg {
@@ -90,6 +91,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         val s = data.value.settings
+        if (!s.ratioMigrated) {
+            // one time: every platform uses the 2:3 cover shape now (SteamGridDB's format)
+            store.update { d -> d.copy(systems = d.systems.map { it.copy(artRatio = "2:3") }, settings = d.settings.copy(ratioMigrated = true)) }
+        }
         if (!s.firstRunDone) stack = listOf(Screen.FirstRun) else stack = homeStack()
         viewModelScope.launch {
             delay(if (s.animations) 900 else 0)
@@ -130,6 +135,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val sys = launcherSystem()
         return if (data.value.settings.startScreen == 1 && sys != null) listOf(Screen.Platforms, Screen.Games(sys)) else listOf(Screen.Platforms)
     }
+
+    /** Platform ids in the order L1 and R1 cycle through: Favorites and Recent (when shown), then the platforms. */
+    fun cycleIds(): List<String> {
+        val st = data.value.settings
+        return buildList {
+            if (st.showFavorites) add("__fav")
+            if (st.showRecent) add("__recent")
+            addAll(data.value.systems.map { it.id })
+        }
+    }
+
+    /** A on a game: its page, or straight into the game when the player turned the page off. */
+    fun openGame(g: GameEntry) { if (data.value.settings.gamePageFirst) open(Screen.Game(g.id)) else play(g) }
+
+    fun gameById(id: String): GameEntry? = data.value.games.values.firstNotNullOfOrNull { l -> l.find { it.id == id } }?.let { named(it) }
 
     fun goHome() { dialog = null; stack = homeStack() }
     fun showPlatforms() { dialog = null; stack = listOf(Screen.Platforms) }
@@ -184,7 +204,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (d.systems.any { it.id == def.id }) return
         val folder = Scanner.findFolder(d.settings.romRoot, def)
             ?: if (def.id == "pc" || d.settings.romRoot.isBlank()) "" else d.settings.romRoot + "/" + def.folders.first()
-        val cfg = SystemCfg(id = def.id, name = def.name, folder = folder, extensions = def.exts, emulatorId = def.emulator, artRatio = def.ratio, catalogId = def.id)
+        val cfg = SystemCfg(id = def.id, name = def.name, folder = folder, extensions = def.exts, emulatorId = def.emulator, artRatio = "2:3", catalogId = def.id)
         store.update { it.copy(systems = it.systems + cfg) }
         viewModelScope.launch { scanSystem(def.id) }
     }
@@ -487,7 +507,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun closeRunning(a: RunningApp) {
         if (apps.none { it.pkg == a.pkg }) return
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) { Root.forceStop(a.pkg) }
+            val ok = withContext(Dispatchers.IO) { Root.forceStop(a.pkg).also { Root.removeTask(a.taskId) } }
             if (ok) { running = running.filterNot { it.pkg == a.pkg }; say("Closed " + a.label) } else say("Could not close " + a.label)
         }
     }
@@ -498,7 +518,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch {
                 busy = "Closing apps"
                 val list = running
-                withContext(Dispatchers.IO) { list.forEach { a -> if (apps.any { it.pkg == a.pkg }) Root.forceStop(a.pkg) } }
+                withContext(Dispatchers.IO) { list.forEach { a -> if (apps.any { it.pkg == a.pkg }) { Root.forceStop(a.pkg); Root.removeTask(a.taskId) } } }
                 busy = null
                 running = emptyList()
                 say("Closed " + list.size + " apps")
@@ -549,8 +569,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (r.isFailure) { err = s.name + ": " + (r.exceptionOrNull()?.message ?: "failed"); continue }
             answered = true
             for (c in r.getOrNull().orEmpty().take(3)) {
-                val ok = withContext(Dispatchers.IO) { runCatching { Net.download(c.url, File(coversDir, g.id + ".img")) }.isSuccess }
-                if (ok) { editMeta(g.id) { it.copy(cover = File(coversDir, g.id + ".img").path) }; return Saved(s.name, null, true) }
+                val dest = newArtFile(g, "cover")
+                val ok = withContext(Dispatchers.IO) { runCatching { Net.download(c.url, dest) }.isSuccess }
+                if (ok) { replaceCover(g, dest); return Saved(s.name, null, true) }
+                dest.delete()
             }
         }
         return Saved(null, err, answered)
@@ -559,24 +581,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setCoverFromUrl(g: GameEntry, url: String) {
         viewModelScope.launch {
             busy = "Saving cover"
+            val dest = newArtFile(g, "cover")
             val ok = withContext(Dispatchers.IO) {
-                runCatching { Net.download(url, File(coversDir, g.id + ".img")) }.isSuccess
+                runCatching { Net.download(url, dest) }.isSuccess
             }
             busy = null
-            if (ok) editMeta(g.id) { it.copy(cover = File(coversDir, g.id + ".img").path) } else say("Could not download the cover")
+            if (ok) replaceCover(g, dest) else { dest.delete(); say("Could not download the cover") }
         }
     }
 
     fun setCoverFromUri(g: GameEntry, uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
-            val dest = File(coversDir, g.id + ".img")
+            val dest = newArtFile(g, "cover")
             val ok = runCatching {
                 ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
             }.isSuccess
             withContext(Dispatchers.Main) {
-                if (ok) editMeta(g.id) { it.copy(cover = dest.path) } else say("Could not read that image")
+                if (ok) replaceCover(g, dest) else { dest.delete(); say("Could not read that image") }
             }
         }
+    }
+
+    /** A new file name every time, so the pictures on screen reload when a cover is replaced. */
+    private fun newArtFile(g: GameEntry, kind: String) = File(coversDir, g.id + "-" + kind + "-" + System.currentTimeMillis() + ".img")
+
+    /** Makes [dest] the cover of the game and deletes the old file. */
+    private fun replaceCover(g: GameEntry, dest: File) {
+        val old = data.value.meta[g.id]?.cover
+        editMeta(g.id) { it.copy(cover = dest.path) }
+        if (old != null && old != dest.path) File(old).delete()
     }
 
     fun clearCover(g: GameEntry) {
@@ -585,8 +618,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Covers for every game of a platform that has none: the preferred scraper first, then the others one by one. Returns how many were found. */
-    private suspend fun coversPass(systemId: String, quiet: Boolean): Int {
-        val list = data.value.games[systemId].orEmpty().filter { coverOf(it) == null }.map { named(it) }
+    private suspend fun coversPass(systemId: String, quiet: Boolean, force: Boolean = false): Int {
+        val list = data.value.games[systemId].orEmpty().filter { force || coverOf(it) == null }.map { named(it) }
         if (list.isEmpty()) { if (!quiet) say("Every game already has a cover"); return 0 }
         var done = 0
         var bad = 0
@@ -623,10 +656,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Release date, genre, developer, publisher and summary from TheGamesDB for every game of a system that has none yet. Returns how many were found, or -1 without a key. */
-    private suspend fun detailsPass(systemId: String, quiet: Boolean): Int {
+    private suspend fun detailsPass(systemId: String, quiet: Boolean, force: Boolean = false): Int {
         val key = data.value.settings.gamesDbKey
         if (key.isBlank()) { if (!quiet) say("Details come from TheGamesDB. Enter its API key under Artwork first."); return -1 }
-        val list = data.value.games[systemId].orEmpty().filter { g -> val m = data.value.meta[g.id]; m?.summary == null && m?.released == null }.map { named(it) }
+        val list = data.value.games[systemId].orEmpty().filter { g -> val m = data.value.meta[g.id]; force || (m?.summary == null && m?.released == null) }.map { named(it) }
         if (list.isEmpty()) { if (!quiet) say("Every game already has its details"); return 0 }
         var done = 0
         var failed: String? = null
@@ -674,6 +707,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val id = scrapeQueue.removeFirst()
                     if (systemCfg(id) == null) continue
                     covers += coversPass(id, true)
+                    if (data.value.settings.gameStyle == 1) artPass(id, true, false)
                     val n = detailsPass(id, true)
                     if (n < 0) noKey = true else details += n
                 }
@@ -685,6 +719,124 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         scrapeJob = job
         fetchJob = job
+    }
+
+    // ---------- hero, logo and landscape art ----------
+
+    /** SteamGridDB first (it has all three), then the rest of the chain. Only sources that can be tried. */
+    private fun artChain(): List<Scraper> {
+        val first = Scrapers.SteamGridDb
+        return (if (usable(first)) listOf(first) else emptyList()) + chain().filter { it !== first }
+    }
+
+    fun canFetchArt(): Boolean = artChain().isNotEmpty()
+
+    private suspend fun findArt(g: GameEntry): GameArt {
+        var got = GameArt(null, null, null)
+        for (s in artChain()) {
+            if (got.hero != null && got.logo != null && got.wide != null) break
+            val r = withContext(Dispatchers.IO) { runCatching { s.art(g, systemCfg(g.systemId)?.catalogId ?: g.systemId, keyFor(s)) } }
+            r.getOrNull()?.let { got = got.or(it) }
+        }
+        return got
+    }
+
+    /** Downloads [url] to a new file. Returns its path, or [old] when there is nothing new or the download fails. The old file goes only when the new one is saved. */
+    private suspend fun saveArt(url: String?, g: GameEntry, kind: String, old: String?): String? {
+        if (url == null) return old
+        val dest = newArtFile(g, kind)
+        val ok = withContext(Dispatchers.IO) { runCatching { Net.download(url, dest) }.isSuccess }
+        if (!ok) { dest.delete(); return old }
+        if (old != null && old != dest.path) File(old).delete()
+        return dest.path
+    }
+
+    /** Looks up hero, logo and landscape art of one game and stores what it finds. Returns true when something was found. */
+    suspend fun fetchArt(g0: GameEntry): Boolean {
+        val g = named(g0)
+        val art = findArt(g)
+        val m = data.value.meta[g.id]
+        val hero = saveArt(art.hero, g, "hero", m?.hero)
+        val logo = saveArt(art.logo, g, "logo", m?.logo)
+        val wide = saveArt(art.wide, g, "wide", m?.wide)
+        editMeta(g.id) { it.copy(hero = hero, logo = logo, wide = wide, artTried = true) }
+        return !art.isEmpty()
+    }
+
+    private val artBusy = HashSet<String>()
+
+    /** Showcase and the game page call this for the game on screen: it looks once, in the background. */
+    fun ensureArt(g: GameEntry) {
+        val m = data.value.meta[g.id]
+        if (m?.artTried == true || m?.hero != null || g.id in artBusy || !canFetchArt()) return
+        artBusy.add(g.id)
+        viewModelScope.launch { try { fetchArt(g) } finally { artBusy.remove(g.id) } }
+    }
+
+    private suspend fun artPass(systemId: String, quiet: Boolean, force: Boolean): Int {
+        if (!canFetchArt()) return 0
+        val list = data.value.games[systemId].orEmpty().filter { g -> force || data.value.meta[g.id]?.artTried != true }
+        if (list.isEmpty()) return 0
+        var done = 0
+        val name = systemCfg(systemId)?.name ?: ""
+        stoppable = true
+        try {
+            for ((n, g) in list.withIndex()) {
+                busy = "Background art " + name + " " + (n + 1) + " of " + list.size
+                if (fetchArt(g)) done++
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } finally {
+            busy = null
+            stoppable = false
+        }
+        if (!quiet) say("Found background art for $done games")
+        return done
+    }
+
+    /** Fetches the new pictures again for every game of a platform. [mode]: 0 covers (with background art), 1 details, 2 both. The old ones are replaced when a new one is found. */
+    fun resyncSystem(systemId: String, mode: Int) {
+        fetchJob?.cancel()
+        fetchJob = viewModelScope.launch {
+            var covers = 0
+            var arts = 0
+            var details = 0
+            if (mode != 1) { covers = coversPass(systemId, true, force = true); arts = artPass(systemId, true, true) }
+            if (mode != 0) details = detailsPass(systemId, true, force = true).coerceAtLeast(0)
+            say("Resync done: " + listOfNotNull(
+                if (mode != 1) "$covers covers" else null, if (mode != 1) "$arts background pictures" else null, if (mode != 0) "details for $details games" else null,
+            ).joinToString(", "))
+        }
+    }
+
+    fun resyncGame(g: GameEntry, mode: Int) {
+        viewModelScope.launch {
+            busy = "Resync " + g.title
+            val named = named(g)
+            var coverOk = false
+            var artOk = false
+            var detailsOk = false
+            try {
+                if (mode != 1) { coverOk = findAndSave(named).source != null; artOk = fetchArt(g) }
+                if (mode != 0) {
+                    val key = data.value.settings.gamesDbKey
+                    if (key.isBlank()) say("Details come from TheGamesDB. Enter its API key under Artwork first.")
+                    else {
+                        val info = withContext(Dispatchers.IO) { runCatching { Scrapers.TheGamesDb.details(named.title, key) }.getOrNull() }
+                        if (info != null) {
+                            editMeta(g.id) { it.copy(released = info.released, genre = info.genre, developer = info.developer, publisher = info.publisher, summary = info.summary) }
+                            detailsOk = true
+                        }
+                    }
+                }
+            } finally { busy = null }
+            say("Resync: " + listOfNotNull(
+                if (mode != 1) (if (coverOk) "new cover" else "no new cover") else null,
+                if (mode != 1) (if (artOk) "new background art" else "no background art") else null,
+                if (mode != 0) (if (detailsOk) "new details" else "no new details") else null,
+            ).joinToString(", "))
+        }
     }
 
     /** Opens the dialog that waits for the player to press the button that should confirm. */

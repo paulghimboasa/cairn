@@ -50,7 +50,7 @@ data class SystemCfg(
     val extensions: List<String>,
     val emulatorId: String,
     val customLaunch: LaunchSpec? = null,
-    val artRatio: String = "3:4",
+    val artRatio: String = "2:3",
     val multiDisc: Boolean = true,
     val catalogId: String? = null,
     /** Id of the chosen launch method for the whole platform. Null: the standard one. */
@@ -88,6 +88,12 @@ data class GameMeta(
     val titleOverride: String? = null,
     /** Id of the chosen launch method for this game. Null: the platform's. */
     val launchVariant: String? = null,
+    /** Wide pictures for the Showcase screen and the game page: background, logo, landscape card. Files in the covers folder. */
+    val hero: String? = null,
+    val logo: String? = null,
+    val wide: String? = null,
+    /** True once Cairn looked for hero, logo and landscape art, so it does not ask again and again. Resync clears it. */
+    val artTried: Boolean = false,
 )
 
 @Serializable
@@ -126,6 +132,12 @@ data class Settings(
     val openAt: Int = 0,
     /** 0 platform chooser, 1 game launcher. B switches between the two. */
     val startScreen: Int = 0,
+    /** 0 Classic (lists, grids, cards), 1 Showcase (hero art). */
+    val gameStyle: Int = 0,
+    /** True: A on a game opens its page. False: A starts the game. */
+    val gamePageFirst: Boolean = true,
+    /** True once every platform was switched to the 2:3 cover shape (once, on the first start of this version). */
+    val ratioMigrated: Boolean = false,
     val showFavorites: Boolean = true,
     val showRecent: Boolean = true,
     /** One shape for the covers of Favorites and Recent in the grid and card views. */
