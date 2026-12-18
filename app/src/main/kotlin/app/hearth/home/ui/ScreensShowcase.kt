@@ -73,18 +73,22 @@ private val Star = Color(0xFFF2D14B)
 @Composable
 private fun Backdrop(hero: File?, cover: File?, blurred: Boolean) {
     val p = LocalPal.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     Box(Modifier.fillMaxSize().background(p.bg)) {
         val src = hero ?: cover
         if (src != null) {
             val soft = blurred || hero == null
+            // The soft look comes from decoding the picture very small and stretching it smoothly, not from a blur effect:
+            // blur effects left dark bands and edges on some devices.
+            val model = if (soft) coil.request.ImageRequest.Builder(ctx).data(src).size(coil.size.Size(96, 54)).scale(coil.size.Scale.FILL).build() else src
             AsyncImage(
-                model = src, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().then(if (soft) Modifier.blur(if (blurred) 22.dp else 30.dp, BlurredEdgeTreatment.Unbounded) else Modifier),
+                model = model, contentDescription = null, contentScale = ContentScale.Crop,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+                modifier = Modifier.fillMaxSize(),
             )
         }
-        // stronger toward the bottom, where the text sits
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(p.bg.copy(alpha = 0.35f), p.bg.copy(alpha = 0.55f), p.bg.copy(alpha = 0.94f)))))
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(p.bg.copy(alpha = 0.7f), Color.Transparent))))
+        // one even veil over the whole picture: no band, no gradient
+        Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.5f)))
     }
 }
 
@@ -253,7 +257,6 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
             Pad.X -> if (g != null) vm.dialog = Dlg.GameMenu(g)
             Pad.Y -> if (g != null) vm.toggleFavorite(g)
             Pad.START -> vm.open(Screen.Settings)
-            Pad.SELECT -> {}
             Pad.L1, Pad.R1 -> {
                 val ids = vm.cycleIds()
                 val i = ids.indexOf(s.systemId)

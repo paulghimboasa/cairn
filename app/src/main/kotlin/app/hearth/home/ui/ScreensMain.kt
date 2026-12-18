@@ -152,7 +152,6 @@ private fun PlatformsNormal(vm: AppViewModel) {
             Pad.L1 -> if (d.settings.rootGranted) vm.openSwitcher()
             Pad.Y -> vm.open(Screen.Search)
             Pad.START -> vm.open(Screen.Settings)
-            Pad.SELECT -> vm.set { s -> s.copy(platformGrid = !s.platformGrid) }
             else -> {}
         }
     }
@@ -160,7 +159,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
     val hints = buildList {
         add("A" to "Open"); add("B" to "Library"); add("Y" to "Search")
         if (d.settings.rootGranted) add("L1" to "Switch")
-        add("Select" to "View"); add("Start" to "Settings")
+        add("Start" to "Settings")
     }
     Frame(
         "Hearth",
@@ -201,18 +200,20 @@ private fun PlatformsNormal(vm: AppViewModel) {
             EmptyState("No platforms yet", "Add a platform and point it at the folder with your games.") {
                 CButton("Add a platform", { vm.dialog = Dlg.AddSystem }, Modifier.focusRequester(fr), primary = true)
             }
-        } else if (grid) {
+        } else Column(Modifier.fillMaxSize()) {
+          Box(Modifier.weight(1f)) {
+           if (grid) {
             LazyVerticalGrid(
                 GridCells.Adaptive(190.dp), Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 itemsIndexed(tiles) { i, t ->
-                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), RoundedCornerShape(16.dp), background = p.surface, onLongClick = tileSettings(t)) {
+                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth().height(118.dp), RoundedCornerShape(16.dp), background = p.surface, onLongClick = tileSettings(t)) {
                         Column(Modifier.padding(16.dp)) {
                             Label(t.name, size = 20, weight = FontWeight.SemiBold)
                             Spacer(Modifier.height(4.dp))
-                            SubLabel(t.sub, maxLines = 2)
+                            SubLabel(t.sub, maxLines = 1)
                             if (t.ok != null) {
                                 Spacer(Modifier.height(8.dp))
                                 Pill(if (t.ok == true) "Ready" else "Emulator missing", t.ok)
@@ -220,9 +221,8 @@ private fun PlatformsNormal(vm: AppViewModel) {
                         }
                     }
                 }
-                item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { CButton("Add platform", { vm.dialog = Dlg.AddSystem }); if (d.systems.size > 1) CButton("Reorder", { vm.reorderMode = true }) } }
             }
-        } else {
+           } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(tiles) { i, t ->
                     FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), background = p.surface, onLongClick = tileSettings(t)) {
@@ -235,8 +235,14 @@ private fun PlatformsNormal(vm: AppViewModel) {
                         }
                     }
                 }
-                item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { CButton("Add platform", { vm.dialog = Dlg.AddSystem }); if (d.systems.size > 1) CButton("Reorder", { vm.reorderMode = true }) } }
             }
+           }
+          }
+          // always the same place: centred, just above the bottom bar
+          Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+              CButton("Add platform", { vm.dialog = Dlg.AddSystem })
+              if (d.systems.size > 1) CButton("Reorder", { vm.reorderMode = true })
+          }
         }
     }
 }
@@ -311,7 +317,6 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             Pad.Y -> {
                 if (g != null) vm.toggleFavorite(g)
             }
-            Pad.SELECT -> vm.cycleGameView()
             Pad.START -> vm.open(Screen.Settings)
             Pad.L1, Pad.R1 -> {
                 if (!s.hidden) {
@@ -330,9 +335,8 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
         if (isPc) add(BarAction("Add game", Icons.plus) { vm.dialog = Dlg.AddPcGame })
         if (!special && !s.hidden) add(BarAction("Platform", Icons.platform) { vm.open(Screen.SystemEdit(s.systemId)) })
     }
-    val hints = if (isPc) listOf("A" to "Play", "X" to "Options", "Select" to "View") else buildList {
+    val hints = if (isPc) listOf("A" to "Play", "X" to "Options") else buildList {
         add("A" to "Play"); add("X" to "Options"); add("Y" to "Favorite")
-        add("Select" to "View")
     }
 
     Frame(
@@ -623,14 +627,13 @@ fun AppsScreen(vm: AppViewModel) {
     PadEffect(vm) {
         when (it) {
             Pad.Y -> vm.open(Screen.Search)
-            Pad.SELECT -> vm.set { x -> x.copy(appsGrid = !x.appsGrid) }
             Pad.START -> vm.open(Screen.Settings)
             else -> {}
         }
     }
 
     Frame(
-        "Apps", listOf("A" to "Open", "B" to "Back", "Select" to "View"),
+        "Apps", listOf("A" to "Open", "B" to "Back"),
         hasTrailing = false,
         status = true,
         onSearch = { vm.open(Screen.Search) },

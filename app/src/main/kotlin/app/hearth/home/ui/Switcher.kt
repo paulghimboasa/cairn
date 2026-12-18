@@ -78,10 +78,8 @@ fun SwitcherScreen(vm: AppViewModel) {
         bar = {
             Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = if (compact) 16.dp else 28.dp), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
-                FocusBox({ vm.confirmCloseAll() }, Modifier.heightIn(min = 44.dp), RoundedCornerShape(50), background = Color(0x33FF6B6B), onFocus = { kind = 2 }) {
-                    Label("Close all", Modifier.padding(horizontal = 20.dp, vertical = 11.dp).align(Alignment.Center), 16, Color(0xFFFF8A8A), FontWeight.Medium)
-                }
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) { if (!compact) HintItems(hints) }
+                HButton({ vm.confirmCloseAll() }, label = "Close all", kind = BtnKind.Danger, onFocus = { kind = 2 })
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { if (!compact) HintItems(hints) }
             }
         },
     ) {

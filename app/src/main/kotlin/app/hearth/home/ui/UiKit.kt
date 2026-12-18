@@ -149,7 +149,7 @@ fun FocusBox(
     val own = remember { androidx.compose.ui.focus.FocusRequester() }
     val scale by animateFloatAsState(if (focused && anim && !plain) 1.03f else 1f, tween(120), label = "focusScale")
     // an accent-filled item keeps its fill when focused, so its dark text stays readable; the white ring shows the focus
-    val keepFill = background == p.accent
+    val keepFill = background == p.accent || background == Color(0xFFD93B3B)
     val rest = background ?: if (selected) p.accent.copy(alpha = 0.16f) else Color.Transparent
     // buttons and tiles with a fill rest on a small shadow; whatever has focus lifts higher
     val raised = elevate && background != null && background != Color.Transparent
@@ -197,12 +197,12 @@ fun HButton(
     val p = LocalPal.current
     val fill = when (kind) {
         BtnKind.Primary -> p.accent
-        BtnKind.Danger -> Color(0x33FF6B6B)
+        BtnKind.Danger -> Color(0xFFD93B3B)
         else -> if (selected) p.surface2 else p.btn
     }
     val fg = when (kind) {
         BtnKind.Primary -> p.onAccent
-        BtnKind.Danger -> if (p.dark) Color(0xFFFF8A8A) else Color(0xFFD93B3B)
+        BtnKind.Danger -> Color.White
         else -> p.text
     }
     val iconOnly = label == null && !stacked
@@ -349,13 +349,25 @@ internal fun HintKey(key: String, inert: Boolean) {
     if (act != null) {
         // focusable, so the accent outline shows when the D-pad reaches it
         FocusBox(act, size, shape, background = p.btn, edge = p.btnEdge, elevate = false) {
-            Label(key, Modifier.align(Alignment.Center).padding(horizontal = 8.dp), 13, p.text, FontWeight.SemiBold)
+            HintGlyph(key, Modifier.align(Alignment.Center).padding(horizontal = 8.dp), p.text)
         }
     } else {
         Box(size.clip(shape).background(p.btn).border(1.dp, p.btnEdge, shape).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-            Label(key, size = 13, color = p.text, weight = FontWeight.SemiBold)
+            HintGlyph(key, Modifier, p.text)
         }
     }
+}
+
+@Composable
+private fun HintGlyph(key: String, modifier: Modifier, color: Color) {
+    androidx.compose.material3.Text(
+        key, modifier, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        style = androidx.compose.ui.text.TextStyle(
+            platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+            lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
+        ),
+    )
 }
 
 @Composable
@@ -372,11 +384,21 @@ fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) 
 fun HintItems(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) {
     val p = LocalPal.current
     hints.forEach { (k, v) ->
-        k.split("/").forEachIndexed { n, part ->
-            if (n > 0) Spacer(Modifier.width(4.dp))
-            HintKey(part, part in inert)
+        // one row per hint, centred, so the badge and its word share one centre line
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            k.split("/").forEachIndexed { n, part ->
+                if (n > 0) Spacer(Modifier.width(4.dp))
+                HintKey(part, part in inert)
+            }
+            androidx.compose.material3.Text(
+                v, Modifier.padding(start = 6.dp, end = 16.dp), color = p.sub, fontSize = 14.sp, maxLines = 1,
+                style = androidx.compose.ui.text.TextStyle(
+                    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                        androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both),
+                ),
+            )
         }
-        Label(v, Modifier.padding(start = 6.dp, end = 16.dp), 14, p.sub)
     }
 }
 
