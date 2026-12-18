@@ -60,8 +60,8 @@ fun PlatformsScreen(vm: AppViewModel) {
     val p = LocalPal.current
     val fr = rememberAutoFocus()
     val grid = d.settings.platformGrid
-    val fav = vm.favorites()
-    val rec = vm.recent()
+    val fav = remember(d.games, d.meta) { vm.favorites() }
+    val rec = remember(d.games, d.meta) { vm.recent() }
 
     data class Tile(val id: String, val name: String, val sub: String, val ok: Boolean?)
     val tiles = buildList {
@@ -265,7 +265,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                         RoundedCornerShape(14.dp), onFocus = { fi = i }, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
                     ) {
                         Column(Modifier.padding(6.dp)) {
-                            CoverArt(vm.coverOf(g), g.title, ratio, Modifier.fillMaxWidth())
+                            CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.fillMaxWidth())
                             Spacer(Modifier.height(5.dp))
                             Label((if (m?.favorite == true) "★ " else "") + g.title, size = 14, maxLines = 2)
                         }
@@ -282,7 +282,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                         onFocus = { fi = i }, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
                     ) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CoverArt(vm.coverOf(g), g.title, ratio, Modifier.height(40.dp))
+                            CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.height(40.dp))
                             Spacer(Modifier.width(12.dp))
                             Label((if (m?.favorite == true) "★ " else "") + g.title, Modifier.weight(1f), 18)
                             if (g.discs > 1) Pill(g.discs.toString() + " discs")

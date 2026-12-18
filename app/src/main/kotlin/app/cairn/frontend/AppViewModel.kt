@@ -239,7 +239,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return allEmulators().find { it.id == id }
     }
 
-    fun isInstalled(e: EmulatorDef): Boolean = LaunchEngine.installedPackage(ctx, e) != null
+    /** Which emulators are installed. Worked out once in the background, so screens only look it up. */
+    private var installedIds by mutableStateOf<Set<String>>(emptySet())
+
+    fun isInstalled(e: EmulatorDef): Boolean = e.id in installedIds
 
     fun emulatorsFor(systemId: String): List<EmulatorDef> {
         val cfg = systemCfg(systemId)
@@ -247,8 +250,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return allEmulators().filter { it.systems.contains(systemId) || it.systems.contains(cat?.id) || it.custom }
     }
 
-    fun addCustomEmulator(e: EmulatorDef) =
+    fun addCustomEmulator(e: EmulatorDef) {
         store.update { it.copy(customEmulators = it.customEmulators.filterNot { x -> x.id == e.id } + e) }
+        refreshApps()
+    }
 
     // ---------- launching ----------
 
@@ -308,14 +313,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- apps ----------
 
+    /** Reads the installed apps off the main thread, then works out which emulators are among them. */
     fun refreshApps() {
-        val pm = ctx.packageManager
-        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        apps = pm.queryIntentActivities(main, android.content.pm.PackageManager.ResolveInfoFlags.of(0))
-            .map { AppInfo(it.loadLabel(pm).toString(), it.activityInfo.packageName) }
-            .filter { it.pkg != ctx.packageName }
-            .distinctBy { it.pkg }
-            .sortedBy { it.label.lowercase() }
+        viewModelScope.launch(Dispatchers.IO) {
+            val pm = ctx.packageManager
+            val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val list = pm.queryIntentActivities(main, android.content.pm.PackageManager.ResolveInfoFlags.of(0))
+                .map { AppInfo(it.loadLabel(pm).toString(), it.activityInfo.packageName) }
+                .distinctBy { it.pkg }
+                .sortedBy { it.label.lowercase() }
+            val pkgs = list.map { it.pkg }.toSet()
+            val labels = list.map { it.label.lowercase() }.toSet()
+            installedIds = Catalog.all(data.value).filter { e ->
+                e.packages.any { p ->
+                    p in pkgs || runCatching { pm.getPackageInfo(p, android.content.pm.PackageManager.PackageInfoFlags.of(0)) }.isSuccess
+                } || e.labels.any { it.lowercase() in labels }
+            }.map { it.id }.toSet()
+            apps = list.filter { it.pkg != ctx.packageName }
+        }
     }
 
     fun openApp(pkg: String) {

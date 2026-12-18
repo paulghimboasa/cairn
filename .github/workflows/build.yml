@@ -29,12 +29,14 @@ jobs:
           gradle-version: "8.10.2"
 
       - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug assembleRelease --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
           name: cairn-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
       # A normal download link, so the APK does not have to be fetched from the Actions page.
@@ -44,8 +46,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/*.apk Cairn-debug.apk
-          sha256sum Cairn-debug.apk > Cairn-debug.apk.sha256
+          cp app/build/outputs/apk/release/*.apk Cairn.apk
+          sha256sum Cairn-debug.apk Cairn.apk > Cairn.sha256
           gh release delete latest-debug --cleanup-tag --yes || true
-          gh release create latest-debug Cairn-debug.apk Cairn-debug.apk.sha256 \
+          gh release create latest-debug Cairn.apk Cairn-debug.apk Cairn.sha256 \
             --prerelease --target "$GITHUB_SHA" --title "Latest debug build" \
-            --notes "Debug build of commit ${GITHUB_SHA::7}. Not signed with a release key, so uninstall the previous build before installing this one."
+            --notes "Build of commit ${GITHUB_SHA::7}. Cairn.apk is the fast optimized build, use it. Cairn-debug.apk is slow and only for debugging. Neither is signed with a release key, so uninstall the previous build before installing."

@@ -79,15 +79,24 @@ fun CoverArt(file: File?, title: String, ratio: String, modifier: Modifier = Mod
     }
 }
 
+private val iconCache = android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(150)
+
 @Composable
 fun AppIcon(pkg: String, size: Dp) {
     val ctx = LocalContext.current
     val p = LocalPal.current
-    val bmp = remember(pkg) {
-        runCatching { ctx.packageManager.getApplicationIcon(pkg).toBitmap(128, 128).asImageBitmap() }.getOrNull()
+    // icons load in the background, so scrolling the app list never waits on the package manager
+    val bmp by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(iconCache.get(pkg), pkg) {
+        if (value == null) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { ctx.packageManager.getApplicationIcon(pkg).toBitmap(128, 128).asImageBitmap() }.getOrNull()
+            }
+            value?.let { iconCache.put(pkg, it) }
+        }
     }
-    if (bmp != null) {
-        Image(bmp, contentDescription = null, modifier = Modifier.size(size))
+    val b = bmp
+    if (b != null) {
+        Image(b, contentDescription = null, modifier = Modifier.size(size))
     } else {
         Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(p.surface2))
     }
