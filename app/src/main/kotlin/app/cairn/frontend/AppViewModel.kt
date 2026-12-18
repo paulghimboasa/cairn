@@ -1,0 +1,519 @@
+package app.cairn.frontend
+
+import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.decodeFromString
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+
+sealed class Screen {
+    object Platforms : Screen()
+    data class Games(val systemId: String, val hidden: Boolean = false) : Screen()
+    object Apps : Screen()
+    object Search : Screen()
+    object Settings : Screen()
+    data class SystemEdit(val systemId: String) : Screen()
+    data class LaunchEdit(val systemId: String) : Screen()
+    object FirstRun : Screen()
+}
+
+sealed class Dlg {
+    data class GameMenu(val game: GameEntry) : Dlg()
+    data class Cover(val game: GameEntry) : Dlg()
+    data class Confirm(val title: String, val message: String, val danger: Boolean = true, val action: () -> Unit) : Dlg()
+    data class Emulator(val systemId: String, val gameId: String?) : Dlg()
+    object AddSystem : Dlg()
+    data class Text(val title: String, val initial: String, val secret: Boolean = false, val onOk: (String) -> Unit) : Dlg()
+    data class Info(val title: String, val body: String) : Dlg()
+    object AddPcGame : Dlg()
+}
+
+data class AppInfo(val label: String, val pkg: String)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    val store = Store(app)
+    val data = store.state
+
+    var stack by mutableStateOf<List<Screen>>(listOf(Screen.Platforms))
+    var dialog by mutableStateOf<Dlg?>(null)
+    var toast by mutableStateOf<String?>(null)
+    var busy by mutableStateOf<String?>(null)
+    var launching by mutableStateOf<String?>(null)
+    var update by mutableStateOf<UpdateInfo?>(null)
+    var apps by mutableStateOf<List<AppInfo>>(emptyList())
+    var settingsPage by mutableStateOf(0)
+    var query by mutableStateOf("")
+    var splash by mutableStateOf(true)
+
+    /** Set by MainActivity. They open the system pickers. */
+    var pickFolder: (((String) -> Unit) -> Unit)? = null
+    var pickImage: (((Uri) -> Unit) -> Unit)? = null
+
+    private val ctx: Application get() = getApplication()
+    val coversDir: File get() = File(ctx.filesDir, "covers").also { it.mkdirs() }
+
+    init {
+        val s = data.value.settings
+        if (!s.firstRunDone) {
+            stack = listOf(Screen.FirstRun)
+        } else if (s.openAt == 1 && s.lastSystemId != null && data.value.systems.any { it.id == s.lastSystemId }) {
+            stack = listOf(Screen.Platforms, Screen.Games(s.lastSystemId))
+        }
+        viewModelScope.launch {
+            delay(if (s.animations) 900 else 0)
+            splash = false
+        }
+        viewModelScope.launch {
+            LearnState.learned.collect { (gid, v) ->
+                store.update { d -> d.copy(meta = d.meta + (gid to (d.meta[gid] ?: GameMeta()).copy(learned = v))) }
+                LearnState.pendingGameId = null
+                say("Shortcut learned")
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { Backup.maybeWeekly(store) }
+            refreshApps()
+            if (hasStorageAccess() && data.value.systems.isNotEmpty()) scanAll(silent = true)
+            if (s.autoUpdate) {
+                runCatching { Updater.check(data.value.settings) }.getOrNull()?.let { if (it.newer) update = it }
+            }
+        }
+    }
+
+    // ---------- navigation ----------
+
+    val current: Screen get() = stack.last()
+    fun open(s: Screen) { stack = stack + s }
+    fun goHome() { dialog = null; stack = listOf(Screen.Platforms) }
+    fun back(): Boolean {
+        if (dialog != null) { dialog = null; return true }
+        if (stack.size > 1) { stack = stack.dropLast(1); return true }
+        return false
+    }
+    fun canBack() = dialog != null || stack.size > 1
+
+    fun say(msg: String) {
+        toast = msg
+        viewModelScope.launch { delay(2600); if (toast == msg) toast = null }
+    }
+
+    // ---------- settings ----------
+
+    fun set(f: (Settings0) -> Settings0) = store.update { it.copy(settings = f(it.settings)) }
+
+    // ---------- storage ----------
+
+    fun hasStorageAccess(): Boolean = Environment.isExternalStorageManager()
+
+    fun requestStorageAccess() {
+        val i = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + ctx.packageName))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { ctx.startActivity(i) }
+    }
+
+    // ---------- systems and games ----------
+
+    fun systemCfg(id: String): SystemCfg? = data.value.systems.find { it.id == id }
+
+    fun addSystem(def: SystemDef) {
+        val d = data.value
+        if (d.systems.any { it.id == def.id }) return
+        val folder = Scanner.findFolder(d.settings.romRoot, def)
+            ?: if (def.id == "pc" || d.settings.romRoot.isBlank()) "" else d.settings.romRoot + "/" + def.folders.first()
+        val cfg = SystemCfg(def.id, def.name, folder, def.exts, def.emulator, def.ratio, catalogId = def.id)
+        store.update { it.copy(systems = it.systems + cfg) }
+        viewModelScope.launch { scanSystem(def.id) }
+    }
+
+    fun removeSystem(id: String) {
+        store.update { it.copy(systems = it.systems.filterNot { s -> s.id == id }, games = it.games - id) }
+        back()
+    }
+
+    fun updateSystem(id: String, f: (SystemCfg) -> SystemCfg) =
+        store.update { d -> d.copy(systems = d.systems.map { if (it.id == id) f(it) else it }) }
+
+    suspend fun scanSystem(id: String) {
+        val sys = systemCfg(id) ?: return
+        val clean = data.value.settings.cleanNames
+        val found = withContext(Dispatchers.IO) { Scanner.scan(sys, clean) }
+        store.update { d ->
+            val manual = d.games[id].orEmpty().filter { it.path.startsWith("manual:") }
+            d.copy(games = d.games + (id to (found + manual)))
+        }
+    }
+
+    suspend fun scanAll(silent: Boolean = false) {
+        if (!silent) busy = "Scanning your ROM folders"
+        for (s in data.value.systems) {
+            if (!silent) busy = "Scanning " + s.name
+            scanSystem(s.id)
+        }
+        busy = null
+        if (!silent) say("Scan finished")
+    }
+
+    fun rescan() { viewModelScope.launch { scanAll() } }
+
+    fun gamesOf(systemId: String, hidden: Boolean): List<GameEntry> {
+        val d = data.value
+        val list = d.games[systemId].orEmpty().filter { (d.meta[it.id]?.hidden == true) == hidden }
+        return when (d.settings.sort) {
+            1 -> list.sortedByDescending { d.meta[it.id]?.lastPlayed ?: 0L }
+            2 -> list.sortedByDescending { d.meta[it.id]?.plays ?: 0 }
+            else -> list.sortedBy { it.title.lowercase() }
+        }
+    }
+
+    fun allVisible(): List<GameEntry> {
+        val d = data.value
+        return d.games.values.flatten().filter { d.meta[it.id]?.hidden != true }
+    }
+
+    fun favorites(): List<GameEntry> = allVisible().filter { data.value.meta[it.id]?.favorite == true }.sortedBy { it.title.lowercase() }
+
+    fun recent(): List<GameEntry> {
+        val m = data.value.meta
+        return allVisible().filter { (m[it.id]?.lastPlayed ?: 0L) > 0 }.sortedByDescending { m[it.id]?.lastPlayed ?: 0L }.take(30)
+    }
+
+    fun search(q: String): List<GameEntry> {
+        val t = q.trim().lowercase()
+        if (t.isEmpty()) return emptyList()
+        return allVisible().filter { it.title.lowercase().contains(t) }.sortedBy { it.title.lowercase() }.take(80)
+    }
+
+    fun toggleFavorite(g: GameEntry) = editMeta(g.id) { it.copy(favorite = !it.favorite) }
+    fun setHidden(g: GameEntry, hidden: Boolean) = editMeta(g.id) { it.copy(hidden = hidden) }
+    fun setGameEmulator(g: GameEntry, emuId: String?) = editMeta(g.id) { it.copy(emulatorId = emuId) }
+
+    fun editMeta(id: String, f: (GameMeta) -> GameMeta) =
+        store.update { d -> d.copy(meta = d.meta + (id to f(d.meta[id] ?: GameMeta()))) }
+
+    fun addPcGame(title: String, appId: String) {
+        val g = GameEntry(Scanner.gameId("manual:" + title + appId), "pc", title, "manual:$title", 1, appId.trim())
+        store.update { d -> d.copy(games = d.games + ("pc" to (d.games["pc"].orEmpty() + g))) }
+    }
+
+    // ---------- emulators ----------
+
+    fun allEmulators(): List<EmulatorDef> = Catalog.all(data.value)
+
+    fun emulatorFor(g: GameEntry): EmulatorDef? {
+        val d = data.value
+        val sys = d.systems.find { it.id == g.systemId } ?: return null
+        val id = d.meta[g.id]?.emulatorId ?: sys.emulatorId
+        return allEmulators().find { it.id == id }
+    }
+
+    fun isInstalled(e: EmulatorDef): Boolean = LaunchEngine.installedPackage(ctx, e) != null
+
+    fun emulatorsFor(systemId: String): List<EmulatorDef> {
+        val cfg = systemCfg(systemId)
+        val cat = Catalog.system(cfg?.catalogId ?: systemId)
+        return allEmulators().filter { it.systems.contains(systemId) || it.systems.contains(cat?.id) || it.custom }
+    }
+
+    fun addCustomEmulator(e: EmulatorDef) =
+        store.update { it.copy(customEmulators = it.customEmulators.filterNot { x -> x.id == e.id } + e) }
+
+    // ---------- launching ----------
+
+    fun play(g: GameEntry) {
+        val d = data.value
+        val sys = d.systems.find { it.id == g.systemId } ?: return
+        val emu = emulatorFor(g)
+        launching = g.title
+        viewModelScope.launch {
+            if (d.settings.animations) delay(350)
+            val res = withContext(Dispatchers.Default) {
+                LaunchEngine.launch(ctx, g, sys, Catalog.system(sys.catalogId ?: sys.id), emu, d.meta[g.id])
+            }
+            launching = null
+            store.update { cur ->
+                val m = cur.meta[g.id] ?: GameMeta()
+                val entry = LogEntry(System.currentTimeMillis(), g.title, emu?.name ?: "none", res.ok, res.message, res.command)
+                cur.copy(
+                    meta = cur.meta + (g.id to m.copy(lastPlayed = System.currentTimeMillis(), plays = m.plays + 1)),
+                    settings = cur.settings.copy(lastGameId = g.id, lastSystemId = g.systemId),
+                    log = (cur.log + entry).takeLast(60),
+                )
+            }
+            if (!res.ok) say(res.message)
+        }
+    }
+
+    fun teachShortcut(g: GameEntry) {
+        val emu = emulatorFor(g)
+        val pkg = emu?.let { LaunchEngine.installedPackage(ctx, it) }
+        if (pkg == null) { say("The emulator is not installed."); return }
+        LearnState.pendingGameId = g.id
+        ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(it)
+        }
+        dialog = Dlg.Info(
+            "Teach a shortcut",
+            "Cairn opened the emulator. Find this game there and add a home screen shortcut for it. Cairn must be your home app to receive it.",
+        )
+    }
+
+    fun copyLog() {
+        val fmt = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
+        val text = buildString {
+            append("Cairn ").append(BuildConfig.VERSION_NAME).append(" / Android ").append(Build.VERSION.RELEASE).append(" / ").append(Build.MODEL).append('\n')
+            data.value.log.takeLast(30).forEach {
+                append(fmt.format(Date(it.time))).append("  ").append(if (it.ok) "OK  " else "FAIL ").append(it.game).append(" [").append(it.emulator).append("] ")
+                append(it.message).append('\n')
+                if (it.command.isNotBlank()) append("    ").append(it.command).append('\n')
+            }
+        }
+        val cm = ctx.getSystemService(ClipboardManager::class.java)
+        cm.setPrimaryClip(ClipData.newPlainText("Cairn launch log", text))
+        say("Launch log copied")
+    }
+
+    // ---------- apps ----------
+
+    fun refreshApps() {
+        val pm = ctx.packageManager
+        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        apps = pm.queryIntentActivities(main, android.content.pm.PackageManager.ResolveInfoFlags.of(0))
+            .map { AppInfo(it.loadLabel(pm).toString(), it.activityInfo.packageName) }
+            .filter { it.pkg != ctx.packageName }
+            .distinctBy { it.pkg }
+            .sortedBy { it.label.lowercase() }
+    }
+
+    fun openApp(pkg: String) {
+        ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { ctx.startActivity(it) }
+        }
+    }
+
+    fun openHomeSettings() {
+        runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    // ---------- artwork ----------
+
+    fun coverOf(g: GameEntry): File? = data.value.meta[g.id]?.cover?.let { File(it) }?.takeIf { it.exists() }
+
+    fun currentScraper(): Scraper = Scrapers.all[data.value.settings.scraper.coerceIn(0, Scrapers.all.size - 1)]
+
+    fun keyFor(s: Scraper): String {
+        val st = data.value.settings
+        return when (s.name) {
+            "SteamGridDB" -> st.steamGridKey
+            "TheGamesDB" -> st.gamesDbKey
+            else -> ""
+        }
+    }
+
+    suspend fun fetchCovers(g: GameEntry, s: Scraper): Result<List<CoverCandidate>> = withContext(Dispatchers.IO) {
+        val ratio = systemCfg(g.systemId)?.artRatio ?: "3:4"
+        runCatching { s.search(g.title, ratio, keyFor(s)) }
+    }
+
+    fun setCoverFromUrl(g: GameEntry, url: String) {
+        viewModelScope.launch {
+            busy = "Saving cover"
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { Net.download(url, File(coversDir, g.id + ".img")) }.isSuccess
+            }
+            busy = null
+            if (ok) editMeta(g.id) { it.copy(cover = File(coversDir, g.id + ".img").path) } else say("Could not download the cover")
+        }
+    }
+
+    fun setCoverFromUri(g: GameEntry, uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val dest = File(coversDir, g.id + ".img")
+            val ok = runCatching {
+                ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
+            }.isSuccess
+            withContext(Dispatchers.Main) {
+                if (ok) editMeta(g.id) { it.copy(cover = dest.path) } else say("Could not read that image")
+            }
+        }
+    }
+
+    fun clearCover(g: GameEntry) {
+        coverOf(g)?.delete()
+        editMeta(g.id) { it.copy(cover = null) }
+    }
+
+    /** Picks the first (most popular) result of the preferred scraper for every game of a system without a cover. */
+    fun autoCovers(systemId: String) {
+        val s = currentScraper()
+        viewModelScope.launch {
+            val list = data.value.games[systemId].orEmpty().filter { coverOf(it) == null }
+            if (list.isEmpty()) { say("Every game already has a cover"); return@launch }
+            var done = 0
+            var failed: String? = null
+            for ((n, g) in list.withIndex()) {
+                busy = "Artwork " + (n + 1) + " of " + list.size
+                val r = fetchCovers(g, s)
+                val top = r.getOrNull()?.firstOrNull()
+                if (r.isFailure) { failed = r.exceptionOrNull()?.message; break }
+                if (top != null) {
+                    val ok = withContext(Dispatchers.IO) { runCatching { Net.download(top.url, File(coversDir, g.id + ".img")) }.isSuccess }
+                    if (ok) { editMeta(g.id) { it.copy(cover = File(coversDir, g.id + ".img").path) }; done++ }
+                }
+            }
+            busy = null
+            say(failed?.let { "Stopped: $it" } ?: "Found $done covers")
+        }
+    }
+
+    // ---------- backup, import, updates ----------
+
+    fun backupNow() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val s = data.value.settings
+            val r = runCatching { Backup.write(store, s.backupKeys) }
+            withContext(Dispatchers.Main) {
+                r.onSuccess { set { x -> x.copy(lastBackup = System.currentTimeMillis()) }; say("Saved " + it.name) }
+                    .onFailure { say("Backup failed: " + (it.message ?: "")) }
+            }
+        }
+    }
+
+    fun restore(f: File) {
+        runCatching { Backup.restore(store, f) }
+            .onSuccess { say("Restored"); goHome() }
+            .onFailure { say("Restore failed: " + (it.message ?: "")) }
+    }
+
+    fun importFrom(kind: String, path: String) {
+        viewModelScope.launch {
+            busy = "Importing"
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = File(path)
+                    when (kind) {
+                        "esde" -> Importers.esDe(dir, data.value, coversDir, true, true)
+                        "pegasus" -> Importers.pegasus(dir, data.value)
+                        else -> Importers.mediaFolder(dir, data.value, coversDir)
+                    }
+                }
+            }
+            busy = null
+            r.onSuccess { (d, res) ->
+                store.replace(d)
+                say("Imported " + res.favorites + " favorites, " + res.covers + " covers, " + res.commands + " launch commands")
+            }.onFailure { say("Import failed: " + (it.message ?: "")) }
+        }
+    }
+
+    fun checkUpdate(manual: Boolean = true) {
+        viewModelScope.launch {
+            if (manual) busy = "Checking for updates"
+            val r = withContext(Dispatchers.IO) { runCatching { Updater.check(data.value.settings) } }
+            busy = null
+            r.onSuccess { update = it; if (manual) say(if (it.newer) "Version " + it.version + " is available" else "You are up to date") }
+                .onFailure { if (manual) say(it.message ?: "Could not check") }
+        }
+    }
+
+    fun installUpdate() {
+        val u = update ?: return
+        viewModelScope.launch {
+            busy = "Downloading and verifying"
+            val r = withContext(Dispatchers.IO) { runCatching { Updater.download(ctx, u) } }
+            busy = null
+            r.onSuccess { Updater.install(ctx, it) }.onFailure { say(it.message ?: "Update failed") }
+        }
+    }
+
+    fun setBackground(uri: Uri?) {
+        if (uri == null) {
+            data.value.settings.bgImage?.let { File(it).delete() }
+            set { it.copy(bgImage = null) }
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val dest = File(ctx.filesDir, "background-" + System.currentTimeMillis() + ".img")
+            val ok = runCatching {
+                ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
+            }.isSuccess
+            withContext(Dispatchers.Main) {
+                if (ok) {
+                    data.value.settings.bgImage?.let { File(it).delete() }
+                    set { it.copy(bgImage = dest.path) }
+                } else say("Could not read that image")
+            }
+        }
+    }
+
+    /**
+     * Downloads launch profiles from the project's repository. They are untrusted, so nothing is applied
+     * until the player has seen what each one starts.
+     */
+    fun fetchProfiles() {
+        viewModelScope.launch {
+            busy = "Fetching launch profiles"
+            val repo = Updater.repo(data.value.settings)
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val text = Net.get("https://raw.githubusercontent.com/$repo/main/profiles/launch-profiles.json")
+                    store.json.decodeFromString<List<EmulatorDef>>(text)
+                }
+            }
+            busy = null
+            r.onSuccess { list ->
+                if (list.isEmpty()) { say("No profiles found"); return@onSuccess }
+                val summary = list.joinToString("\n") { e ->
+                    "• " + e.name + ": " + (e.spec?.let { LaunchEngine.specToCommand(it) } ?: e.kind.name.lowercase())
+                }
+                dialog = Dlg.Confirm("Apply " + list.size + " launch profiles?", "These come from the internet. Check what they start:\n" + summary, danger = false) {
+                    store.update { it.copy(onlineProfiles = list.map { e -> e.copy(verified = false) }) }
+                    say("Profiles applied")
+                }
+            }.onFailure { say("Could not fetch profiles: " + (it.message ?: "")) }
+        }
+    }
+
+    fun diagnostics(): String = buildString {
+        append("Cairn ").append(BuildConfig.VERSION_NAME).append('\n')
+        append("Android ").append(Build.VERSION.RELEASE).append(" / ").append(Build.MODEL).append('\n')
+        append("All files access: ").append(if (hasStorageAccess()) "yes" else "no").append('\n')
+        append("Home app: ").append(if (isHome()) "yes" else "no").append('\n')
+        data.value.systems.forEach { s ->
+            val e = allEmulators().find { it.id == s.emulatorId }
+            append(s.name).append(": ").append(e?.name ?: "none").append(if (e != null && isInstalled(e)) " (installed)" else " (missing)")
+                .append(", ").append(data.value.games[s.id].orEmpty().size).append(" games\n")
+        }
+    }
+
+    fun isHome(): Boolean {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val r = ctx.packageManager.resolveActivity(i, android.content.pm.PackageManager.ResolveInfoFlags.of(android.content.pm.PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+        return r?.activityInfo?.packageName == ctx.packageName
+    }
+
+    fun finishFirstRun() {
+        set { it.copy(firstRunDone = true) }
+        stack = listOf(Screen.Platforms)
+        viewModelScope.launch { scanAll() }
+    }
+}
+
+typealias Settings0 = app.cairn.frontend.Settings

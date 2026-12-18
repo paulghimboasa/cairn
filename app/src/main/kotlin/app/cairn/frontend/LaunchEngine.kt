@@ -1,0 +1,301 @@
+package app.cairn.frontend
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Process
+import androidx.core.content.FileProvider
+import java.io.File
+
+data class LaunchResult(val ok: Boolean, val message: String, val command: String)
+
+/**
+ * Starts games. A launch command is only ever turned into an Android [Intent]. It is never handed to a shell.
+ */
+object LaunchEngine {
+
+    // ---------- finding emulators ----------
+
+    fun installedPackage(ctx: Context, emu: EmulatorDef): String? {
+        val pm = ctx.packageManager
+        emu.packages.firstOrNull {
+            runCatching { pm.getPackageInfo(it, PackageManager.PackageInfoFlags.of(0)) }.isSuccess
+        }?.let { return it }
+        if (emu.labels.isEmpty()) return null
+        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = pm.queryIntentActivities(main, PackageManager.ResolveInfoFlags.of(0))
+        return apps.firstOrNull { ri ->
+            val label = ri.loadLabel(pm).toString()
+            emu.labels.any { label.equals(it, ignoreCase = true) }
+        }?.activityInfo?.packageName
+    }
+
+    // ---------- starting a game ----------
+
+    fun launch(ctx: Context, g: GameEntry, sys: SystemCfg, def: SystemDef?, emu: EmulatorDef?, meta: GameMeta?): LaunchResult {
+        val file = File(g.path)
+        val vars = mutableMapOf(
+            "file.path" to g.path,
+            "file.name" to file.name,
+            "file.stem" to file.nameWithoutExtension,
+            "rom.dir" to (file.parent ?: ""),
+            "core" to (def?.core ?: ""),
+            "disc.m3u" to (if (g.path.endsWith(".m3u", true)) g.path else ""),
+            "game.extra" to (g.extra ?: ""),
+            "game.title" to g.title,
+        )
+        // GameNative export entries keep "SOURCE|id" in extra. Games added by hand hold just a Steam id.
+        val extra = g.extra.orEmpty()
+        vars["game.source"] = if (extra.contains('|')) extra.substringBefore('|') else "STEAM"
+        vars["game.id"] = if (extra.contains('|')) extra.substringAfter('|') else extra
+        val custom = sys.customLaunch
+        val spec = custom ?: emu?.spec
+        val kind = if (custom != null) LaunchKind.DIRECT else (emu?.kind ?: LaunchKind.DIRECT)
+        val pkg = when {
+            custom != null && custom.packageName != "{pkg}" -> custom.packageName
+            emu != null -> installedPackage(ctx, emu)
+            else -> null
+        } ?: return LaunchResult(false, "The emulator is not installed.", "")
+        vars["pkg"] = pkg
+
+        val usesId = spec?.extras?.any { it.value.contains("{game.id}") } == true
+        if (usesId && vars["game.id"].isNullOrBlank()) {
+            return openApp(ctx, pkg, "No game id found for this entry. Opened the app only.", "")
+        }
+
+        return when (kind) {
+            LaunchKind.SHORTCUT, LaunchKind.LEARNED -> shortcutLaunch(ctx, g, pkg, meta?.learned)
+            LaunchKind.OPEN_ONLY -> openApp(ctx, pkg, "Opened the app.", "")
+            LaunchKind.DIRECT -> if (spec == null) openApp(ctx, pkg, "Opened the app.", "") else runDirect(ctx, spec, pkg, vars)
+        }
+    }
+
+    private fun runDirect(ctx: Context, spec: LaunchSpec, pkg: String, vars: Map<String, String>): LaunchResult {
+        var command = ""
+        try {
+            val i = build(ctx, spec, pkg, vars, explicitActivity = true)
+            command = describe(i)
+            ctx.startActivity(i)
+            return LaunchResult(true, "Started", command)
+        } catch (e: ActivityNotFoundException) {
+            // The activity name may differ in a fork. Ask Android which activity handles the intent.
+            if (spec.data != null) {
+                try {
+                    val i2 = build(ctx, spec, pkg, vars, explicitActivity = false)
+                    val hit = ctx.packageManager
+                        .queryIntentActivities(i2, PackageManager.ResolveInfoFlags.of(0))
+                        .firstOrNull { it.activityInfo.packageName == pkg }
+                    if (hit != null) {
+                        i2.setClassName(pkg, hit.activityInfo.name)
+                        command = describe(i2)
+                        ctx.startActivity(i2)
+                        return LaunchResult(true, "Started (activity looked up)", command)
+                    }
+                } catch (e2: Exception) {
+                    return openApp(ctx, pkg, "Could not start the game: " + (e2.message ?: e2.javaClass.simpleName), command)
+                }
+            }
+            return openApp(ctx, pkg, "Activity not found. Opened the app only.", command)
+        } catch (e: Exception) {
+            return openApp(ctx, pkg, "Could not start the game: " + (e.message ?: e.javaClass.simpleName), command)
+        }
+    }
+
+    private fun openApp(ctx: Context, pkg: String, message: String, command: String): LaunchResult {
+        val i = ctx.packageManager.getLaunchIntentForPackage(pkg)
+            ?: return LaunchResult(false, "$message The app has no launcher activity.", command)
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            ctx.startActivity(i)
+            LaunchResult(message.startsWith("Opened"), message, command)
+        } catch (e: Exception) {
+            LaunchResult(false, message + " " + (e.message ?: ""), command)
+        }
+    }
+
+    private fun shortcutLaunch(ctx: Context, g: GameEntry, pkg: String, learned: String?): LaunchResult {
+        val la = ctx.getSystemService(LauncherApps::class.java)
+        val me = Process.myUserHandle()
+        if (la != null && la.hasShortcutHostPermission()) {
+            try {
+                if (learned != null && learned.startsWith("$pkg|")) {
+                    la.startShortcut(pkg, learned.substringAfter('|'), null, null, me)
+                    return LaunchResult(true, "Started the learned shortcut", "shortcut $learned")
+                }
+                val q = LauncherApps.ShortcutQuery().setPackage(pkg).setQueryFlags(
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                        LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                        LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
+                )
+                val list = la.getShortcuts(q, me).orEmpty()
+                val hit = list.firstOrNull {
+                    val l = it.shortLabel?.toString().orEmpty()
+                    l.isNotBlank() && (l.contains(g.title, true) || g.title.contains(l, true))
+                }
+                if (hit != null) {
+                    la.startShortcut(hit.`package`, hit.id, null, null, me)
+                    return LaunchResult(true, "Started the home screen shortcut", "shortcut " + hit.`package` + "|" + hit.id)
+                }
+            } catch (e: Exception) {
+                return openApp(ctx, pkg, "Shortcut failed: " + (e.message ?: e.javaClass.simpleName) + ".", "")
+            }
+            return openApp(ctx, pkg, "No shortcut found for this game. Opened the app only.", "")
+        }
+        return openApp(ctx, pkg, "Cairn is not the home app, so shortcuts cannot be started. Opened the app only.", "")
+    }
+
+    // ---------- building intents ----------
+
+    fun fill(t: String, v: Map<String, String>): String {
+        var r = t
+        for ((k, value) in v) r = r.replace("{" + k + "}", value)
+        return r
+    }
+
+    private fun flagOf(name: String): Int = when (name.uppercase()) {
+        "CLEAR_TOP" -> Intent.FLAG_ACTIVITY_CLEAR_TOP
+        "CLEAR_TASK" -> Intent.FLAG_ACTIVITY_CLEAR_TASK
+        "NO_HISTORY" -> Intent.FLAG_ACTIVITY_NO_HISTORY
+        "SINGLE_TOP" -> Intent.FLAG_ACTIVITY_SINGLE_TOP
+        "NEW_TASK" -> Intent.FLAG_ACTIVITY_NEW_TASK
+        "RESET_TASK_IF_NEEDED" -> Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+        "NO_ANIMATION" -> Intent.FLAG_ACTIVITY_NO_ANIMATION
+        else -> 0
+    }
+
+    fun build(ctx: Context, spec: LaunchSpec, pkg: String, vars: Map<String, String>, explicitActivity: Boolean): Intent {
+        val v = vars.toMutableMap()
+        v["pkg"] = pkg
+        val needsUri = spec.data?.contains("{file.uri}") == true || spec.extras.any { it.value.contains("{file.uri}") }
+        if (needsUri) {
+            val path = v["file.path"].orEmpty()
+            val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", File(path))
+            ctx.grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            v["file.uri"] = uri.toString()
+        }
+        val i = Intent()
+        val activity = spec.activity?.let { if (it.startsWith(".")) pkg + it else it }
+        if (explicitActivity && activity != null) i.setClassName(pkg, activity) else i.setPackage(pkg)
+        i.action = spec.action ?: if (spec.data != null) Intent.ACTION_VIEW else Intent.ACTION_MAIN
+        spec.data?.let { d ->
+            val u = Uri.parse(fill(d, v))
+            if (spec.mime != null) i.setDataAndType(u, spec.mime) else i.data = u
+            if (u.scheme == "content") i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        for (e in spec.extras) {
+            val value = fill(e.value, v)
+            when (e.type) {
+                "z" -> i.putExtra(e.key, value.toBoolean())
+                "i" -> i.putExtra(e.key, value.toIntOrNull() ?: 0)
+                // "a": a number when the value is one, otherwise text (some stores use text ids)
+                "a" -> { val n = value.toIntOrNull(); if (n != null) i.putExtra(e.key, n) else i.putExtra(e.key, value) }
+                else -> i.putExtra(e.key, value)
+            }
+        }
+        var flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        for (f in spec.flags) flags = flags or flagOf(f)
+        i.addFlags(flags)
+        return i
+    }
+
+    fun describe(i: Intent): String = buildString {
+        append("am start")
+        val c = i.component
+        if (c != null) append(" -n ").append(c.flattenToShortString()) else i.`package`?.let { append(" -p ").append(it) }
+        i.action?.let { append(" -a ").append(it) }
+        i.dataString?.let { append(" -d ").append(it) }
+        i.type?.let { append(" -t ").append(it) }
+        val ex = i.extras
+        if (ex != null) for (k in ex.keySet()) append(" -e ").append(k).append(' ').append(ex.getString(k) ?: ex.get(k).toString())
+    }
+
+    // ---------- reading and writing launch commands ----------
+
+    fun tokenize(s: String): List<String> {
+        val out = ArrayList<String>()
+        val cur = StringBuilder()
+        var quote: Char? = null
+        var has = false
+        for (c in s) {
+            if (quote != null) {
+                if (c == quote) quote = null else cur.append(c)
+            } else if (c == '"' || c == '\'') {
+                quote = c
+                has = true
+            } else if (c.isWhitespace()) {
+                if (cur.isNotEmpty() || has) {
+                    out.add(cur.toString())
+                    cur.clear()
+                    has = false
+                }
+            } else {
+                cur.append(c)
+            }
+        }
+        if (cur.isNotEmpty() || has) out.add(cur.toString())
+        return out
+    }
+
+    /** Reads an `am start ...` style command into a [LaunchSpec]. Returns null if no package can be found. */
+    fun parseCommand(cmd: String): LaunchSpec? {
+        val t = tokenize(cmd.replace("\\\n", " ").replace("{file.basename}", "{file.stem}").replace("{file.dir}", "{rom.dir}"))
+        var pkg: String? = null
+        var act: String? = null
+        var action: String? = null
+        var data: String? = null
+        var mime: String? = null
+        val extras = ArrayList<Extra>()
+        val flags = ArrayList<String>()
+        var i = 0
+        while (i < t.size) {
+            val a = t[i]
+            val n1 = t.getOrNull(i + 1) ?: ""
+            val n2 = t.getOrNull(i + 2) ?: ""
+            when (a) {
+                "-n" -> {
+                    pkg = n1.substringBefore('/')
+                    act = n1.substringAfter('/', "").ifBlank { null }
+                    i += 2
+                }
+                "-p" -> { if (pkg == null) pkg = n1; i += 2 }
+                "-a" -> { action = n1; i += 2 }
+                "-d" -> { data = n1; i += 2 }
+                "-t" -> { mime = n1; i += 2 }
+                "-e", "--es" -> { extras.add(Extra(n1, n2, "s")); i += 3 }
+                "--ez" -> { extras.add(Extra(n1, n2, "z")); i += 3 }
+                "--ei" -> { extras.add(Extra(n1, n2, "i")); i += 3 }
+                "-f" -> i += 2
+                "--activity-clear-top" -> { flags.add("CLEAR_TOP"); i++ }
+                "--activity-clear-task" -> { flags.add("CLEAR_TASK"); i++ }
+                "--activity-single-top" -> { flags.add("SINGLE_TOP"); i++ }
+                "--activity-no-history" -> { flags.add("NO_HISTORY"); i++ }
+                else -> i++
+            }
+        }
+        val p = pkg ?: return null
+        if (p.isBlank()) return null
+        return LaunchSpec(p, act, action, data, mime, extras, flags)
+    }
+
+    fun specToCommand(s: LaunchSpec): String = buildString {
+        append("am start")
+        val a = s.activity
+        if (a != null) append(" -n ").append(s.packageName).append('/').append(a) else append(" -p ").append(s.packageName)
+        s.action?.let { append(" -a ").append(it) }
+        s.data?.let { append(" -d ").append(it) }
+        s.mime?.let { append(" -t ").append(it) }
+        for (e in s.extras) {
+            val flag = when (e.type) { "z" -> "--ez"; "i" -> "--ei"; else -> "-e" }
+            append(' ').append(flag).append(' ').append(e.key).append(' ').append(e.value)
+        }
+        for (f in s.flags) when (f.uppercase()) {
+            "CLEAR_TOP" -> append(" --activity-clear-top")
+            "CLEAR_TASK" -> append(" --activity-clear-task")
+            "SINGLE_TOP" -> append(" --activity-single-top")
+            "NO_HISTORY" -> append(" --activity-no-history")
+        }
+    }
+}

@@ -1,0 +1,87 @@
+package app.cairn.frontend
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import app.cairn.frontend.ui.AppRoot
+
+class MainActivity : ComponentActivity() {
+    private val vm: AppViewModel by viewModels()
+    private var folderCb: ((String) -> Unit)? = null
+    private var imageCb: ((Uri) -> Unit)? = null
+
+    private val folderLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) Scanner.treeUriToPath(uri)?.let { folderCb?.invoke(it) }
+        folderCb = null
+    }
+    private val imageLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) imageCb?.invoke(uri)
+        imageCb = null
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).let {
+            it.hide(WindowInsetsCompat.Type.systemBars())
+            it.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        vm.pickFolder = { cb -> folderCb = cb; folderLauncher.launch(null) }
+        vm.pickImage = { cb -> imageCb = cb; imageLauncher.launch("image/*") }
+        setContent { AppRoot(vm) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        vm.refreshApps()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Pressing Home while Cairn is the home app brings the player back to the platform list.
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) vm.goHome()
+    }
+
+    private fun synthetic(e: KeyEvent, code: Int) = KeyEvent(
+        e.downTime, e.eventTime, e.action, code, e.repeatCount, e.metaState, e.deviceId, e.scanCode, e.flags, e.source,
+    )
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        val nintendo = vm.data.value.settings.nintendoLayout
+        val confirmKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
+        val backKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B
+        val xKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_Y else KeyEvent.KEYCODE_BUTTON_X
+        val yKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_X else KeyEvent.KEYCODE_BUTTON_Y
+        val code = e.keyCode
+        val down = e.action == KeyEvent.ACTION_DOWN
+        val pad: Pad? = when (code) {
+            xKey -> Pad.X
+            yKey -> Pad.Y
+            KeyEvent.KEYCODE_BUTTON_L1 -> Pad.L1
+            KeyEvent.KEYCODE_BUTTON_R1 -> Pad.R1
+            KeyEvent.KEYCODE_BUTTON_L2 -> Pad.L2
+            KeyEvent.KEYCODE_BUTTON_R2 -> Pad.R2
+            KeyEvent.KEYCODE_BUTTON_START -> Pad.START
+            KeyEvent.KEYCODE_BUTTON_SELECT -> Pad.SELECT
+            else -> null
+        }
+        if (pad != null) {
+            if (down && e.repeatCount == 0) InputBus.events.tryEmit(pad)
+            return true
+        }
+        if (code == confirmKey) return super.dispatchKeyEvent(synthetic(e, KeyEvent.KEYCODE_DPAD_CENTER))
+        if (code == backKey) {
+            if (e.action == KeyEvent.ACTION_UP) vm.back()
+            return true
+        }
+        return super.dispatchKeyEvent(e)
+    }
+}

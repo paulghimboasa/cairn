@@ -1,0 +1,250 @@
+package app.cairn.frontend.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.cairn.frontend.AppData
+import app.cairn.frontend.ThemeMode
+
+class Pal(
+    val bg: Color, val surface: Color, val surface2: Color,
+    val text: Color, val sub: Color, val line: Color,
+    val accent: Color, val onAccent: Color, val dark: Boolean,
+)
+
+val accentNames = listOf("Mint", "Blue", "Violet", "Pink", "Red", "Orange", "Yellow", "Lime", "Cyan", "Grey")
+val accentColors = listOf(
+    Color(0xFF7CE0C3), Color(0xFF6AA9FF), Color(0xFFA58BFF), Color(0xFFFF7EB6), Color(0xFFFF6B6B),
+    Color(0xFFFFA24D), Color(0xFFF2D14B), Color(0xFFA6E05A), Color(0xFF4DD6E8), Color(0xFFC8CDD6),
+)
+
+fun palette(mode: ThemeMode, accent: Int, systemDark: Boolean): Pal {
+    val m = if (mode == ThemeMode.SYSTEM) (if (systemDark) ThemeMode.DARK else ThemeMode.LIGHT) else mode
+    val base = accentColors[accent.coerceIn(0, accentColors.size - 1)]
+    return when (m) {
+        ThemeMode.LIGHT -> {
+            val a = androidx.compose.ui.graphics.lerp(base, Color.Black, 0.35f)
+            Pal(Color(0xFFF4F1EA), Color(0xFFFFFFFF), Color(0xFFE9E5DB), Color(0xFF1B1C1F), Color(0xFF6A6D74), Color(0x22000000), a, Color.White, false)
+        }
+        ThemeMode.AMOLED -> Pal(Color(0xFF000000), Color(0xFF0B0C0E), Color(0xFF16181C), Color(0xFFF2F3F5), Color(0xFF8D919A), Color(0x22FFFFFF), base, Color(0xFF101114), true)
+        else -> Pal(Color(0xFF14161B), Color(0xFF1D2026), Color(0xFF2A2E36), Color(0xFFF2F3F5), Color(0xFF9AA0AA), Color(0x22FFFFFF), base, Color(0xFF101114), true)
+    }
+}
+
+val LocalPal = staticCompositionLocalOf { palette(ThemeMode.DARK, 0, true) }
+val LocalAnim = staticCompositionLocalOf { true }
+
+@Composable
+fun CairnTheme(data: AppData, content: @Composable () -> Unit) {
+    val sysDark = isSystemInDarkTheme()
+    val pal = palette(data.settings.theme, data.settings.accent, sysDark)
+    CompositionLocalProvider(LocalPal provides pal, LocalAnim provides data.settings.animations) { content() }
+}
+
+@Composable
+fun Label(
+    text: String, modifier: Modifier = Modifier, size: Int = 16, color: Color? = null,
+    weight: FontWeight = FontWeight.Normal, maxLines: Int = 1,
+) {
+    Text(
+        text, modifier = modifier, color = color ?: LocalPal.current.text, fontSize = size.sp, fontWeight = weight,
+        maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+fun SubLabel(text: String, modifier: Modifier = Modifier, size: Int = 14, maxLines: Int = 2) =
+    Label(text, modifier, size, LocalPal.current.sub, maxLines = maxLines)
+
+/** The one building block for everything that can be focused with a controller. */
+@Composable
+fun FocusBox(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(12.dp),
+    selected: Boolean = false,
+    background: Color? = null,
+    onFocus: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val p = LocalPal.current
+    val anim = LocalAnim.current
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused && anim) 1.03f else 1f, tween(120), label = "focusScale")
+    val rest = background ?: if (selected) p.accent.copy(alpha = 0.16f) else Color.Transparent
+    Box(
+        modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(shape)
+            .background(if (focused) p.surface2 else rest, shape)
+            .then(if (focused) Modifier.border(2.dp, p.accent, shape) else Modifier)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocus?.invoke()
+            }
+            .clickable(onClick = onClick),
+        content = content,
+    )
+}
+
+@Composable
+fun CButton(
+    text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    primary: Boolean = false, danger: Boolean = false,
+) {
+    val p = LocalPal.current
+    val bg = when {
+        primary -> p.accent
+        danger -> Color(0x33FF6B6B)
+        else -> p.surface
+    }
+    FocusBox(onClick, modifier, RoundedCornerShape(50), background = bg) {
+        Label(
+            text, Modifier.padding(horizontal = 18.dp, vertical = 10.dp), 16,
+            if (primary) p.onAccent else if (danger) Color(0xFFFF8A8A) else p.text, FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+fun SettingRow(
+    title: String, sub: String? = null, value: String? = null, modifier: Modifier = Modifier,
+    onFocus: (() -> Unit)? = null, onClick: () -> Unit,
+) {
+    FocusBox(onClick, modifier.fillMaxWidth(), onFocus = onFocus) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Label(title, size = 17)
+                if (sub != null) SubLabel(sub)
+            }
+            if (value != null) {
+                Spacer(Modifier.width(12.dp))
+                Label(value, size = 16, color = LocalPal.current.accent, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+fun ToggleRow(title: String, sub: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val p = LocalPal.current
+    FocusBox({ onChange(!checked) }, Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Label(title, size = 17)
+                if (sub != null) SubLabel(sub)
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                Modifier.size(width = 44.dp, height = 24.dp).clip(RoundedCornerShape(50))
+                    .background(if (checked) p.accent else p.line),
+                contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+            ) {
+                Box(Modifier.padding(3.dp).size(18.dp).clip(CircleShape).background(if (checked) p.onAccent else p.sub))
+            }
+        }
+    }
+}
+
+@Composable
+fun SectionTitle(text: String) {
+    Label(text.uppercase(), Modifier.padding(start = 14.dp, top = 14.dp, bottom = 4.dp), 12, LocalPal.current.sub, FontWeight.SemiBold)
+}
+
+/** Cycles through options, so one row replaces a whole group of radio buttons. */
+@Composable
+fun ChoiceRow(title: String, sub: String? = null, options: List<String>, index: Int, onChange: (Int) -> Unit) {
+    SettingRow(title, sub, options.getOrElse(index) { "" }) { onChange((index + 1) % options.size) }
+}
+
+@Composable
+fun Segmented(
+    options: List<String>, index: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier,
+    focus: androidx.compose.ui.focus.FocusRequester? = null,
+) {
+    val p = LocalPal.current
+    Row(modifier.clip(RoundedCornerShape(50)).background(p.surface).padding(3.dp)) {
+        options.forEachIndexed { i, o ->
+            val m = if (i == index && focus != null) Modifier.focusRequester(focus) else Modifier
+            FocusBox({ onChange(i) }, m, RoundedCornerShape(50), background = if (i == index) p.accent else Color.Transparent) {
+                Label(o, Modifier.padding(horizontal = 14.dp, vertical = 6.dp), 15, if (i == index) p.onAccent else p.text)
+            }
+        }
+    }
+}
+
+@Composable
+fun Pill(text: String, ok: Boolean? = null) {
+    val p = LocalPal.current
+    val c = when (ok) { true -> Color(0xFF6FD08C); false -> Color(0xFFFFB454); null -> p.sub }
+    Box(Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 3.dp)) {
+        Label(text, size = 13, color = c)
+    }
+}
+
+@Composable
+fun HintBar(hints: List<Pair<String, String>>) {
+    val p = LocalPal.current
+    Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+        hints.forEach { (k, v) ->
+            Box(Modifier.clip(RoundedCornerShape(6.dp)).background(p.surface2).padding(horizontal = 7.dp, vertical = 1.dp)) {
+                Label(k, size = 13, color = p.text, weight = FontWeight.SemiBold)
+            }
+            Label(v, Modifier.padding(start = 6.dp, end = 16.dp), 14, p.sub)
+        }
+    }
+}
+
+/** Standard screen: title row, content, hint bar. */
+@Composable
+fun Frame(
+    title: String, hints: List<Pair<String, String>>, trailing: @Composable () -> Unit = {},
+    content: @Composable () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+            Label(title, Modifier.weight(1f), 26, weight = FontWeight.SemiBold)
+            trailing()
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        HintBar(hints)
+    }
+}

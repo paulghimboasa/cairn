@@ -1,0 +1,86 @@
+package app.cairn.frontend
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
+import java.io.IOException
+
+data class UpdateInfo(
+    val version: String,
+    val apkUrl: String?,
+    val shaUrl: String?,
+    val pageUrl: String,
+    val prerelease: Boolean,
+    val newer: Boolean,
+)
+
+/** Checks GitHub releases. A downloaded APK is only offered for install when its SHA-256 matches the published one. */
+object Updater {
+    fun repo(settings: Settings): String = settings.repo.ifBlank { BuildConfig.GITHUB_REPO }
+
+    private fun nums(v: String): List<Int> =
+        v.trimStart('v', 'V').substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+
+    fun isNewer(remote: String, current: String): Boolean {
+        val a = nums(remote)
+        val b = nums(current)
+        for (i in 0 until maxOf(a.size, b.size)) {
+            val x = a.getOrElse(i) { 0 }
+            val y = b.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        return false
+    }
+
+    fun check(settings: Settings): UpdateInfo {
+        val repo = repo(settings)
+        if (repo == "OWNER/REPO" || !repo.contains('/')) throw IOException("No GitHub repository is set for updates")
+        val rel: JsonObject = if (settings.prerelease) {
+            Scrapers.parse(Net.get("https://api.github.com/repos/$repo/releases?per_page=5")).jsonArray.firstOrNull()?.jsonObject
+                ?: throw IOException("No releases found")
+        } else {
+            Scrapers.parse(Net.get("https://api.github.com/repos/$repo/releases/latest")).jsonObject
+        }
+        val tag = rel["tag_name"]?.jsonPrimitive?.contentOrNull ?: throw IOException("Release has no tag")
+        val assets = rel["assets"]?.jsonArray.orEmpty().map { it.jsonObject }
+        fun urlOf(suffix: String) = assets.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull?.endsWith(suffix) == true }
+            ?.get("browser_download_url")?.jsonPrimitive?.contentOrNull
+        return UpdateInfo(
+            version = tag.trimStart('v', 'V'),
+            apkUrl = urlOf(".apk"),
+            shaUrl = urlOf(".apk.sha256"),
+            pageUrl = rel["html_url"]?.jsonPrimitive?.contentOrNull ?: "https://github.com/$repo/releases",
+            prerelease = rel["prerelease"]?.jsonPrimitive?.booleanOrNull ?: false,
+            newer = isNewer(tag, BuildConfig.VERSION_NAME.removeSuffix("-debug")),
+        )
+    }
+
+    /** Downloads the APK and compares it with the published checksum. Throws when they differ or no checksum exists. */
+    fun download(ctx: Context, info: UpdateInfo): File {
+        val apk = info.apkUrl ?: throw IOException("The release has no APK")
+        val sha = info.shaUrl ?: throw IOException("The release has no .sha256 file, so the download cannot be verified")
+        val expected = Regex("[0-9a-fA-F]{64}").find(Net.get(sha))?.value?.lowercase() ?: throw IOException("The checksum file is not valid")
+        val dest = File(ctx.cacheDir, "update.apk")
+        val actual = Net.download(apk, dest)
+        if (actual != expected) {
+            dest.delete()
+            throw IOException("Checksum mismatch. The download was discarded.")
+        }
+        return dest
+    }
+
+    fun install(ctx: Context, apk: File) {
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", apk)
+        val i = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(i)
+    }
+}

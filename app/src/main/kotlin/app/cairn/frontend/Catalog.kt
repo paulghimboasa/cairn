@@ -1,0 +1,155 @@
+package app.cairn.frontend
+
+data class SystemDef(
+    val id: String,
+    val name: String,
+    /** Folder names to look for under the ROM root (ES-DE style names first). */
+    val folders: List<String>,
+    val exts: List<String>,
+    val emulator: String,
+    val ratio: String,
+    /** RetroArch core file for this system. */
+    val core: String? = null,
+)
+
+object Catalog {
+    private val disc = listOf("cue", "chd", "iso", "m3u", "pbp", "bin", "img", "ccd", "zip")
+
+    val systems: List<SystemDef> = listOf(
+        SystemDef("nes", "Nintendo (NES)", listOf("nes", "famicom"), listOf("nes", "fds", "unf", "zip", "7z"), "retroarch", "2:3", "fceumm_libretro_android.so"),
+        SystemDef("snes", "Super Nintendo", listOf("snes", "sfc", "superfamicom"), listOf("sfc", "smc", "fig", "swc", "zip", "7z"), "retroarch", "3:4", "snes9x_libretro_android.so"),
+        SystemDef("n64", "Nintendo 64", listOf("n64"), listOf("n64", "z64", "v64", "zip", "7z"), "retroarch", "3:4", "mupen64plus_next_gles3_libretro_android.so"),
+        SystemDef("gb", "Game Boy", listOf("gb"), listOf("gb", "zip", "7z"), "retroarch", "1:1", "gambatte_libretro_android.so"),
+        SystemDef("gbc", "Game Boy Color", listOf("gbc"), listOf("gbc", "zip", "7z"), "retroarch", "1:1", "gambatte_libretro_android.so"),
+        SystemDef("gba", "Game Boy Advance", listOf("gba"), listOf("gba", "zip", "7z"), "retroarch", "1:1", "mgba_libretro_android.so"),
+        SystemDef("nds", "Nintendo DS", listOf("nds"), listOf("nds", "zip", "7z"), "melonds", "1:1", "melonds_libretro_android.so"),
+        SystemDef("n3ds", "Nintendo 3DS", listOf("n3ds", "3ds"), listOf("3ds", "cia", "cxi", "3dsx", "app"), "azahar", "1:1"),
+        SystemDef("switch", "Nintendo Switch", listOf("switch"), listOf("nsp", "xci", "nro", "nca"), "peanuts", "3:4"),
+        SystemDef("gc", "GameCube", listOf("gc", "gamecube"), listOf("iso", "gcm", "gcz", "rvz", "ciso", "wbfs"), "dolphin", "3:4"),
+        SystemDef("wii", "Wii", listOf("wii"), listOf("iso", "wbfs", "rvz", "gcz", "wad", "ciso"), "dolphin", "3:4"),
+        SystemDef("psx", "PlayStation", listOf("psx", "ps1"), disc, "retroarch", "1:1", "pcsx_rearmed_libretro_android.so"),
+        SystemDef("ps2", "PlayStation 2", listOf("ps2"), listOf("iso", "chd", "cso", "bin", "gz", "mdf"), "nethersx2", "3:4"),
+        SystemDef("psp", "PlayStation Portable", listOf("psp"), listOf("iso", "cso", "pbp", "chd"), "ppsspp", "16:9", "ppsspp_libretro_android.so"),
+        SystemDef("md", "Mega Drive", listOf("megadrive", "genesis", "md"), listOf("md", "smd", "gen", "bin", "zip", "7z"), "retroarch", "3:4", "genesis_plus_gx_libretro_android.so"),
+        SystemDef("sms", "Master System", listOf("mastersystem", "sms"), listOf("sms", "zip", "7z"), "retroarch", "3:4", "genesis_plus_gx_libretro_android.so"),
+        SystemDef("gg", "Game Gear", listOf("gamegear", "gg"), listOf("gg", "zip", "7z"), "retroarch", "3:4", "genesis_plus_gx_libretro_android.so"),
+        SystemDef("saturn", "Sega Saturn", listOf("saturn"), disc, "retroarch", "1:1", "mednafen_saturn_libretro_android.so"),
+        SystemDef("dc", "Dreamcast", listOf("dreamcast", "dc"), listOf("cdi", "gdi", "chd", "cue", "m3u", "iso"), "flycast", "1:1", "flycast_libretro_android.so"),
+        SystemDef("pce", "PC Engine", listOf("pcengine", "tg16"), listOf("pce", "cue", "chd", "zip"), "retroarch", "3:4", "mednafen_pce_fast_libretro_android.so"),
+        SystemDef("arcade", "Arcade", listOf("arcade", "mame", "fbneo"), listOf("zip", "7z"), "retroarch", "2:3", "fbneo_libretro_android.so"),
+        SystemDef("a2600", "Atari 2600", listOf("atari2600"), listOf("a26", "bin", "zip"), "retroarch", "3:4", "stella_libretro_android.so"),
+        SystemDef("lynx", "Atari Lynx", listOf("atarilynx", "lynx"), listOf("lnx", "zip"), "retroarch", "3:4", "handy_libretro_android.so"),
+        SystemDef("ngp", "Neo Geo Pocket", listOf("ngp", "ngpc"), listOf("ngp", "ngc", "zip"), "retroarch", "3:4", "mednafen_ngp_libretro_android.so"),
+        SystemDef("ws", "WonderSwan", listOf("wonderswan", "ws"), listOf("ws", "wsc", "zip"), "retroarch", "3:4", "mednafen_wswan_libretro_android.so"),
+        SystemDef("pc", "PC", listOf("pc", "windows"), listOf("steam", "epic", "gog", "amazon", "custom"), "gamenative", "16:9"),
+    )
+
+    fun system(id: String?): SystemDef? = systems.find { it.id == id }
+
+    private fun x(k: String, v: String, t: String = "s") = Extra(k, v, t)
+
+    val emulators: List<EmulatorDef> by lazy {
+        val raSystems = systems.filter { it.core != null }.map { it.id }
+        listOf(
+            EmulatorDef(
+                id = "retroarch", name = "RetroArch",
+                packages = listOf("com.retroarch.aarch64", "com.retroarch"),
+                spec = LaunchSpec(
+                    activity = "com.retroarch.browser.retroactivity.RetroActivityFuture",
+                    extras = listOf(
+                        x("ROM", "{file.path}"),
+                        x("LIBRETRO", "/data/data/{pkg}/cores/{core}"),
+                        x("CONFIGFILE", "/storage/emulated/0/Android/data/{pkg}/files/retroarch.cfg"),
+                    ),
+                    flags = listOf("CLEAR_TOP"),
+                ),
+                systems = raSystems, verified = true,
+                note = "Command form taken from the Pegasus documentation. Install RetroArch from retroarch.com or F-Droid, not the Play Store.",
+            ),
+            EmulatorDef(
+                id = "melonds", name = "melonDS", packages = listOf("me.magnum.melonds"), labels = listOf("melonDS"),
+                spec = LaunchSpec(activity = "me.magnum.melonds.ui.emulator.EmulatorActivity", action = "me.magnum.melonds.LAUNCH_ROM", extras = listOf(x("uri", "{file.uri}"))),
+                systems = listOf("nds"), note = "Unverified. Falls back to RetroArch core if you prefer.",
+            ),
+            EmulatorDef(
+                id = "azahar", name = "Azahar", packages = listOf("org.azahar_emu.azahar"), labels = listOf("Azahar"),
+                spec = LaunchSpec(action = "android.intent.action.VIEW", data = "{file.uri}"),
+                systems = listOf("n3ds"), note = "Unverified. The handler activity is looked up at launch time.",
+            ),
+            EmulatorDef(
+                id = "azaharplus", name = "Azahar Plus", labels = listOf("Azahar Plus", "AzaharPlus"),
+                spec = LaunchSpec(action = "android.intent.action.VIEW", data = "{file.uri}"),
+                systems = listOf("n3ds"), note = "Fork of Azahar. Found by app name. Unverified.",
+            ),
+            EmulatorDef(
+                id = "azaharrf", name = "Azahar RF", labels = listOf("Azahar RF"),
+                spec = LaunchSpec(action = "android.intent.action.VIEW", data = "{file.uri}"),
+                systems = listOf("n3ds"), note = "Experimental fork. Found by app name. Unverified.",
+            ),
+            EmulatorDef(
+                id = "eden", name = "Eden", packages = listOf("dev.eden.eden_emu"), labels = listOf("Eden"),
+                spec = LaunchSpec(action = "android.nfc.action.TECH_DISCOVERED", data = "{file.uri}"),
+                systems = listOf("switch"), note = "Yuzu-style forks use this action. The handler activity is looked up at launch time. Unverified.",
+            ),
+            EmulatorDef(
+                id = "peanuts", name = "Peanuts Native", packages = listOf("dev.nxnative.android.peanuts"), labels = listOf("Peanuts Native", "Peanuts"),
+                kind = LaunchKind.LEARNED, systems = listOf("switch"),
+                note = "No documented way to start a game from outside. Cairn tries a home screen shortcut first, then a shortcut you pin once, then opens the app.",
+            ),
+            EmulatorDef(
+                id = "dolphin", name = "Dolphin", packages = listOf("org.dolphinemu.dolphinemu"), labels = listOf("Dolphin Emulator"),
+                spec = LaunchSpec(activity = "org.dolphinemu.dolphinemu.ui.main.MainActivity", extras = listOf(x("AutoStartFile", "{file.path}"))),
+                systems = listOf("gc", "wii"), note = "Unverified.",
+            ),
+            EmulatorDef(
+                id = "ppsspp", name = "PPSSPP", packages = listOf("org.ppsspp.ppsspp", "org.ppsspp.ppssppgold"), labels = listOf("PPSSPP"),
+                spec = LaunchSpec(activity = ".PpssppActivity", action = "android.intent.action.VIEW", data = "{file.uri}"),
+                systems = listOf("psp"), note = "Unverified.",
+            ),
+            EmulatorDef(
+                id = "nethersx2", name = "NetherSX2", packages = listOf("xyz.aethersx2.android"), labels = listOf("NetherSX2", "AetherSX2"),
+                spec = LaunchSpec(activity = "xyz.aethersx2.android.EmulationActivity", extras = listOf(x("bootPath", "{file.path}"))),
+                systems = listOf("ps2"), note = "Unverified.",
+            ),
+            EmulatorDef(
+                id = "flycast", name = "Flycast", packages = listOf("com.flycast.emulator"), labels = listOf("Flycast"),
+                spec = LaunchSpec(activity = "com.flycast.emulator.MainActivity", action = "android.intent.action.VIEW", data = "{file.uri}"),
+                systems = listOf("dc"), note = "Unverified.",
+            ),
+            EmulatorDef(
+                id = "duckstation", name = "DuckStation", packages = listOf("com.github.stenzek.duckstation"), labels = listOf("DuckStation"),
+                spec = LaunchSpec(activity = "com.github.stenzek.duckstation.EmulationActivity", extras = listOf(x("bootPath", "{file.path}"))),
+                systems = listOf("psx"), note = "The Play Store build removed frontend support. Use a build from GitHub. Unverified.",
+            ),
+            EmulatorDef(
+                id = "gamenative", name = "GameNative", packages = listOf("app.gamenative"), labels = listOf("GameNative"),
+                spec = LaunchSpec(
+                    action = "app.gamenative.LAUNCH_GAME",
+                    extras = listOf(x("app_id", "{game.id}", "a"), x("game_source", "{game.source}")),
+                ),
+                systems = listOf("pc"), note = "Games come from GameNative's frontend export folder (set it as this platform's folder). The action and game_source extra come from GameNative's source; the app_id extra name is unverified.",
+            ),
+            EmulatorDef(
+                id = "droiddeck", name = "DroidDeck", labels = listOf("DroidDeck"),
+                kind = LaunchKind.SHORTCUT, systems = listOf("pc"),
+                note = "Only documents home screen shortcuts, so Cairn starts those. Cairn must be the home app.",
+            ),
+            EmulatorDef(
+                id = "winlator", name = "Winlator", packages = listOf("com.winlator"), labels = listOf("Winlator"),
+                kind = LaunchKind.SHORTCUT, systems = listOf("pc"),
+                note = "Uses shortcuts. Cairn must be the home app.",
+            ),
+        )
+    }
+
+    fun all(d: AppData): List<EmulatorDef> {
+        val m = LinkedHashMap<String, EmulatorDef>()
+        emulators.forEach { m[it.id] = it }
+        d.onlineProfiles.forEach { m[it.id] = it }
+        d.customEmulators.forEach { m[it.id] = it }
+        return m.values.toList()
+    }
+
+    fun coreName(core: String?): String =
+        core?.removeSuffix("_libretro_android.so")?.replace('_', ' ')?.replaceFirstChar { it.uppercase() } ?: ""
+}

@@ -1,0 +1,385 @@
+package app.cairn.frontend.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.cairn.frontend.AppViewModel
+import app.cairn.frontend.Backup
+import app.cairn.frontend.BuildConfig
+import app.cairn.frontend.Catalog
+import app.cairn.frontend.Dlg
+import app.cairn.frontend.EmulatorDef
+import app.cairn.frontend.LaunchKind
+import app.cairn.frontend.Pad
+import app.cairn.frontend.Screen
+import app.cairn.frontend.ThemeMode
+import app.cairn.frontend.Updater
+
+private val groups = listOf(
+    "Look" to listOf("Theme", "Accent", "Background", "Layout"),
+    "Library" to listOf("Platforms", "Artwork", "Hidden games"),
+    "Device" to listOf("Emulators", "Controls"),
+    "Data" to listOf("Backup and restore", "Import"),
+    "About" to listOf("Updates and info"),
+)
+private val pageNames: List<String> = groups.flatMap { it.second }
+
+@Composable
+fun SettingsScreen(vm: AppViewModel) {
+    val p = LocalPal.current
+    val focus = LocalFocusManager.current
+    val fr = rememberAutoFocus()
+    val page = vm.settingsPage.coerceIn(0, pageNames.size - 1)
+
+    PadEffect(vm) {
+        when (it) {
+            Pad.L1 -> vm.settingsPage = (page + pageNames.size - 1) % pageNames.size
+            Pad.R1 -> vm.settingsPage = (page + 1) % pageNames.size
+            else -> {}
+        }
+    }
+
+    Frame("Settings", listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page")) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 28.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            LazyColumn(Modifier.width(230.dp).fillMaxHeight(), contentPadding = PaddingValues(bottom = 12.dp)) {
+                var n = 0
+                groups.forEach { (g, items) ->
+                    item { SectionTitle(g) }
+                    items.forEach { name ->
+                        val idx = n++
+                        item {
+                            FocusBox(
+                                { focus.moveFocus(FocusDirection.Right) },
+                                (if (idx == page) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(),
+                                selected = idx == page,
+                                onFocus = { vm.settingsPage = idx },
+                            ) {
+                                Label(name, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), 17, if (idx == page) p.accent else p.text)
+                            }
+                        }
+                    }
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(p.surface.copy(alpha = 0.5f))) {
+                when (page) {
+                    0 -> ThemePage(vm)
+                    1 -> AccentPage(vm)
+                    2 -> BackgroundPage(vm)
+                    3 -> LayoutPage(vm)
+                    4 -> PlatformsPage(vm)
+                    5 -> ArtworkPage(vm)
+                    6 -> HiddenPage(vm)
+                    7 -> EmulatorsPage(vm)
+                    8 -> ControlsPage(vm)
+                    9 -> BackupPage(vm)
+                    10 -> ImportPage(vm)
+                    else -> AboutPage(vm)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp), content = content)
+}
+
+@Composable
+private fun ThemePage(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    val names = listOf("Off white" to "Warm light background", "Dark grey" to "The default", "Black" to "True black for AMOLED screens", "Follow system" to "Switches with Android")
+    Page {
+        item { SectionTitle("Theme") }
+        names.forEachIndexed { i, (t, s) ->
+            item { SettingRow(t, s, if (d.settings.theme.ordinal == i) "Selected" else null) { vm.set { x -> x.copy(theme = ThemeMode.values()[i]) } } }
+        }
+    }
+}
+
+@Composable
+private fun AccentPage(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    val p = LocalPal.current
+    Page {
+        item { SectionTitle("Accent colour") }
+        accentColors.chunked(5).forEachIndexed { r, row ->
+            item {
+                Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEachIndexed { c, color ->
+                        val i = r * 5 + c
+                        FocusBox({ vm.set { x -> x.copy(accent = i) } }, Modifier, CircleShape) {
+                            Box(Modifier.padding(6.dp).size(44.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+                                if (d.settings.accent == i) Label("✓", size = 20, color = p.onAccent, weight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item { SubLabel(accentNames[d.settings.accent.coerceIn(0, 9)], Modifier.padding(horizontal = 14.dp, vertical = 6.dp), 15) }
+    }
+}
+
+@Composable
+private fun BackgroundPage(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    val blurs = listOf(0, 6, 12, 20, 30)
+    Page {
+        item { SectionTitle("Background image") }
+        item {
+            SettingRow("Choose an image", if (d.settings.bgImage == null) "Using the plain theme background" else "Custom image in use") {
+                vm.pickImage?.invoke { uri -> vm.setBackground(uri) }
+            }
+        }
+        if (d.settings.bgImage != null) item { SettingRow("Remove image") { vm.setBackground(null) } }
+        item {
+            ChoiceRow("Blur", "Softer backgrounds keep text readable", blurs.map { if (it == 0) "Off" else "$it" }, blurs.indexOf(d.settings.bgBlur).coerceAtLeast(0)) { i ->
+                vm.set { x -> x.copy(bgBlur = blurs[i]) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LayoutPage(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    val s = d.settings
+    val view = listOf("List", "Grid")
+    Page {
+        item { SectionTitle("Views") }
+        item { ChoiceRow("Platforms", null, view, if (s.platformGrid) 1 else 0) { i -> vm.set { x -> x.copy(platformGrid = i == 1) } } }
+        item { ChoiceRow("Games", null, view, if (s.gameGrid) 1 else 0) { i -> vm.set { x -> x.copy(gameGrid = i == 1) } } }
+        item { ChoiceRow("Apps", null, view, if (s.appsGrid) 1 else 0) { i -> vm.set { x -> x.copy(appsGrid = i == 1) } } }
+        item { SectionTitle("Size and order") }
+        item { ChoiceRow("Interface size", "Scales everything together", listOf("Small", "Default", "Large"), s.uiSize) { i -> vm.set { x -> x.copy(uiSize = i) } } }
+        item { ChoiceRow("Sort games by", null, listOf("Name", "Last played", "Most played"), s.sort) { i -> vm.set { x -> x.copy(sort = i) } } }
+        item { ToggleRow("Clean up game names", "Hides tags such as (USA) and [!]", s.cleanNames) { v -> vm.set { x -> x.copy(cleanNames = v) }; vm.rescan() } }
+        item { SectionTitle("Start") }
+        item { ChoiceRow("Open at", null, listOf("Platforms", "Last platform"), s.openAt.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(openAt = i) } } }
+        item { ToggleRow("Return to the last game", "After quitting an emulator the list shows the game you just played", s.returnToGame) { v -> vm.set { x -> x.copy(returnToGame = v) } } }
+        item { SectionTitle("Motion") }
+        item { ToggleRow("Animations", "Short and simple. Turn off for instant changes", s.animations) { v -> vm.set { x -> x.copy(animations = v) } } }
+    }
+}
+
+@Composable
+private fun PlatformsPage(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    Page {
+        item { SectionTitle("Folders") }
+        item {
+            SettingRow("Main ROM folder", d.settings.romRoot.ifBlank { "Not set" }, "Choose") {
+                vm.pickFolder?.invoke { path ->
+                    vm.set { it.copy(romRoot = path) }
+                    Catalog.systems.forEach { def ->
+                        if (d.systems.none { it.id == def.id } && app.cairn.frontend.Scanner.findFolder(path, def) != null) vm.addSystem(def)
+                    }
+                    vm.rescan()
+                }
+            }
+        }
+        item { SettingRow("Scan every platform again", "Finds new games and removes missing ones") { vm.rescan() } }
+        item { SectionTitle("Platforms") }
+        d.systems.forEach { s ->
+            item {
+                val emu = Catalog.all(d).find { it.id == s.emulatorId }
+                SettingRow(s.name, s.folder.ifBlank { "No folder" }, emu?.name) { vm.open(Screen.SystemEdit(s.id)) }
+            }
+        }
+        item { SettingRow("Add a platform") { vm.dialog = Dlg.AddSystem } }
+    }
+}
+
+@Composable
+private fun ArtworkPage(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    val s = d.settings
+    val names = app.cairn.frontend.Scrapers.all.map { it.name }
+    Page {
+        item { SectionTitle("Source") }
+        item {
+            ChoiceRow(
+                "Preferred scraper",
+                if (vm.currentScraper().name == "ScreenScraper") "ScreenScraper is not set up in this build yet" else "Its most popular cover is picked automatically",
+                names, s.scraper.coerceIn(0, names.size - 1),
+            ) { i -> vm.set { x -> x.copy(scraper = i) } }
+        }
+        item { ToggleRow("Pick covers automatically", "Fill in missing covers without asking", s.autoCover) { v -> vm.set { x -> x.copy(autoCover = v) } } }
+        item { SectionTitle("API keys") }
+        item {
+            SettingRow("SteamGridDB key", "Free from steamgriddb.com. Stays on this device", if (s.steamGridKey.isBlank()) "Not set" else "Set") {
+                vm.dialog = Dlg.Text("SteamGridDB API key", s.steamGridKey, true) { v -> vm.set { x -> x.copy(steamGridKey = v.trim()) } }
+            }
+        }
+        item {
+            SettingRow("TheGamesDB key", "Free from thegamesdb.net. Stays on this device", if (s.gamesDbKey.isBlank()) "Not set" else "Set") {
+                vm.dialog = Dlg.Text("TheGamesDB API key", s.gamesDbKey, true) { v -> vm.set { x -> x.copy(gamesDbKey = v.trim()) } }
+            }
+        }
+        item { SectionTitle("Per platform") }
+        item { SubLabel("Box art shape and \"Find missing covers\" are in each platform's settings.", Modifier.padding(horizontal = 14.dp), 14, 3) }
+    }
+}
+
+@Composable
+private fun HiddenPage(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    Page {
+        item { SectionTitle("Hidden games per platform") }
+        var any = false
+        d.systems.forEach { sys ->
+            val n = vm.gamesOf(sys.id, true).size
+            if (n > 0) {
+                any = true
+                item { SettingRow(sys.name, "$n hidden", "Show") { vm.open(Screen.Games(sys.id, true)) } }
+            }
+        }
+        if (!any) item { SubLabel("Nothing is hidden. Hide a game from its options menu (X).", Modifier.padding(horizontal = 14.dp), 15, 3) }
+    }
+}
+
+@Composable
+private fun EmulatorsPage(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    Page {
+        item { SectionTitle("Emulators") }
+        item { SubLabel("Install emulators separately. Pick which one a platform uses in its settings, or per game from the game menu.", Modifier.padding(horizontal = 14.dp), 14, 3) }
+        Catalog.all(d).forEach { e ->
+            item {
+                val installed = vm.isInstalled(e)
+                val how = when (e.kind) {
+                    LaunchKind.DIRECT -> if (e.spec == null) "Opens the app" else "Starts the game"
+                    LaunchKind.SHORTCUT -> "Shortcuts"
+                    LaunchKind.LEARNED -> "Shortcuts"
+                    LaunchKind.OPEN_ONLY -> "Opens the app"
+                }
+                SettingRow(e.name, (if (installed) "Installed" else "Not installed") + "  ·  " + how + if (e.verified) "" else "  ·  not verified") {
+                    vm.dialog = Dlg.Info(e.name, e.note.ifBlank { "No notes." } + if (e.spec != null) "\n\n" + app.cairn.frontend.LaunchEngine.specToCommand(e.spec!!) else "")
+                }
+            }
+        }
+        item { SectionTitle("More") }
+        item {
+            SettingRow("Add your own emulator", "Name and package, then set a launch command per platform") {
+                vm.dialog = Dlg.Text("Name,package.name", "") { v ->
+                    val name = v.substringBefore(',').trim()
+                    val pkg = v.substringAfter(',', "").trim()
+                    if (name.isBlank() || pkg.isBlank()) vm.say("Write it as Name,package.name")
+                    else vm.addCustomEmulator(EmulatorDef(id = "custom-" + pkg, name = name, packages = listOf(pkg), custom = true))
+                }
+            }
+        }
+        item { SettingRow("Update launch profiles", "Downloads profiles and asks before using them") { vm.fetchProfiles() } }
+    }
+}
+
+@Composable
+private fun ControlsPage(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    val s = d.settings
+    Page {
+        item { SectionTitle("Buttons") }
+        item {
+            ChoiceRow("Button layout", "Which button confirms", listOf("Nintendo (right button)", "Xbox (bottom button)"), if (s.nintendoLayout) 0 else 1) { i -> vm.set { x -> x.copy(nintendoLayout = i == 0) } }
+        }
+        item { ToggleRow("Vibration", null, s.haptics) { v -> vm.set { x -> x.copy(haptics = v) } } }
+        item { ToggleRow("Choose emulator per game", "Adds an emulator option to each game's menu", s.perGameEmulator) { v -> vm.set { x -> x.copy(perGameEmulator = v) } } }
+        item {
+            SettingRow("Controller map", "What every button does") {
+                vm.dialog = Dlg.Info(
+                    "Controller map",
+                    "D-pad or stick: move\nA: select\nB: back\nX: game menu\nY: favorite, or search on the platform list\nL1 / R1: switch platform, or page in settings\nL2 / R2: jump by letter\nSelect: list or grid\nStart: settings",
+                )
+            }
+        }
+        item { SectionTitle("System") }
+        item { SettingRow("Home app", if (vm.isHome()) "Cairn is your home app" else "Make Cairn start when you press Home", "Open") { vm.openHomeSettings() } }
+        item { SettingRow("All files access", "Needed to read your ROM folders", if (vm.hasStorageAccess()) "Allowed" else "Not allowed") { vm.requestStorageAccess() } }
+    }
+}
+
+@Composable
+private fun BackupPage(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    val s = d.settings
+    val files = remember(s.lastBackup) { Backup.list() }
+    Page {
+        item { SectionTitle("Back up") }
+        item { SettingRow("Back up now", "Saved in Documents/Cairn") { vm.backupNow() } }
+        item { ToggleRow("Weekly backup", "Keeps the newest ten", s.weeklyBackup) { v -> vm.set { x -> x.copy(weeklyBackup = v) } } }
+        item { ToggleRow("Include API keys", "Off by default. Anyone with the file could use them", s.backupKeys) { v -> vm.set { x -> x.copy(backupKeys = v) } } }
+        item { SectionTitle("Restore") }
+        if (files.isEmpty()) item { SubLabel("No backups found in Documents/Cairn.", Modifier.padding(horizontal = 14.dp), 15) }
+        files.forEach { f ->
+            item {
+                SettingRow(f.name.removePrefix("cairn-backup-").removeSuffix(".json"), null, "Restore") {
+                    vm.dialog = Dlg.Confirm("Restore this backup?", "Your current platforms, favorites and settings are replaced. API keys on this device stay unless the backup has its own.", danger = true) { vm.restore(f) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportPage(vm: AppViewModel) {
+    Page {
+        item { SectionTitle("From other frontends") }
+        item { SubLabel("Scan your platforms first so Cairn knows your games.", Modifier.padding(horizontal = 14.dp), 14, 2) }
+        item { SettingRow("ES-DE", "Pick the ES-DE folder. Favorites and covers come over") { vm.pickFolder?.invoke { vm.importFrom("esde", it) } } }
+        item { SettingRow("Pegasus", "Pick the folder with metadata.pegasus.txt. Launch commands come over") { vm.pickFolder?.invoke { vm.importFrom("pegasus", it) } } }
+        item { SettingRow("Folder of images", "Pictures named like the games become covers") { vm.pickFolder?.invoke { vm.importFrom("media", it) } } }
+    }
+}
+
+@Composable
+private fun AboutPage(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    val s = d.settings
+    val u = vm.update
+    Page {
+        item { SectionTitle("Updates") }
+        item { SettingRow("Cairn " + BuildConfig.VERSION_NAME, "Updates come only from GitHub releases") { vm.checkUpdate() } }
+        if (u != null && u.newer) item { SettingRow("Version " + u.version + " is available", "Downloaded and checked against its SHA-256 first", "Install") { vm.installUpdate() } }
+        item { ToggleRow("Check automatically", null, s.autoUpdate) { v -> vm.set { x -> x.copy(autoUpdate = v) } } }
+        item { ToggleRow("Include pre-releases", null, s.prerelease) { v -> vm.set { x -> x.copy(prerelease = v) } } }
+        item {
+            SettingRow("GitHub repository", "owner/name that publishes releases", Updater.repo(s)) {
+                vm.dialog = Dlg.Text("GitHub repository", Updater.repo(s)) { v -> vm.set { x -> x.copy(repo = v.trim()) } }
+            }
+        }
+        item { SectionTitle("Help") }
+        item { SettingRow("Copy launch log", "For bug reports. Contains game titles and emulator names") { vm.copyLog() } }
+        item { SettingRow("Diagnostics", "Emulators found, folders, permissions") { vm.dialog = Dlg.Info("Diagnostics", vm.diagnostics()) } }
+        item { SectionTitle("About") }
+        item { SubLabel("Cairn is a launcher. It does not include any games, firmware or keys. Bring your own files.", Modifier.padding(horizontal = 14.dp), 14, 3) }
+    }
+}
