@@ -77,7 +77,7 @@ fun SettingsScreen(vm: AppViewModel) {
                         val idx = n++
                         item {
                             FocusBox(
-                                { focus.moveFocus(FocusDirection.Right) },
+                                { vm.settingsPage = idx; focus.moveFocus(FocusDirection.Right) },
                                 (if (idx == page) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(),
                                 selected = idx == page,
                                 onFocus = { vm.settingsPage = idx },

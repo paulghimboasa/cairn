@@ -47,6 +47,8 @@ fun AppRoot(vm: AppViewModel) {
             // 1 dp is 1/540 of the screen height, so every screen is laid out like the 960 x 540 mockup.
             val scaled = Density(heightPx / 540f * factor, 1f)
             CompositionLocalProvider(LocalDensity provides scaled) {
+                val canBack = vm.stack.size > 1 && vm.dialog == null
+                CompositionLocalProvider(LocalBack provides (if (canBack) ({ vm.back(); Unit }) else null)) {
                 Box(Modifier.fillMaxSize()) {
                     Backdrop(d)
                     BackHandler(enabled = vm.canBack()) { vm.back() }
@@ -56,6 +58,7 @@ fun AppRoot(vm: AppViewModel) {
                     DialogHost(vm)
                     Overlays(vm)
                     AnimatedVisibility(vm.splash, enter = fadeIn(), exit = fadeOut(tween(250))) { Splash() }
+                }
                 }
             }
         }

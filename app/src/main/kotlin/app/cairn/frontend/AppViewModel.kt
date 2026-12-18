@@ -39,6 +39,7 @@ sealed class Dlg {
     data class Confirm(val title: String, val message: String, val danger: Boolean = true, val action: () -> Unit) : Dlg()
     data class Emulator(val systemId: String, val gameId: String?) : Dlg()
     object AddSystem : Dlg()
+    data class SetupSystem(val systemId: String) : Dlg()
     data class Text(val title: String, val initial: String, val secret: Boolean = false, val onOk: (String) -> Unit) : Dlg()
     data class Info(val title: String, val body: String) : Dlg()
     object AddPcGame : Dlg()
@@ -170,6 +171,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun rescan() { viewModelScope.launch { scanAll() } }
+
+    /** Re-reads one platform's folder (for GameNative: its export folder) and reports what it found. */
+    fun syncSystem(id: String) {
+        viewModelScope.launch {
+            val before = data.value.games[id].orEmpty().size
+            busy = "Syncing…"
+            scanSystem(id)
+            busy = null
+            val after = data.value.games[id].orEmpty().size
+            val diff = after - before
+            say("Synced: $after games" + if (diff > 0) " (+$diff new)" else if (diff < 0) " (${-diff} gone)" else "")
+        }
+    }
 
     fun gamesOf(systemId: String, hidden: Boolean): List<GameEntry> {
         val d = data.value

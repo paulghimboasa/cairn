@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package app.cairn.frontend.ui
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -5,6 +7,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,6 +77,9 @@ fun palette(mode: ThemeMode, accent: Int, systemDark: Boolean): Pal {
 val LocalPal = staticCompositionLocalOf { palette(ThemeMode.DARK, 0, true) }
 val LocalAnim = staticCompositionLocalOf { true }
 
+/** Lets any screen show an on-screen back button for touch use. Null when there is nothing to go back to. */
+val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 fun CairnTheme(data: AppData, content: @Composable () -> Unit) {
     val sysDark = isSystemInDarkTheme()
@@ -103,6 +111,7 @@ fun FocusBox(
     selected: Boolean = false,
     background: Color? = null,
     onFocus: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val p = LocalPal.current
@@ -120,7 +129,7 @@ fun FocusBox(
                 focused = it.isFocused
                 if (it.isFocused) onFocus?.invoke()
             }
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         content = content,
     )
 }
@@ -136,9 +145,9 @@ fun CButton(
         danger -> Color(0x33FF6B6B)
         else -> p.surface
     }
-    FocusBox(onClick, modifier, RoundedCornerShape(50), background = bg) {
+    FocusBox(onClick, modifier.heightIn(min = 44.dp), RoundedCornerShape(50), background = bg) {
         Label(
-            text, Modifier.padding(horizontal = 18.dp, vertical = 10.dp), 16,
+            text, Modifier.padding(horizontal = 20.dp, vertical = 11.dp).align(Alignment.Center), 16,
             if (primary) p.onAccent else if (danger) Color(0xFFFF8A8A) else p.text, FontWeight.Medium,
         )
     }
@@ -149,7 +158,7 @@ fun SettingRow(
     title: String, sub: String? = null, value: String? = null, modifier: Modifier = Modifier,
     onFocus: (() -> Unit)? = null, onClick: () -> Unit,
 ) {
-    FocusBox(onClick, modifier.fillMaxWidth(), onFocus = onFocus) {
+    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = onFocus) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Label(title, size = 17)
@@ -166,7 +175,7 @@ fun SettingRow(
 @Composable
 fun ToggleRow(title: String, sub: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPal.current
-    FocusBox({ onChange(!checked) }, Modifier.fillMaxWidth()) {
+    FocusBox({ onChange(!checked) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Label(title, size = 17)
@@ -204,8 +213,8 @@ fun Segmented(
     Row(modifier.clip(RoundedCornerShape(50)).background(p.surface).padding(3.dp)) {
         options.forEachIndexed { i, o ->
             val m = if (i == index && focus != null) Modifier.focusRequester(focus) else Modifier
-            FocusBox({ onChange(i) }, m, RoundedCornerShape(50), background = if (i == index) p.accent else Color.Transparent) {
-                Label(o, Modifier.padding(horizontal = 14.dp, vertical = 6.dp), 15, if (i == index) p.onAccent else p.text)
+            FocusBox({ onChange(i) }, m.heightIn(min = 40.dp), RoundedCornerShape(50), background = if (i == index) p.accent else Color.Transparent) {
+                Label(o, Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), 15, if (i == index) p.onAccent else p.text)
             }
         }
     }
@@ -220,31 +229,71 @@ fun Pill(text: String, ok: Boolean? = null) {
     }
 }
 
+/** Hint keys that a finger can press too: they send the same event as the controller button. */
+private fun padFor(key: String): app.cairn.frontend.Pad? = when (key) {
+    "X" -> app.cairn.frontend.Pad.X
+    "Y" -> app.cairn.frontend.Pad.Y
+    "L1" -> app.cairn.frontend.Pad.L1
+    "R1" -> app.cairn.frontend.Pad.R1
+    "L2" -> app.cairn.frontend.Pad.L2
+    "R2" -> app.cairn.frontend.Pad.R2
+    "Start" -> app.cairn.frontend.Pad.START
+    "Select" -> app.cairn.frontend.Pad.SELECT
+    else -> null
+}
+
 @Composable
-fun HintBar(hints: List<Pair<String, String>>) {
+private fun HintKey(key: String, inert: Boolean) {
     val p = LocalPal.current
-    Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+    val back = LocalBack.current
+    val pad = padFor(key)
+    val act: (() -> Unit)? = when {
+        inert -> null
+        pad != null -> ({ app.cairn.frontend.InputBus.events.tryEmit(pad); Unit })
+        key == "B" -> back
+        else -> null
+    }
+    val m = Modifier.clip(RoundedCornerShape(8.dp)).background(p.surface2)
+    Box((if (act != null) m.clickable(onClick = act) else m).heightIn(min = 30.dp).widthIn(min = 30.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+        Label(key, size = 13, color = p.text, weight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) {
+    val p = LocalPal.current
+    Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
         hints.forEach { (k, v) ->
-            Box(Modifier.clip(RoundedCornerShape(6.dp)).background(p.surface2).padding(horizontal = 7.dp, vertical = 1.dp)) {
-                Label(k, size = 13, color = p.text, weight = FontWeight.SemiBold)
+            k.split("/").forEachIndexed { n, part ->
+                if (n > 0) Spacer(Modifier.width(4.dp))
+                HintKey(part, part in inert)
             }
             Label(v, Modifier.padding(start = 6.dp, end = 16.dp), 14, p.sub)
         }
     }
 }
 
-/** Standard screen: title row, content, hint bar. */
+/** Standard screen: title row (with a back button for touch), content, hint bar. */
 @Composable
 fun Frame(
     title: String, hints: List<Pair<String, String>>, trailing: @Composable () -> Unit = {},
+    inert: Set<String> = emptySet(),
     content: @Composable () -> Unit,
 ) {
+    val back = LocalBack.current
+    val p = LocalPal.current
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (back != null) {
+                FocusBox(back, Modifier.size(44.dp), CircleShape, background = p.surface) {
+                    Label("‹", Modifier.align(Alignment.Center), 28, weight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.width(12.dp))
+            }
             Label(title, Modifier.weight(1f), 26, weight = FontWeight.SemiBold)
             trailing()
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-        HintBar(hints)
+        HintBar(hints, inert)
     }
 }

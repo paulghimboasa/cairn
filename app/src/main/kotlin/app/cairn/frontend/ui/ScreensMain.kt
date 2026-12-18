@@ -72,6 +72,7 @@ fun PlatformsScreen(vm: AppViewModel) {
     }
 
     fun openTile(t: Tile) = vm.open(Screen.Games(t.id))
+    fun tileSettings(t: Tile): (() -> Unit)? = if (t.id.startsWith("__")) null else ({ vm.open(Screen.SystemEdit(t.id)) })
 
     PadEffect(vm) {
         when (it) {
@@ -107,7 +108,7 @@ fun PlatformsScreen(vm: AppViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 itemsIndexed(tiles) { i, t ->
-                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), RoundedCornerShape(16.dp), background = p.surface) {
+                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), RoundedCornerShape(16.dp), background = p.surface, onLongClick = tileSettings(t)) {
                         Column(Modifier.padding(16.dp)) {
                             Label(t.name, size = 20, weight = FontWeight.SemiBold)
                             Spacer(Modifier.height(4.dp))
@@ -124,7 +125,7 @@ fun PlatformsScreen(vm: AppViewModel) {
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(tiles) { i, t ->
-                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), background = p.surface) {
+                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), background = p.surface, onLongClick = tileSettings(t)) {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Label(t.name, Modifier.weight(1f), 19, weight = FontWeight.Medium)
                             SubLabel(t.sub, maxLines = 1)
@@ -158,7 +159,6 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             else -> vm.gamesOf(s.systemId, s.hidden)
         }
     }
-    val hiddenCount = if (special || s.hidden) 0 else vm.gamesOf(s.systemId, true).size
     val grid = d.settings.gameGrid && games.isNotEmpty()
     val ratio = sys?.artRatio ?: "3:4"
     val reqs = remember { HashMap<Int, FocusRequester>() }
@@ -226,11 +226,12 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (sys?.id == "pc" && !s.hidden) CButton("Add game", { vm.dialog = Dlg.AddPcGame })
-                if (hiddenCount > 0) CButton("Hidden ($hiddenCount)", { vm.open(Screen.Games(s.systemId, true)) })
                 CButton(if (d.settings.gameGrid) "List" else "Grid", { vm.set { x -> x.copy(gameGrid = !x.gameGrid) } })
                 if (!special && !s.hidden) CButton("Platform", { vm.open(Screen.SystemEdit(s.systemId)) })
             }
         },
+        // these act on the highlighted game, so only a controller can use them. Touch uses a long press instead.
+        inert = setOf("X", "Y", "L2", "R2"),
     ) {
         if (games.isEmpty()) {
             EmptyState(
@@ -256,7 +257,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                     val req = reqs.getOrPut(i) { FocusRequester() }
                     FocusBox(
                         { vm.play(g) }, Modifier.fillMaxWidth().focusRequester(req),
-                        RoundedCornerShape(14.dp), onFocus = { fi = i },
+                        RoundedCornerShape(14.dp), onFocus = { fi = i }, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
                     ) {
                         Column(Modifier.padding(6.dp)) {
                             CoverArt(vm.coverOf(g), g.title, ratio, Modifier.fillMaxWidth())
@@ -273,7 +274,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                     val req = reqs.getOrPut(i) { FocusRequester() }
                     FocusBox(
                         { vm.play(g) }, Modifier.fillMaxWidth().focusRequester(req),
-                        onFocus = { fi = i },
+                        onFocus = { fi = i }, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
                     ) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             CoverArt(vm.coverOf(g), g.title, ratio, Modifier.height(40.dp))
@@ -369,8 +370,8 @@ fun SearchScreen(vm: AppViewModel) {
                 keys.chunked(7).forEachIndexed { r, row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 4.dp)) {
                         row.forEachIndexed { c, k ->
-                            FocusBox({ vm.query += k.lowercase() }, (if (r == 0 && c == 0) Modifier.focusRequester(fr) else Modifier).size(46.dp), RoundedCornerShape(10.dp), background = p.surface) {
-                                Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) { Label(k, size = 18) }
+                            FocusBox({ vm.query += k.lowercase() }, (if (r == 0 && c == 0) Modifier.focusRequester(fr) else Modifier).size(52.dp), RoundedCornerShape(10.dp), background = p.surface) {
+                                Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) { Label(k, size = 18) }
                             }
                         }
                     }
@@ -415,9 +416,14 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
     val ratios = listOf("1:1", "3:4", "2:3", "16:9")
     val hiddenN = vm.gamesOf(id, true).size
 
-    Frame(sys.name, listOf("A" to "Select", "B" to "Back")) {
+    Frame(
+        sys.name, listOf("A" to "Select", "B" to "Back"),
+        trailing = {
+            CButton("Sync · " + games.size, { vm.syncSystem(id) }, primary = true)
+        },
+    ) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 28.dp, vertical = 4.dp)) {
-            item { SectionTitle("Games") }
+            item { SectionTitle("Setup") }
             item {
                 SettingRow(
                     if (id == "pc") "GameNative export folder" else "ROM folder",
@@ -426,23 +432,22 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
                 ) {
                     vm.pickFolder?.invoke { path ->
                         vm.updateSystem(id) { it.copy(folder = path) }
-                        vm.rescan()
+                        vm.syncSystem(id)
                     }
                 }
             }
-            item { SettingRow("Scan again", games.size.toString() + " games right now") { vm.rescan() } }
-            item { ToggleRow("Combine multi disc games", "One entry for games with an .m3u playlist", sys.multiDisc) { v -> vm.updateSystem(id) { it.copy(multiDisc = v) } } }
-            item { SettingRow("Hidden games", if (hiddenN == 0) "None" else "$hiddenN hidden", "Show") { vm.open(Screen.Games(id, true)) } }
-
-            item { SectionTitle("Emulator") }
             item { SettingRow("Emulator", emu?.let { if (vm.isInstalled(it)) "Installed" else "Not installed" }, emu?.name ?: "None") { vm.dialog = Dlg.Emulator(id, null) } }
             item { SettingRow("Launch command", if (sys.customLaunch != null) "Custom command in use" else "Built in for this emulator", "Edit") { vm.open(Screen.LaunchEdit(id)) } }
+
+            item { SectionTitle("Library") }
+            item { ToggleRow("Combine multi disc games", "One entry for games with an .m3u playlist", sys.multiDisc) { v -> vm.updateSystem(id) { it.copy(multiDisc = v) } } }
+            item { SettingRow("Hidden games", if (hiddenN == 0) "None" else "$hiddenN hidden", "Show") { vm.open(Screen.Games(id, true)) } }
 
             item { SectionTitle("Artwork") }
             item { ChoiceRow("Box art shape", "Used for covers on this platform", ratios, ratios.indexOf(sys.artRatio).coerceAtLeast(0)) { i -> vm.updateSystem(id) { it.copy(artRatio = ratios[i]) } } }
             item { SettingRow("Find missing covers", "Uses " + vm.currentScraper().name) { vm.autoCovers(id) } }
 
-            item { SectionTitle("Setup check") }
+            item { SectionTitle("Status") }
             item {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CheckLine("Emulator installed", emu != null && vm.isInstalled(emu), emu?.name ?: "Choose an emulator")

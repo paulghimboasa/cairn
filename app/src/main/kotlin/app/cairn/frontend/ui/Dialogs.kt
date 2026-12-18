@@ -83,6 +83,7 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.Confirm -> ConfirmDialog(vm, dlg)
                 is Dlg.Emulator -> EmulatorDialog(vm, dlg)
                 is Dlg.AddSystem -> AddSystemDialog(vm)
+                is Dlg.SetupSystem -> SetupSystemDialog(vm, dlg.systemId)
                 is Dlg.Text -> TextDialog(vm, dlg.title, dlg.initial, dlg.secret, false) { dlg.onOk(it) }
                 is Dlg.Info -> InfoDialog(vm, dlg)
                 is Dlg.AddPcGame -> TextDialog(vm, "Add a PC game (title,steam app id)", "", false, false) { v ->
@@ -206,10 +207,48 @@ private fun AddSystemDialog(vm: AppViewModel) {
     DTitle("Add a platform")
     if (free.isEmpty()) SubLabel("Every platform is already added.")
     LazyColumn(Modifier.heightIn(max = 340.dp)) {
-        itemsIndexedSimple(free, fr) { s -> vm.addSystem(s); vm.dialog = null; vm.say(s.name + " added") }
+        itemsIndexedSimple(free, fr) { s -> vm.addSystem(s); vm.dialog = Dlg.SetupSystem(s.id) }
     }
     Spacer(Modifier.height(10.dp))
     CButton("Close", { vm.dialog = null })
+}
+
+/** Shown right after a platform is added: pick the ROM folder and the emulator in one place. */
+@Composable
+private fun SetupSystemDialog(vm: AppViewModel, id: String) {
+    val d by vm.data.collectAsState()
+    val fr = rememberAutoFocus()
+    val sys = d.systems.find { it.id == id }
+    if (sys == null) { vm.dialog = null; return }
+    val rec = vm.emulatorsFor(id)
+    val isPc = id == "pc"
+    val folderOk = sys.folder.isNotBlank() && java.io.File(sys.folder).let { it.isDirectory && it.canRead() }
+    DTitle("Set up " + sys.name)
+    LazyColumn(Modifier.heightIn(max = 340.dp)) {
+        item { SectionTitle(if (isPc) "GameNative export folder" else "Where are the games?") }
+        item {
+            SettingRow(
+                if (sys.folder.isBlank()) "Choose a folder" else sys.folder,
+                if (isPc) "The folder GameNative's frontend export writes to" else if (folderOk) "Found automatically. Tap to change." else "Pick the folder that holds the " + sys.name + " games",
+                if (folderOk) "OK" else null, Modifier.focusRequester(fr),
+            ) {
+                vm.pickFolder?.invoke { path ->
+                    vm.updateSystem(id) { it.copy(folder = path) }
+                    vm.syncSystem(id)
+                }
+            }
+        }
+        item { SectionTitle("Emulator") }
+        items(rec, key = { it.id }) { emu ->
+            EmuRow(vm, emu, sys.emulatorId) { vm.updateSystem(id) { it.copy(emulatorId = emu.id, customLaunch = null) } }
+        }
+        item { SettingRow("More emulators", "Show every emulator Cairn knows") { vm.dialog = Dlg.Emulator(id, null) } }
+    }
+    Spacer(Modifier.height(12.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CButton("Done", { vm.syncSystem(id); vm.dialog = null }, primary = true)
+        CButton("Cancel", { vm.removeSystem(id); vm.dialog = null }, danger = true)
+    }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedSimple(
