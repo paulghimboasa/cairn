@@ -48,6 +48,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -386,7 +389,7 @@ private fun SliderDialog(vm: AppViewModel, d: Dlg.Slider) {
                         detectTapGestures { o -> v = d.min + ((o.x / size.width).coerceIn(0f, 1f) * (d.max - d.min)).toInt() }
                     }
                     .pointerInput(Unit) {
-                        androidx.compose.foundation.gestures.detectHorizontalDragGestures { change, _ ->
+                        detectHorizontalDragGestures { change, _ ->
                             v = d.min + ((change.position.x / size.width).coerceIn(0f, 1f) * (d.max - d.min)).toInt()
                         }
                     },

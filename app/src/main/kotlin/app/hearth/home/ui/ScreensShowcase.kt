@@ -345,13 +345,14 @@ private fun ShowcaseLandscape(
     ).joinToString("  ·  ")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val rowH = (maxHeight * 0.5f).coerceIn(120.dp, 210.dp)
+        val boxH = this.maxHeight
+        val rowH = (boxH * 0.5f).coerceIn(120.dp, 210.dp)
         Column(Modifier.fillMaxSize().padding(vertical = 6.dp), verticalArrangement = Arrangement.Bottom) {
             Column(Modifier.padding(horizontal = 28.dp)) {
                 Label(g.title, size = 28, weight = FontWeight.SemiBold, maxLines = 1)
                 SubLabel(info, Modifier.padding(bottom = 4.dp), 14, 1)
                 val summary = m?.summary
-                if (!summary.isNullOrBlank() && maxHeight > 330.dp) Label(summary, Modifier.fillMaxWidth(0.7f).padding(bottom = 8.dp), 14, p.text.copy(alpha = 0.85f), maxLines = 2)
+                if (!summary.isNullOrBlank() && boxH > 330.dp) Label(summary, Modifier.fillMaxWidth(0.7f).padding(bottom = 8.dp), 14, p.text.copy(alpha = 0.85f), maxLines = 2)
                 else Spacer(Modifier.height(6.dp))
             }
             FocusBox(
@@ -427,7 +428,8 @@ private fun ShowcasePortrait(
     )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val coverH = (maxHeight * 0.40f).coerceIn(190.dp, 340.dp)
+        val boxW = this.maxWidth
+        val coverH = (this.maxHeight * 0.40f).coerceIn(190.dp, 340.dp)
         val coverW = coverH * ratioValue(ratio)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             FocusBox(
@@ -446,7 +448,7 @@ private fun ShowcasePortrait(
             ) {
                 androidx.compose.foundation.pager.HorizontalPager(
                     pager, Modifier.fillMaxWidth().height(coverH + 24.dp),
-                    contentPadding = PaddingValues(horizontal = (maxWidth - coverW) / 2),
+                    contentPadding = PaddingValues(horizontal = (boxW - coverW) / 2),
                     pageSize = androidx.compose.foundation.pager.PageSize.Fixed(coverW),
                     pageSpacing = 14.dp, verticalAlignment = Alignment.CenterVertically,
                     key = { games[it].id },
