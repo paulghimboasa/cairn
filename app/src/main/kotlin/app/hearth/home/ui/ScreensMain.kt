@@ -318,6 +318,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                 if (g != null) vm.toggleFavorite(g)
             }
             Pad.START -> vm.open(Screen.Settings)
+            Pad.SELECT -> {}
             Pad.L1, Pad.R1 -> {
                 if (!s.hidden) {
                     val ids = vm.cycleIds()

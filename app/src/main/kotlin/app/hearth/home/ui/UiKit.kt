@@ -296,7 +296,7 @@ fun DropRow(
     modifier: Modifier = Modifier, onChange: (Int) -> Unit,
 ) {
     SettingRow(title, sub, options.getOrElse(index) { "" }, modifier) {
-        vm.dialog = app.hearth.home.Dlg.Pick(title, options, index, onChange)
+        vm.dialog = app.hearth.home.Dlg.Pick(title, options, index, null, onChange)
     }
 }
 
