@@ -316,7 +316,7 @@ private fun SetupSystemDialog(vm: AppViewModel, id: String) {
     val folderOk = sys.folder.isNotBlank() && java.io.File(sys.folder).let { it.isDirectory && it.canRead() }
     DTitle("Set up " + sys.name)
     // the body scrolls inside what the screen allows, so OK and Cancel stay reachable in landscape
-    val screenH = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() }
+    val screenH = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalView.current.height.toDp() }
     val bodyMax = (screenH.value * 0.78f - 150f).coerceIn(110f, 380f).dp
     LazyColumn(Modifier.heightIn(max = bodyMax)) {
         item { SectionTitle("Cover format") }
