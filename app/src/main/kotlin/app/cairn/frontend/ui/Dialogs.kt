@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
@@ -67,6 +68,16 @@ import coil.compose.AsyncImage
 fun DialogHost(vm: AppViewModel) {
     val dlg = vm.dialog ?: return
     val p = LocalPal.current
+    val dialogFr = remember { FocusRequester() }
+    var hasFocus by remember { mutableStateOf(false) }
+    // Whatever was focused before may vanish when the dialog changes, and Android then hands focus to the screen below.
+    // If nothing inside the dialog has focus a moment later, pull it in.
+    LaunchedEffect(dlg) {
+        for (w in longArrayOf(200, 250, 500, 800)) {
+            kotlinx.coroutines.delay(w)
+            if (!hasFocus) runCatching { dialogFr.requestFocus() }
+        }
+    }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { vm.dialog = null },
@@ -78,6 +89,8 @@ fun DialogHost(vm: AppViewModel) {
                 .pointerInput(Unit) { detectTapGestures { } }
                 // keeps the controller inside the dialog
                 .focusProperties { exit = { FocusRequester.Cancel } }
+                .focusRequester(dialogFr)
+                .onFocusChanged { hasFocus = it.hasFocus }
                 .focusGroup(),
         ) {
             when (dlg) {
@@ -89,6 +102,8 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.SetupSystem -> SetupSystemDialog(vm, dlg.systemId)
                 is Dlg.Text -> TextDialog(vm, dlg.title, dlg.initial, dlg.secret, false) { dlg.onOk(it) }
                 is Dlg.Info -> InfoDialog(vm, dlg)
+                is Dlg.LaunchMethod -> LaunchMethodDialog(vm, dlg)
+                is Dlg.LaunchHelp -> LaunchHelpDialog(vm, dlg)
                 is Dlg.AddPcGame -> TextDialog(vm, "Add a PC game (title,steam app id)", "", false, false) { v ->
                     val title = v.substringBefore(',').trim()
                     val id = v.substringAfter(',', "").trim()
@@ -111,17 +126,67 @@ private fun GameMenu(vm: AppViewModel, g: GameEntry) {
     val m = d.meta[g.id]
     val emu = vm.emulatorFor(g)
     DTitle(g.title)
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SettingRow("Play", modifier = Modifier.focusRequester(fr)) { vm.dialog = null; vm.play(g) }
         SettingRow(if (m?.favorite == true) "Remove from favorites" else "Add to favorites") { vm.toggleFavorite(g); vm.dialog = null }
+        SettingRow("Rename", if (m?.titleOverride != null) "Shown as you named it. Also used to find artwork" else "Also used to find artwork") {
+            val orig = d.games[g.systemId].orEmpty().find { it.id == g.id }?.title ?: g.title
+            vm.dialog = Dlg.Text("Name of the game (empty restores \"$orig\")", g.title) { v -> vm.renameGame(g, v) }
+        }
+        SettingRow("Cover art") { vm.dialog = Dlg.Cover(g) }
+        SettingRow("Launch method", "Now: " + vm.methodOf(g).label + ". Change it if the game does not start") { vm.dialog = Dlg.LaunchMethod(g, g.systemId) }
         if (d.settings.perGameEmulator) {
             SettingRow("Emulator", if (m?.emulatorId == null) "Platform default" else null, emu?.name) { vm.dialog = Dlg.Emulator(g.systemId, g.id) }
         }
-        SettingRow("Cover art") { vm.dialog = Dlg.Cover(g) }
         if (emu != null && (emu.kind == LaunchKind.LEARNED || emu.kind == LaunchKind.SHORTCUT)) {
-            SettingRow("Teach a shortcut", if (m?.learned != null) "Already learned" else "Opens the emulator so you can pin one") { vm.teachShortcut(g) }
+            SettingRow("Pin a launch shortcut", if (m?.learned != null) "Already saved" else "Opens the emulator so you can pin one for this game") { vm.teachShortcut(g) }
         }
         SettingRow(if (m?.hidden == true) "Show again" else "Hide this game") { vm.setHidden(g, m?.hidden != true); vm.dialog = null }
+    }
+}
+
+@Composable
+private fun LaunchMethodDialog(vm: AppViewModel, m: Dlg.LaunchMethod) {
+    val d by vm.data.collectAsState()
+    val fr = rememberAutoFocus()
+    val g = m.game
+    val list = if (g != null) vm.variantsFor(g) else vm.variantsForSystem(m.systemId)
+    val cur = if (g != null) d.meta[g.id]?.launchVariant else vm.systemCfg(m.systemId)?.launchVariant
+    val curId = list.find { it.id == cur }?.id ?: list.first().id
+    DTitle(if (g != null) "Launch method for this game" else "Launch method for this platform")
+    SubLabel(
+        if (g != null) "If the game only opens the emulator, try another method. Picking one starts the game right away." else "Used for every game of this platform unless a game has its own.",
+        size = 15, maxLines = 3,
+    )
+    Spacer(Modifier.height(8.dp))
+    LazyColumn(Modifier.heightIn(max = 320.dp)) {
+        if (g != null) item { SettingRow("Use the platform's method", null, if (cur == null) "Selected" else null, Modifier.focusRequester(fr)) { vm.setGameVariant(g, null); vm.dialog = null } }
+        items(list, key = { it.id }) { v ->
+            SettingRow(v.label, v.hint, if (curId == v.id && (g == null || cur != null)) "Selected" else null, if (g == null && v.id == list.first().id) Modifier.focusRequester(fr) else Modifier) {
+                vm.dialog = null
+                if (g != null) { vm.setGameVariant(g, v.id); vm.play(g, v.id) } else { vm.setSystemVariant(m.systemId, v.id); vm.say("Saved: " + v.label) }
+            }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    CButton("Close", { vm.dialog = null })
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LaunchHelpDialog(vm: AppViewModel, h: Dlg.LaunchHelp) {
+    val fr = rememberAutoFocus()
+    DTitle("The game did not start")
+    Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+        SubLabel(h.message, size = 16, maxLines = 10)
+        Spacer(Modifier.height(6.dp))
+        SubLabel("Method tried: " + h.method, size = 15, maxLines = 2)
+    }
+    Spacer(Modifier.height(14.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CButton("Try next method", { vm.tryNextMethod(h.game) }, Modifier.focusRequester(fr), primary = true)
+        CButton("Choose method", { vm.dialog = Dlg.LaunchMethod(h.game, h.game.systemId) })
+        CButton("Close", { vm.dialog = null })
     }
 }
 

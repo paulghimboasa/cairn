@@ -26,6 +26,20 @@ object Net {
         }
     }
 
+    /** Sends [body] with POST and returns the answer text. */
+    fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): String {
+        val c = open(url, headers)
+        try {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.outputStream.use { it.write(body.toByteArray()) }
+            if (c.responseCode !in 200..299) throw IOException("HTTP " + c.responseCode)
+            return c.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            c.disconnect()
+        }
+    }
+
     /** True when the address answers a HEAD request with success. */
     fun exists(url: String): Boolean {
         val c = open(url, emptyMap())

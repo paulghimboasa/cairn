@@ -135,6 +135,8 @@ fun FocusBox(
     val anim = LocalAnim.current
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused && anim) 1.03f else 1f, tween(120), label = "focusScale")
+    // an accent-filled item keeps its fill when focused, so its dark text stays readable; the white ring shows the focus
+    val keepFill = background == p.accent
     val rest = background ?: if (selected) p.accent.copy(alpha = 0.16f) else Color.Transparent
     // buttons and tiles with a fill rest on a small shadow; whatever has focus lifts higher
     val raised = elevate && background != null && background != Color.Transparent
@@ -144,8 +146,8 @@ fun FocusBox(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .lift(elev, shape, if (focused && elevate) p.accent else Color.Black)
             .clip(shape)
-            .background(if (focused) p.surface2 else rest, shape)
-            .then(if (focused) Modifier.border(2.dp, p.accent, shape) else Modifier)
+            .background(if (focused && !keepFill) p.surface2 else rest, shape)
+            .then(if (focused) Modifier.border(2.dp, if (keepFill) p.text else p.accent, shape) else Modifier)
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) onFocus?.invoke()

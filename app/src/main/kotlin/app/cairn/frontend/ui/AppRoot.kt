@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -133,7 +134,12 @@ private fun Overlays(vm: AppViewModel) {
     AnimatedVisibility(busy != null && launching == null, enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.padding(top = 18.dp).lift(8.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface2).padding(horizontal = 18.dp, vertical = 8.dp)) {
-                Label(busy ?: "", size = 15)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Label(busy ?: "", size = 15)
+                    if (vm.stoppable) {
+                        Label("Stop (B)", Modifier.clip(RoundedCornerShape(50)).clickable { vm.stopFetch() }.padding(horizontal = 6.dp, vertical = 2.dp), 15, p.accent, FontWeight.SemiBold)
+                    }
+                }
             }
         }
     }

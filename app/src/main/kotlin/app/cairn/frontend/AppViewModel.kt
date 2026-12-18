@@ -43,6 +43,10 @@ sealed class Dlg {
     data class Text(val title: String, val initial: String, val secret: Boolean = false, val onOk: (String) -> Unit) : Dlg()
     data class Info(val title: String, val body: String) : Dlg()
     object AddPcGame : Dlg()
+    /** Pick how Cairn starts a game with its emulator. [game] null means the whole platform. */
+    data class LaunchMethod(val game: GameEntry?, val systemId: String) : Dlg()
+    /** Shown when a start did not work: says what was tried and offers the next method. */
+    data class LaunchHelp(val game: GameEntry, val message: String, val method: String) : Dlg()
 }
 
 data class AppInfo(val label: String, val pkg: String)
@@ -62,6 +66,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** On a narrow screen Settings shows the page list first, then one page. True while a page is open. */
     var settingsDetail by mutableStateOf(false)
     var query by mutableStateOf("")
+    /** True while a long fetch (artwork, details) runs that the player can stop. */
+    var stoppable by mutableStateOf(false)
+    private var fetchJob: kotlinx.coroutines.Job? = null
+    fun stopFetch() { fetchJob?.cancel() }
     var splash by mutableStateOf(true)
 
     /** Set by MainActivity. They open the system pickers. */
@@ -108,6 +116,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun switchPlatform(id: String) { stack = stack.dropLast(1) + Screen.Games(id) }
     fun goHome() { dialog = null; stack = listOf(Screen.Platforms) }
     fun back(): Boolean {
+        if (stoppable) { stopFetch(); return true }
         if (dialog != null) { dialog = null; return true }
         if (settingsDetail && current is Screen.Settings) { settingsDetail = false; return true }
         if (stack.size > 1) { stack = stack.dropLast(1); return true }
@@ -191,9 +200,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The game with the name the player gave it, if any. Everything shown and searched uses this. */
+    fun named(g: GameEntry): GameEntry = data.value.meta[g.id]?.titleOverride?.takeIf { it.isNotBlank() }?.let { g.copy(title = it) } ?: g
+
+    fun renameGame(g: GameEntry, name: String) = editMeta(g.id) { it.copy(titleOverride = name.trim().ifBlank { null }) }
+
     fun gamesOf(systemId: String, hidden: Boolean): List<GameEntry> {
         val d = data.value
-        val list = d.games[systemId].orEmpty().filter { (d.meta[it.id]?.hidden == true) == hidden }
+        val list = d.games[systemId].orEmpty().filter { (d.meta[it.id]?.hidden == true) == hidden }.map { named(it) }
         return when (d.settings.sort) {
             1 -> list.sortedByDescending { d.meta[it.id]?.lastPlayed ?: 0L }
             2 -> list.sortedByDescending { d.meta[it.id]?.plays ?: 0 }
@@ -203,7 +217,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun allVisible(): List<GameEntry> {
         val d = data.value
-        return d.games.values.flatten().filter { d.meta[it.id]?.hidden != true }
+        return d.games.values.flatten().filter { d.meta[it.id]?.hidden != true }.map { named(it) }
     }
 
     fun favorites(): List<GameEntry> = allVisible().filter { data.value.meta[it.id]?.favorite == true }.sortedBy { it.title.lowercase() }
@@ -260,7 +274,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- launching ----------
 
-    fun play(g: GameEntry) {
+    fun play(g: GameEntry, variantId: String? = null) {
         val d = data.value
         val sys = d.systems.find { it.id == g.systemId } ?: return
         val emu = emulatorFor(g)
@@ -268,20 +282,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             if (d.settings.animations) delay(350)
             val res = withContext(Dispatchers.Default) {
-                LaunchEngine.launch(ctx, g, sys, Catalog.system(sys.catalogId ?: sys.id), emu, d.meta[g.id])
+                LaunchEngine.launch(ctx, g, sys, Catalog.system(sys.catalogId ?: sys.id), emu, d.meta[g.id], variantId)
             }
             launching = null
             store.update { cur ->
                 val m = cur.meta[g.id] ?: GameMeta()
-                val entry = LogEntry(System.currentTimeMillis(), g.title, emu?.name ?: "none", res.ok, res.message, res.command)
+                val entry = LogEntry(System.currentTimeMillis(), g.title, emu?.name ?: "none", res.ok, res.message, res.command, res.method)
                 cur.copy(
                     meta = cur.meta + (g.id to m.copy(lastPlayed = System.currentTimeMillis(), plays = m.plays + 1)),
                     settings = cur.settings.copy(lastGameId = g.id, lastSystemId = g.systemId),
                     log = (cur.log + entry).takeLast(60),
                 )
             }
-            if (!res.ok) say(res.message)
+            if (!res.ok) dialog = Dlg.LaunchHelp(g, res.message, res.method)
+            else say("Started with: " + res.method + ". Not working? Game menu, Launch method")
         }
+    }
+
+    fun variantsFor(g: GameEntry): List<LaunchVariant> = Catalog.variants(emulatorFor(g))
+
+    fun variantsForSystem(systemId: String): List<LaunchVariant> {
+        val id = systemCfg(systemId)?.emulatorId
+        return Catalog.variants(allEmulators().find { it.id == id })
+    }
+
+    /** The id of the method that applies to this game now. */
+    fun methodOf(g: GameEntry): LaunchVariant =
+        LaunchEngine.variantFor(emulatorFor(g), systemCfg(g.systemId), data.value.meta[g.id])
+
+    fun setGameVariant(g: GameEntry, id: String?) = editMeta(g.id) { it.copy(launchVariant = id) }
+    fun setSystemVariant(systemId: String, id: String?) = updateSystem(systemId) { it.copy(launchVariant = id) }
+
+    /** Saves the next method for this game and starts it. The player stops at the one that works. */
+    fun tryNextMethod(g: GameEntry) {
+        val list = variantsFor(g)
+        val cur = methodOf(g)
+        val next = list[(list.indexOfFirst { it.id == cur.id } + 1) % list.size]
+        setGameVariant(g, next.id)
+        dialog = null
+        play(g, next.id)
     }
 
     fun teachShortcut(g: GameEntry) {
@@ -304,7 +343,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val text = buildString {
             append("Cairn ").append(BuildConfig.VERSION_NAME).append(" / Android ").append(Build.VERSION.RELEASE).append(" / ").append(Build.MODEL).append('\n')
             data.value.log.takeLast(30).forEach {
-                append(fmt.format(Date(it.time))).append("  ").append(if (it.ok) "OK  " else "FAIL ").append(it.game).append(" [").append(it.emulator).append("] ")
+                append(fmt.format(Date(it.time))).append("  ").append(if (it.ok) "OK  " else "FAIL ").append(it.game).append(" [").append(it.emulator).append(if (it.method.isNotBlank()) ", " + it.method else "").append("] ")
                 append(it.message).append('\n')
                 if (it.command.isNotBlank()) append("    ").append(it.command).append('\n')
             }
@@ -358,13 +397,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return when (s.name) {
             "SteamGridDB" -> st.steamGridKey
             "TheGamesDB" -> st.gamesDbKey
+            "IGDB" -> if (st.igdbId.isBlank() || st.igdbSecret.isBlank()) "" else st.igdbId + ":" + st.igdbSecret
+            "ScreenScraper" -> if (st.ssDevId.isBlank() || st.ssDevPass.isBlank()) "" else listOf(st.ssDevId, st.ssDevPass, st.ssUser, st.ssPass).joinToString("|")
             else -> ""
         }
     }
 
+    /** True when the scraper can be tried: it needs no key, or its key is entered. */
+    fun usable(s: Scraper): Boolean = !s.needsKey() || keyFor(s).isNotBlank()
+
+    /** The preferred scraper first, then every other one that can be tried. */
+    fun chain(): List<Scraper> {
+        val first = currentScraper()
+        if (!data.value.settings.scraperFallback) return listOf(first)
+        return (listOf(first) + Scrapers.all.filter { it !== first }).filter { usable(it) }
+    }
+
     suspend fun fetchCovers(g: GameEntry, s: Scraper): Result<List<CoverCandidate>> = withContext(Dispatchers.IO) {
         val ratio = systemCfg(g.systemId)?.artRatio ?: "3:4"
-        runCatching { s.searchFor(g, g.systemId.let { id -> systemCfg(id)?.catalogId ?: id }, ratio, keyFor(s)) }
+        runCatching { s.searchFor(named(g), g.systemId.let { id -> systemCfg(id)?.catalogId ?: id }, ratio, keyFor(s)) }
+    }
+
+    private data class Saved(val source: String?, val error: String?, val answered: Boolean)
+
+    /** Tries each scraper of the chain until one gives a cover that downloads. An error counts as "try the next one". */
+    private suspend fun findAndSave(g: GameEntry): Saved {
+        var err: String? = null
+        var answered = false
+        for (s in chain()) {
+            val r = fetchCovers(g, s)
+            if (r.isFailure) { err = s.name + ": " + (r.exceptionOrNull()?.message ?: "failed"); continue }
+            answered = true
+            for (c in r.getOrNull().orEmpty().take(3)) {
+                val ok = withContext(Dispatchers.IO) { runCatching { Net.download(c.url, File(coversDir, g.id + ".img")) }.isSuccess }
+                if (ok) { editMeta(g.id) { it.copy(cover = File(coversDir, g.id + ".img").path) }; return Saved(s.name, null, true) }
+            }
+        }
+        return Saved(null, err, answered)
     }
 
     fun setCoverFromUrl(g: GameEntry, url: String) {
@@ -395,26 +464,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         editMeta(g.id) { it.copy(cover = null) }
     }
 
-    /** Picks the first (most popular) result of the preferred scraper for every game of a system without a cover. */
+    /** Fills in every missing cover of a platform: the preferred scraper first, then the others one by one. */
     fun autoCovers(systemId: String) {
-        val s = currentScraper()
-        viewModelScope.launch {
-            val list = data.value.games[systemId].orEmpty().filter { coverOf(it) == null }
+        fetchJob?.cancel()
+        fetchJob = viewModelScope.launch {
+            val list = data.value.games[systemId].orEmpty().filter { coverOf(it) == null }.map { named(it) }
             if (list.isEmpty()) { say("Every game already has a cover"); return@launch }
             var done = 0
-            var failed: String? = null
-            for ((n, g) in list.withIndex()) {
-                busy = "Artwork " + (n + 1) + " of " + list.size
-                val r = fetchCovers(g, s)
-                val top = r.getOrNull()?.firstOrNull()
-                if (r.isFailure) { failed = r.exceptionOrNull()?.message; break }
-                if (top != null) {
-                    val ok = withContext(Dispatchers.IO) { runCatching { Net.download(top.url, File(coversDir, g.id + ".img")) }.isSuccess }
-                    if (ok) { editMeta(g.id) { it.copy(cover = File(coversDir, g.id + ".img").path) }; done++ }
+            var bad = 0
+            var lastErr: String? = null
+            val counts = LinkedHashMap<String, Int>()
+            stoppable = true
+            try {
+                for ((n, g) in list.withIndex()) {
+                    busy = "Artwork " + (n + 1) + " of " + list.size
+                    val r = findAndSave(g)
+                    if (r.source != null) { done++; counts[r.source] = (counts[r.source] ?: 0) + 1; bad = 0 }
+                    else if (!r.answered) { bad++; lastErr = r.error; if (bad >= 4) break }
+                    else bad = 0
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                say("Stopped. Found $done covers")
+                throw e
+            } finally {
+                busy = null
+                stoppable = false
             }
-            busy = null
-            say(failed?.let { "Stopped: $it" } ?: "Found $done covers")
+            val detail = if (counts.isEmpty()) "" else " (" + counts.entries.joinToString(", ") { it.key + " " + it.value } + ")"
+            say(if (bad >= 4 && lastErr != null) "Stopped, every source failed: $lastErr" else "Found $done of ${list.size} covers$detail")
         }
     }
 
@@ -422,20 +499,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun fetchDetails(systemId: String) {
         val key = data.value.settings.gamesDbKey
         if (key.isBlank()) { say("Details come from TheGamesDB. Enter its API key under Artwork first."); return }
-        viewModelScope.launch {
-            val list = data.value.games[systemId].orEmpty().filter { g -> val m = data.value.meta[g.id]; m?.summary == null && m?.released == null }
+        fetchJob?.cancel()
+        fetchJob = viewModelScope.launch {
+            val list = data.value.games[systemId].orEmpty().filter { g -> val m = data.value.meta[g.id]; m?.summary == null && m?.released == null }.map { named(it) }
             if (list.isEmpty()) { say("Every game already has its details"); return@launch }
             var done = 0
             var failed: String? = null
-            for ((n, g) in list.withIndex()) {
-                busy = "Details " + (n + 1) + " of " + list.size
-                val r = withContext(Dispatchers.IO) { runCatching { Scrapers.TheGamesDb.details(g.title, key) } }
-                if (r.isFailure) { failed = r.exceptionOrNull()?.message; break }
-                val info = r.getOrNull() ?: continue
-                editMeta(g.id) { it.copy(released = info.released, genre = info.genre, developer = info.developer, publisher = info.publisher, summary = info.summary) }
-                done++
+            stoppable = true
+            try {
+                for ((n, g) in list.withIndex()) {
+                    busy = "Details " + (n + 1) + " of " + list.size
+                    val r = withContext(Dispatchers.IO) { runCatching { Scrapers.TheGamesDb.details(g.title, key) } }
+                    if (r.isFailure) { failed = r.exceptionOrNull()?.message; break }
+                    val info = r.getOrNull() ?: continue
+                    editMeta(g.id) { it.copy(released = info.released, genre = info.genre, developer = info.developer, publisher = info.publisher, summary = info.summary) }
+                    done++
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                say("Stopped. Found details for $done games")
+                throw e
+            } finally {
+                busy = null
+                stoppable = false
             }
-            busy = null
             say(failed?.let { "Stopped: $it" } ?: "Found details for $done games")
         }
     }

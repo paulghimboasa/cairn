@@ -33,6 +33,12 @@ object Backup {
         val merged = s.copy(
             steamGridKey = s.steamGridKey.ifBlank { cur.steamGridKey },
             gamesDbKey = s.gamesDbKey.ifBlank { cur.gamesDbKey },
+            igdbId = s.igdbId.ifBlank { cur.igdbId },
+            igdbSecret = s.igdbSecret.ifBlank { cur.igdbSecret },
+            ssUser = s.ssUser.ifBlank { cur.ssUser },
+            ssPass = s.ssPass.ifBlank { cur.ssPass },
+            ssDevId = s.ssDevId.ifBlank { cur.ssDevId },
+            ssDevPass = s.ssDevPass.ifBlank { cur.ssDevPass },
         )
         store.replace(incoming.copy(settings = merged))
     }

@@ -10,7 +10,7 @@ import android.os.Process
 import androidx.core.content.FileProvider
 import java.io.File
 
-data class LaunchResult(val ok: Boolean, val message: String, val command: String)
+data class LaunchResult(val ok: Boolean, val message: String, val command: String, val method: String = "")
 
 /**
  * Starts games. A launch command is only ever turned into an Android [Intent]. It is never handed to a shell.
@@ -35,7 +35,21 @@ object LaunchEngine {
 
     // ---------- starting a game ----------
 
-    fun launch(ctx: Context, g: GameEntry, sys: SystemCfg, def: SystemDef?, emu: EmulatorDef?, meta: GameMeta?): LaunchResult {
+    /** The variant that applies to a game: its own choice, else its platform's, else the standard. */
+    fun variantFor(emu: EmulatorDef?, sys: SystemCfg?, meta: GameMeta?, override: String? = null): LaunchVariant {
+        val list = Catalog.variants(emu)
+        val id = override ?: meta?.launchVariant ?: sys?.launchVariant
+        return list.find { it.id == id } ?: list.first()
+    }
+
+    fun launch(ctx: Context, g: GameEntry, sys: SystemCfg, def: SystemDef?, emu: EmulatorDef?, meta: GameMeta?, variantId: String? = null): LaunchResult {
+        val r = launchInner(ctx, g, sys, def, emu, meta, variantId)
+        val label = if (sys.customLaunch != null) "Custom command" else variantFor(emu, sys, meta, variantId).label
+        return r.copy(method = label)
+    }
+
+    private fun launchInner(ctx: Context, g: GameEntry, sys: SystemCfg, def: SystemDef?, emu: EmulatorDef?, meta: GameMeta?, variantId: String?): LaunchResult {
+        val variant = variantFor(emu, sys, meta, variantId)
         val file = File(g.path)
         val vars = mutableMapOf(
             "file.path" to g.path,
@@ -45,15 +59,15 @@ object LaunchEngine {
             "core" to (def?.core ?: ""),
             "disc.m3u" to (if (g.path.endsWith(".m3u", true)) g.path else ""),
             "game.extra" to (g.extra ?: ""),
-            "game.title" to g.title,
+            "game.title" to (meta?.titleOverride ?: g.title),
         )
         // GameNative export entries keep "SOURCE|id" in extra. Games added by hand hold just a Steam id.
         val extra = g.extra.orEmpty()
         vars["game.source"] = if (extra.contains('|')) extra.substringBefore('|') else "STEAM"
         vars["game.id"] = if (extra.contains('|')) extra.substringAfter('|') else extra
         val custom = sys.customLaunch
-        val spec = custom ?: emu?.spec
-        val kind = if (custom != null) LaunchKind.DIRECT else (emu?.kind ?: LaunchKind.DIRECT)
+        val spec = custom ?: variant.spec ?: (if (variant.kind == LaunchKind.DIRECT) emu?.spec else null)
+        val kind = if (custom != null) LaunchKind.DIRECT else variant.kind
         val pkg = when {
             custom != null && custom.packageName != "{pkg}" -> custom.packageName
             emu != null -> installedPackage(ctx, emu)

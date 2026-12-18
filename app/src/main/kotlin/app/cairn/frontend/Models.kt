@@ -39,6 +39,9 @@ data class EmulatorDef(
     val custom: Boolean = false,
 )
 
+/** One way to start a game with an emulator. The list of variants of an emulator is built in code, only the chosen id is saved. */
+data class LaunchVariant(val id: String, val label: String, val kind: LaunchKind, val spec: LaunchSpec?, val hint: String = "")
+
 @Serializable
 data class SystemCfg(
     val id: String,
@@ -50,6 +53,8 @@ data class SystemCfg(
     val artRatio: String = "3:4",
     val multiDisc: Boolean = true,
     val catalogId: String? = null,
+    /** Id of the chosen launch method for the whole platform. Null: the standard one. */
+    val launchVariant: String? = null,
 )
 
 @Serializable
@@ -79,6 +84,10 @@ data class GameMeta(
     val developer: String? = null,
     val publisher: String? = null,
     val summary: String? = null,
+    /** A name the player typed. Shown everywhere and used for scraping. */
+    val titleOverride: String? = null,
+    /** Id of the chosen launch method for this game. Null: the platform's. */
+    val launchVariant: String? = null,
 )
 
 @Serializable
@@ -89,6 +98,7 @@ data class LogEntry(
     val ok: Boolean,
     val message: String,
     val command: String,
+    val method: String = "",
 )
 
 @Serializable
@@ -107,7 +117,8 @@ data class Settings(
     /** 0 name, 1 last played, 2 year. */
     val sort: Int = 0,
     val cleanNames: Boolean = true,
-    val nintendoLayout: Boolean = true,
+    /** False: the button the controller reports as A confirms (standard). True: the B button confirms (A and B swapped). */
+    val nintendoLayout: Boolean = false,
     val haptics: Boolean = true,
     val sounds: Boolean = false,
     val animations: Boolean = true,
@@ -115,12 +126,20 @@ data class Settings(
     val openAt: Int = 0,
     val returnToGame: Boolean = true,
     val perGameEmulator: Boolean = true,
-    /** 0 SteamGridDB, 1 ScreenScraper, 2 TheGamesDB. */
+    /** 0 SteamGridDB, 1 ScreenScraper, 2 TheGamesDB, 3 Libretro, 4 IGDB. */
     val scraper: Int = 0,
     val autoCover: Boolean = true,
     val keepCovers: Boolean = true,
     val steamGridKey: String = "",
     val gamesDbKey: String = "",
+    val igdbId: String = "",
+    val igdbSecret: String = "",
+    val ssUser: String = "",
+    val ssPass: String = "",
+    val ssDevId: String = "",
+    val ssDevPass: String = "",
+    /** When the preferred scraper finds nothing, the others are tried in turn. */
+    val scraperFallback: Boolean = true,
     val prerelease: Boolean = false,
     val autoUpdate: Boolean = true,
     val weeklyBackup: Boolean = true,

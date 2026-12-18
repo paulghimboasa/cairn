@@ -6,6 +6,8 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -95,9 +97,22 @@ fun StatusBar() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Label(time, size = 15)
         if (level >= 0) {
-            SvgIcon(Icons.battery, size = 16.dp, color = p.text, stroke = 2f)
+            BatteryIcon(level, p.text)
             Label("$level%", Modifier.padding(start = 0.dp), 15)
         }
+    }
+}
+
+/** A battery drawn as an outline that fills up with the charge. It turns red when nearly empty. */
+@Composable
+private fun BatteryIcon(level: Int, color: androidx.compose.ui.graphics.Color) {
+    val frac = (level / 100f).coerceIn(0f, 1f)
+    val fill = if (level <= 15) androidx.compose.ui.graphics.Color(0xFFFF6B6B) else color
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(width = 26.dp, height = 13.dp).border(1.5.dp, color, RoundedCornerShape(3.dp)).padding(2.dp)) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(fill, RoundedCornerShape(1.dp)))
+        }
+        Box(Modifier.size(width = 2.dp, height = 6.dp).background(color, RoundedCornerShape(topEnd = 1.dp, bottomEnd = 1.dp)))
     }
 }
 

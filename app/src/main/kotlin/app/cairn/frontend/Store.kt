@@ -49,7 +49,7 @@ class Store(context: Context) {
     /** JSON for backups. API keys are left out unless asked for. */
     fun exportJson(includeKeys: Boolean): String {
         var d = state.value
-        if (!includeKeys) d = d.copy(settings = d.settings.copy(steamGridKey = "", gamesDbKey = ""))
+        if (!includeKeys) d = d.copy(settings = d.settings.copy(steamGridKey = "", gamesDbKey = "", igdbId = "", igdbSecret = "", ssUser = "", ssPass = "", ssDevId = "", ssDevPass = ""))
         return json.encodeToString(d)
     }
 

@@ -103,8 +103,9 @@ object Catalog {
             ),
             EmulatorDef(
                 id = "peanuts", name = "Peanuts Native", packages = listOf("dev.nxnative.android.peanuts"), labels = listOf("Peanuts Native", "Peanuts"),
-                kind = LaunchKind.LEARNED, systems = listOf("switch"),
-                note = "No documented way to start a game from outside. Cairn tries a home screen shortcut first, then a shortcut you pin once, then opens the app.",
+                spec = LaunchSpec(activity = "dev.nxnative.android.peanuts.Launch", extras = listOf(x("game", "{file.path}"))),
+                systems = listOf("switch"),
+                note = "Starts the game through Peanuts' Launch entry with the game file in the \"game\" extra, the way other frontends do. If it only opens the app, try the other launch methods in the game menu.",
             ),
             EmulatorDef(
                 id = "dolphin", name = "Dolphin", packages = listOf("org.dolphinemu.dolphinemu"), labels = listOf("Dolphin Emulator"),
@@ -171,6 +172,41 @@ object Catalog {
                 note = "Libretro frontend for many systems. Cairn opens the app; pick the game there. Unverified.",
             ),
         )
+    }
+
+    /**
+     * The ways Cairn can try to start a game with this emulator. The first one is the standard.
+     * The player picks another one per platform or per game when the standard does not work.
+     */
+    fun variants(e: EmulatorDef?): List<LaunchVariant> {
+        if (e == null) return listOf(LaunchVariant("default", "Standard", LaunchKind.DIRECT, null))
+        val out = ArrayList<LaunchVariant>()
+        out.add(LaunchVariant("default", "Standard", e.kind, e.spec, "How this emulator is normally started"))
+        if (e.id == "peanuts") {
+            out.add(LaunchVariant("peanuts-alias", "Second entry point", LaunchKind.DIRECT,
+                LaunchSpec(activity = "dev.peanuts.launch.LaunchActivity", extras = listOf(x("game", "{file.path}"))),
+                "The build-stable entry from Peanuts' notes. Not seen on a device yet"))
+            out.add(LaunchVariant("peanuts-uri", "Game as content link", LaunchKind.DIRECT,
+                LaunchSpec(activity = "dev.nxnative.android.peanuts.Launch", extras = listOf(x("game", "{file.uri}"))),
+                "Sends a content link instead of the file path"))
+            out.add(LaunchVariant("peanuts-view", "Open with the file", LaunchKind.DIRECT,
+                LaunchSpec(action = "android.intent.action.VIEW", data = "{file.uri}"),
+                "Plain open-with, Android picks the screen"))
+        } else if (e.kind == LaunchKind.DIRECT) {
+            val sp = e.spec
+            if (sp == null || sp.action != "android.intent.action.VIEW")
+                out.add(LaunchVariant("view", "Open with the file", LaunchKind.DIRECT,
+                    LaunchSpec(action = "android.intent.action.VIEW", data = "{file.uri}"), "Plain open-with, Android picks the screen"))
+            if (sp != null && sp.extras.any { it.value.contains("{file.path}") })
+                out.add(LaunchVariant("uri-extras", "File as content link", LaunchKind.DIRECT,
+                    sp.copy(extras = sp.extras.map { if (it.value.contains("{file.path}") && it.key != "LIBRETRO") it.copy(value = it.value.replace("{file.path}", "{file.uri}")) else it }),
+                    "Same as standard, but the file is sent as a content link"))
+        }
+        if (e.kind != LaunchKind.SHORTCUT && e.kind != LaunchKind.LEARNED)
+            out.add(LaunchVariant("shortcut", "Home screen shortcut", LaunchKind.SHORTCUT, null, "Needs Cairn as home app. Uses a shortcut the emulator offers or one you pinned"))
+        if (e.kind != LaunchKind.OPEN_ONLY)
+            out.add(LaunchVariant("open", "Just open the app", LaunchKind.OPEN_ONLY, null, "Starts the emulator, you pick the game there"))
+        return out.distinctBy { it.id }
     }
 
     fun all(d: AppData): List<EmulatorDef> {

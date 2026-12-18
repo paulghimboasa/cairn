@@ -27,7 +27,7 @@ interface Scraper {
 }
 
 object Scrapers {
-    val all: List<Scraper> = listOf(SteamGridDb, ScreenScraperStub, TheGamesDb, Libretro)
+    val all: List<Scraper> = listOf(SteamGridDb, ScreenScraper, TheGamesDb, Libretro, Igdb)
 
     private val json = Json { ignoreUnknownKeys = true }
     fun parse(text: String) = json.parseToJsonElement(text)
@@ -58,12 +58,74 @@ object Scrapers {
         }
     }
 
-    /** ScreenScraper needs a developer account that is not set up in this build. */
-    object ScreenScraperStub : Scraper {
+    /**
+     * ScreenScraper (screenscraper.fr). It needs developer credentials besides a free player account.
+     * The key string holds "devid|devpassword|user|password". The field names follow its API v2 documentation and are not verified on a device.
+     */
+    object ScreenScraper : Scraper {
         override val name = "ScreenScraper"
-        override fun needsKey() = false
+        override fun needsKey() = true
+
+        private val ids = mapOf(
+            "nes" to 3, "snes" to 4, "n64" to 14, "gb" to 9, "gbc" to 10, "gba" to 12, "nds" to 15, "n3ds" to 17, "switch" to 225,
+            "gc" to 13, "wii" to 16, "psx" to 57, "ps2" to 58, "psp" to 61, "md" to 1, "sms" to 2, "gg" to 21, "saturn" to 22,
+            "dc" to 23, "pce" to 31, "arcade" to 75, "a2600" to 26, "lynx" to 28, "ngp" to 82, "ws" to 45,
+        )
+
         override fun search(title: String, ratio: String, key: String): List<CoverCandidate> =
-            throw IOException("ScreenScraper is not set up in this build yet")
+            throw IOException("ScreenScraper needs the platform, so it works through the cover picker of a game")
+
+        override fun searchFor(g: GameEntry, systemId: String?, ratio: String, key: String): List<CoverCandidate> {
+            val p = key.split("|")
+            val dev = p.getOrElse(0) { "" }
+            val devPass = p.getOrElse(1) { "" }
+            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them under Artwork")
+            val sid = ids[systemId] ?: throw IOException("ScreenScraper has no id for this platform in Cairn")
+            val user = p.getOrElse(2) { "" }
+            val pass = p.getOrElse(3) { "" }
+            val rom = java.io.File(g.path).name.ifBlank { g.title }
+            var url = "https://api.screenscraper.fr/api2/jeuInfos.php?output=json&softname=Cairn&devid=" + enc(dev) + "&devpassword=" + enc(devPass) +
+                "&systemeid=" + sid + "&romnom=" + enc(rom)
+            if (user.isNotBlank()) url += "&ssid=" + enc(user) + "&sspassword=" + enc(pass)
+            val root = parse(Net.get(url)).jsonObject
+            val medias = root["response"]?.jsonObject?.get("jeu")?.jsonObject?.get("medias")?.jsonArray ?: return emptyList()
+            val boxes = medias.mapNotNull { it as? JsonObject }.filter { it["type"]?.jsonPrimitive?.contentOrNull == "box-2D" }
+            val order = listOf("us", "wor", "eu", "jp")
+            return boxes.sortedBy { m -> order.indexOf(m["region"]?.jsonPrimitive?.contentOrNull).let { if (it < 0) 99 else it } }
+                .mapNotNull { m -> m["url"]?.jsonPrimitive?.contentOrNull?.let { CoverCandidate(it, it, name) } }
+        }
+    }
+
+    /** IGDB (Twitch). The key string is "clientId:clientSecret" of a free Twitch developer application. */
+    object Igdb : Scraper {
+        override val name = "IGDB"
+        override fun needsKey() = true
+
+        private var token: String? = null
+        private var tokenKey: String = ""
+
+        private fun tokenFor(id: String, secret: String): String {
+            val k = "$id:$secret"
+            token?.let { if (tokenKey == k) return it }
+            val r = parse(Net.post("https://id.twitch.tv/oauth2/token?client_id=" + enc(id) + "&client_secret=" + enc(secret) + "&grant_type=client_credentials", "")).jsonObject
+            val t = r["access_token"]?.jsonPrimitive?.contentOrNull ?: throw IOException("IGDB did not give a token. Check the client id and secret")
+            token = t
+            tokenKey = k
+            return t
+        }
+
+        override fun search(title: String, ratio: String, key: String): List<CoverCandidate> {
+            val id = key.substringBefore(':')
+            val secret = key.substringAfter(':', "")
+            if (id.isBlank() || secret.isBlank()) throw IOException("No IGDB client id and secret")
+            val t = tokenFor(id, secret)
+            val body = "search \"" + title.replace("\\", " ").replace("\"", " ") + "\"; fields name,cover.image_id; limit 6;"
+            val arr = parse(Net.post("https://api.igdb.com/v4/games", body, mapOf("Client-ID" to id, "Authorization" to "Bearer $t", "Accept" to "application/json"))).jsonArray
+            return arr.mapNotNull { e ->
+                val img = e.jsonObject["cover"]?.jsonObject?.get("image_id")?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                CoverCandidate("https://images.igdb.com/igdb/image/upload/t_cover_big/$img.jpg", "https://images.igdb.com/igdb/image/upload/t_cover_small/$img.jpg", name)
+            }
+        }
     }
 
     /**
@@ -93,8 +155,10 @@ object Scrapers {
             // the server swaps these characters for an underscore
             fun clean(s: String) = s.replace(Regex("[&*/:`<>?\\\\|]"), "_")
             val tries = LinkedHashSet<String>()
-            tries.add(clean(stem))
-            if (!stem.contains("(")) listOf("(USA)", "(Europe)", "(USA, Europe)", "(Japan)", "(World)").forEach { tries.add(clean(stem) + " " + it) }
+            for (n in listOf(stem, g.title)) {
+                tries.add(clean(n))
+                if (!n.contains("(")) listOf("(USA)", "(Europe)", "(USA, Europe)", "(Japan)", "(World)").forEach { tries.add(clean(n) + " " + it) }
+            }
             val base = "https://thumbnails.libretro.com/" + enc(folder).replace("+", "%20") + "/Named_Boxarts/"
             return tries.mapNotNull { t ->
                 val url = base + enc(t).replace("+", "%20") + ".png"

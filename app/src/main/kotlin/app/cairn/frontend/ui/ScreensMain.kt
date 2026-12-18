@@ -2,6 +2,13 @@ package app.cairn.frontend.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.lazy.LazyRow
@@ -74,8 +81,10 @@ fun PlatformsScreen(vm: AppViewModel) {
     val fav = remember(d.games, d.meta) { vm.favorites() }
     val rec = remember(d.games, d.meta) { vm.recent() }
 
-    data class Tile(val id: String, val name: String, val sub: String, val ok: Boolean?)
+    data class Tile(val id: String, val name: String, val sub: String, val ok: Boolean?, val game: GameEntry? = null)
+    val last = d.settings.lastGameId?.let { id -> vm.allVisible().find { it.id == id } }
     val tiles = buildList {
+        if (last != null) add(Tile("__continue", "Continue", last.title + "  ·  " + (d.systems.find { it.id == last.systemId }?.name ?: ""), null, last))
         if (rec.isNotEmpty()) add(Tile("__recent", "Recent", rec.size.toString() + " games", null))
         if (fav.isNotEmpty()) add(Tile("__fav", "Favorites", fav.size.toString() + " games", null))
         d.systems.forEach { s ->
@@ -85,7 +94,7 @@ fun PlatformsScreen(vm: AppViewModel) {
         }
     }
 
-    fun openTile(t: Tile) = vm.open(Screen.Games(t.id))
+    fun openTile(t: Tile) { val g = t.game; if (g != null) vm.play(g) else vm.open(Screen.Games(t.id)) }
     fun tileSettings(t: Tile): (() -> Unit)? = if (t.id.startsWith("__")) null else ({ vm.open(Screen.SystemEdit(t.id)) })
 
     PadEffect(vm) {
@@ -98,13 +107,9 @@ fun PlatformsScreen(vm: AppViewModel) {
         }
     }
 
-    val last = d.settings.lastGameId?.let { id -> vm.allVisible().find { it.id == id } }
     Frame(
         "Cairn",
         listOf("A" to "Open", "Y" to "Search", "R1" to "Apps", "Select" to "View", "Start" to "Settings"),
-        trailing = {
-            if (last != null) CButton("Continue: " + last.title.take(22), { vm.play(last) }, primary = true)
-        },
         headerCenter = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Mark(30.dp)
@@ -112,10 +117,10 @@ fun PlatformsScreen(vm: AppViewModel) {
             }
         },
         status = true,
-        hasTrailing = last != null,
+        hasTrailing = false,
         bar = {
             MainBar(
-                vm, listOf("A" to "Open", "Y" to "Search", "R1" to "Apps", "Start" to "Settings"), emptySet(),
+                vm, listOf("A" to "Open", "Y" to "Search", "R1" to "Apps", "Select" to "View", "Start" to "Settings"), emptySet(),
                 if (grid) Icons.apps else Icons.list, { vm.set { s -> s.copy(platformGrid = !s.platformGrid) } },
             )
         },
@@ -138,7 +143,7 @@ fun PlatformsScreen(vm: AppViewModel) {
                             SubLabel(t.sub, maxLines = 2)
                             if (t.ok != null) {
                                 Spacer(Modifier.height(8.dp))
-                                Pill(if (t.ok) "Ready" else "Emulator missing", t.ok)
+                                Pill(if (t.ok == true) "Ready" else "Emulator missing", t.ok)
                             }
                         }
                     }
@@ -197,7 +202,8 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
 
     suspend fun focusIdx(i: Int) {
         if (i !in games.indices) return
-        if (cards) rowState.scrollToItem((i - 1).coerceAtLeast(0)) else if (grid) gridState.scrollToItem(i) else listState.scrollToItem(i)
+        if (cards) { fi = i; delay(60); runCatching { reqs[-1]?.requestFocus() }; return }
+        if (grid) gridState.scrollToItem(i) else listState.scrollToItem(i)
         delay(90)
         runCatching { reqs[i]?.requestFocus() }
     }
@@ -252,7 +258,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
         if (isPc) add(BarAction("Add game", Icons.plus) { vm.dialog = Dlg.AddPcGame })
         if (!special && !s.hidden) add(BarAction("Platform", Icons.platform) { vm.open(Screen.SystemEdit(s.systemId)) })
     }
-    val hints = if (isPc) listOf("A" to "Play", "X" to "Options") else listOf("A" to "Play", "X" to "Options", "Y" to "Favorite", "L2/R2" to "A–Z")
+    val hints = if (isPc) listOf("A" to "Play", "X" to "Options", "Select" to "View") else listOf("A" to "Play", "X" to "Options", "Y" to "Favorite", "L2/R2" to "A–Z", "Select" to "View")
 
     Frame(
         title,
@@ -361,7 +367,10 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
     }
 }
 
-/** One game at a time: a card with the cover, the details and the summary, and a strip of the games around it. */
+/**
+ * A stack of covers: the selected game in front, the next ones peeking out to the right, and its details beside the stack.
+ * The d-pad moves through the stack, A starts the game, X opens the options, L2 and R2 jump by letter.
+ */
 @Composable
 private fun GameCards(
     vm: AppViewModel, games: List<GameEntry>, ratio: String, fi: Int, onFi: (Int) -> Unit,
@@ -370,10 +379,10 @@ private fun GameCards(
     val d by vm.data.collectAsState()
     val p = LocalPal.current
     val compact = LocalCompact.current
-    val g = games.getOrNull(fi.coerceIn(0, games.lastIndex)) ?: return
+    val at = fi.coerceIn(0, games.lastIndex)
+    val g = games.getOrNull(at) ?: return
     val m = d.meta[g.id]
     val side = sidePad()
-    val shape = RoundedCornerShape(20.dp)
     val info = listOfNotNull(
         if (g.discs > 1) g.discs.toString() + " discs" else null,
         vm.emulatorFor(g)?.name,
@@ -384,105 +393,98 @@ private fun GameCards(
         m?.developer?.let { "Developer" to it }, m?.publisher?.let { "Publisher" to it },
     )
     val summary = m?.summary
-    val ratioF = ratioValue(ratio)
+    val deckReq = reqs.getOrPut(-1) { FocusRequester() }
+    LaunchedEffect(Unit) { delay(120); runCatching { deckReq.requestFocus() } }
 
     // a swipe sideways moves to the next or the previous game
-    val swipe = Modifier.pointerInput(fi, games.size) {
+    val swipe = Modifier.pointerInput(at, games.size) {
         var dx = 0f
         detectHorizontalDragGestures(
             onDragStart = { dx = 0f },
             onDragEnd = {
-                if (dx < -80f && fi < games.lastIndex) onSelect(fi + 1)
-                else if (dx > 80f && fi > 0) onSelect(fi - 1)
+                if (dx < -80f && at < games.lastIndex) onSelect(at + 1)
+                else if (dx > 80f && at > 0) onSelect(at - 1)
             },
             onHorizontalDrag = { _, amount -> dx += amount },
         )
     }
 
     @Composable
-    fun Strip(height: Dp) {
-        LazyRow(
-            Modifier.fillMaxWidth(), state = rowState,
-            contentPadding = PaddingValues(horizontal = side, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            itemsIndexed(games, key = { _, x -> x.id }) { i, x ->
-                val req = reqs.getOrPut(i) { FocusRequester() }
-                FocusBox(
-                    { if (i == fi) vm.play(x) else onSelect(i) },
-                    Modifier.focusRequester(req).height(height),
-                    RoundedCornerShape(10.dp), onFocus = { onFi(i) }, onLongClick = { vm.dialog = Dlg.GameMenu(x) },
-                ) {
-                    Box(Modifier.alpha(if (i == fi) 1f else 0.72f)) {
-                        CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(height))
-                    }
+    fun Deck(cardH: Dp, off: Dp, modifier: Modifier) {
+        val peek = 3
+        val cardW = cardH * ratioValue(ratio)
+        Box(modifier.width(cardW + off * peek).height(cardH).then(swipe)) {
+            // the cards behind, farthest first, each a little smaller and fainter
+            for (k in peek downTo 1) {
+                val idx = at + k
+                val x = games.getOrNull(idx) ?: continue
+                val h = cardH * (1f - 0.07f * k)
+                Box(Modifier.align(Alignment.CenterStart).offset(x = off * k).alpha(1f - 0.2f * k).clickable { onSelect(idx) }) {
+                    CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(h))
                 }
+            }
+            FocusBox(
+                { vm.play(g) },
+                Modifier.align(Alignment.CenterStart).focusRequester(deckReq).height(cardH)
+                    .onPreviewKeyEvent { e ->
+                        val left = e.key == Key.DirectionLeft
+                        val right = e.key == Key.DirectionRight
+                        if (!left && !right) return@onPreviewKeyEvent false
+                        if (e.type == KeyEventType.KeyDown) {
+                            if (right && at < games.lastIndex) onFi(at + 1)
+                            if (left && at > 0) onFi(at - 1)
+                        }
+                        true
+                    },
+                RoundedCornerShape(10.dp), onLongClick = { vm.dialog = Dlg.GameMenu(g) },
+            ) {
+                CoverArt(remember(g.id, m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.height(cardH))
             }
         }
     }
 
     if (compact) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Column(
-                Modifier.padding(horizontal = side, vertical = 8.dp).fillMaxWidth().then(swipe)
-                    .lift(10.dp, shape, p.accent).clip(shape).background(p.surface2).border(2.dp, p.accent, shape).padding(18.dp),
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    CoverArt(remember(g.id, m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.height(170.dp))
-                    Column(Modifier.weight(1f)) {
-                        Label(g.title, size = 22, weight = FontWeight.SemiBold, maxLines = 3)
-                        if (info.isNotEmpty()) SubLabel(info, Modifier.padding(top = 4.dp), 13, 2)
-                        meta.take(3).forEach { (k, v) ->
-                            Spacer(Modifier.height(8.dp))
-                            Label(k, size = 12, color = p.sub)
-                            Label(v, size = 15, maxLines = 2)
-                        }
-                    }
-                }
-                if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = 16.dp), 15, p.text.copy(alpha = 0.85f), maxLines = 6)
-                Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CButton("Play", { vm.play(g) }, Modifier.weight(1f), primary = true)
-                    CButton("Options", { vm.dialog = Dlg.GameMenu(g) })
-                }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = 8.dp)) {
+            Deck(190.dp, 22.dp, Modifier.align(Alignment.CenterHorizontally))
+            Spacer(Modifier.height(14.dp))
+            SubLabel((at + 1).toString() + " / " + games.size, size = 13, maxLines = 1)
+            Label(g.title, size = 22, weight = FontWeight.SemiBold, maxLines = 3)
+            if (info.isNotEmpty()) SubLabel(info, Modifier.padding(top = 4.dp), 13, 2)
+            meta.take(4).forEach { (k, v) ->
+                Spacer(Modifier.height(8.dp))
+                Label(k, size = 12, color = p.sub)
+                Label(v, size = 15, maxLines = 2)
             }
-            Row(Modifier.fillMaxWidth().padding(start = side, end = side, top = 14.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Label("NEXT UP", size = 12, color = p.sub, weight = FontWeight.SemiBold)
-                Label((fi + 1).toString() + " / " + games.size, size = 12, color = p.sub)
+            if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = 14.dp), 15, p.text.copy(alpha = 0.85f), maxLines = 8)
+            Row(Modifier.padding(top = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CButton("Play", { vm.play(g) }, Modifier.weight(1f), primary = true)
+                CButton("Options", { vm.dialog = Dlg.GameMenu(g) })
             }
-            Strip(84.dp)
         }
     } else {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val stripH = 76.dp
-            val cardH = (maxHeight - stripH - 28.dp).coerceIn(170.dp, 276.dp)
+            val cardH = (maxHeight - 32.dp).coerceIn(170.dp, 340.dp)
             val small = cardH < 250.dp
-            val pad = if (small) 14.dp else 20.dp
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                Row(
-                    Modifier.padding(horizontal = side).fillMaxWidth().height(cardH).then(swipe)
-                        .lift(10.dp, shape, p.accent).clip(shape).background(p.surface2).border(2.dp, p.accent, shape).padding(pad),
-                    horizontalArrangement = Arrangement.spacedBy(22.dp),
-                ) {
-                    CoverArt(remember(g.id, m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.height(cardH - pad * 2))
-                    Column(Modifier.weight(1f).fillMaxHeight()) {
-                        Label(g.title, size = if (small) 24 else 28, weight = FontWeight.SemiBold)
-                        if (!small && info.isNotEmpty()) SubLabel(info, Modifier.padding(top = 2.dp), 14, 1)
-                        if (meta.isNotEmpty()) {
-                            Spacer(Modifier.height(if (small) 4.dp else 12.dp))
-                            if (small) SubLabel((listOf(info).filter { it.isNotEmpty() } + meta.map { it.second }).joinToString("  ·  "), size = 14, maxLines = 1)
-                            else MetaColumns(meta)
-                        } else if (small && info.isNotEmpty()) SubLabel(info, Modifier.padding(top = 2.dp), 14, 1)
-                        if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = if (small) 6.dp else 12.dp), 15, p.text.copy(alpha = 0.85f), maxLines = if (small) 2 else 3)
-                        Spacer(Modifier.weight(1f))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CButton("Play", { vm.play(g) }, primary = true)
-                            CButton("Options", { vm.dialog = Dlg.GameMenu(g) })
-                            Spacer(Modifier.weight(1f))
-                            SubLabel((fi + 1).toString() + " / " + games.size, size = 14, maxLines = 1)
-                        }
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = side, vertical = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Deck(cardH, if (small) 22.dp else 30.dp, Modifier)
+                Column(Modifier.weight(1f).height(cardH)) {
+                    SubLabel((at + 1).toString() + " / " + games.size, size = 14, maxLines = 1)
+                    Label(g.title, size = if (small) 24 else 30, weight = FontWeight.SemiBold, maxLines = 2)
+                    if (info.isNotEmpty()) SubLabel(info, Modifier.padding(top = 2.dp), 14, 1)
+                    if (meta.isNotEmpty()) {
+                        Spacer(Modifier.height(if (small) 6.dp else 14.dp))
+                        if (small) SubLabel(meta.joinToString("  ·  ") { it.second }, size = 14, maxLines = 1) else MetaColumns(meta)
+                    }
+                    if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = if (small) 6.dp else 12.dp), 15, p.text.copy(alpha = 0.85f), maxLines = if (small) 2 else 4)
+                    Spacer(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CButton("Play", { vm.play(g) }, primary = true)
+                        CButton("Options", { vm.dialog = Dlg.GameMenu(g) })
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                Strip(stripH)
             }
         }
     }
@@ -556,7 +558,18 @@ fun SearchScreen(vm: AppViewModel) {
     val p = LocalPal.current
     val results = remember(vm.query, d) { vm.search(vm.query) }
     val fr = rememberAutoFocus()
-    val keys = ("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789").map { it.toString() }
+    val keyRows = listOf("ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ0123", "456789-'.&")
+
+    // the search starts empty every time
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.query = "" } }
+    PadEffect(vm) {
+        when (it) {
+            Pad.X -> { vm.query = vm.query.dropLast(1) }
+            Pad.Y -> { if (vm.query.isNotEmpty()) vm.query += " " }
+            Pad.SELECT -> { vm.query = "" }
+            else -> {}
+        }
+    }
 
     val compact = LocalCompact.current
     val field = remember { FocusRequester() }
@@ -566,12 +579,16 @@ fun SearchScreen(vm: AppViewModel) {
         } else if (results.isEmpty()) {
             EmptyState("Nothing found", "No game title contains \"" + vm.query + "\".")
         } else {
+            val order = d.systems.map { it.id }
+            val groups = results.groupBy { it.systemId }.toList().sortedBy { order.indexOf(it.first).let { i -> if (i < 0) 999 else i } }
             LazyColumn(mod, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                itemsIndexed(results, key = { _, g -> g.id }) { _, g ->
-                    FocusBox({ vm.play(g) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Label(g.title, Modifier.weight(1f), 18)
-                            SubLabel(d.systems.find { it.id == g.systemId }?.name ?: "", maxLines = 1)
+                groups.forEach { (sid, list) ->
+                    item(key = "h-$sid") { SectionTitle((d.systems.find { it.id == sid }?.name ?: sid) + "  ·  " + list.size) }
+                    itemsIndexed(list, key = { _, g -> g.id }) { _, g ->
+                        FocusBox({ vm.play(g) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onLongClick = { vm.dialog = Dlg.GameMenu(g) }) {
+                            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Label(g.title, Modifier.weight(1f), 18)
+                            }
                         }
                     }
                 }
@@ -579,7 +596,7 @@ fun SearchScreen(vm: AppViewModel) {
         }
     }
 
-    Frame("Search", listOf("A" to "Select", "B" to "Back")) {
+    Frame("Search", if (compact) listOf("A" to "Play", "B" to "Back") else listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "Select" to "Clear", "B" to "Back")) {
         if (compact) {
             // on a phone the system keyboard is the better tool
             LaunchedEffect(Unit) { delay(150); runCatching { field.requestFocus() } }
@@ -599,23 +616,25 @@ fun SearchScreen(vm: AppViewModel) {
             }
         } else {
             Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Column(Modifier.width(380.dp)) {
-                    Box(Modifier.fillMaxWidth().lift(2.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
-                        Label(if (vm.query.isEmpty()) "Type a title" else vm.query, size = 20, color = if (vm.query.isEmpty()) p.sub else p.text)
+                Column(Modifier.width(470.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.weight(1f).lift(2.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
+                            Label(if (vm.query.isEmpty()) "Type a title" else vm.query, size = 20, color = if (vm.query.isEmpty()) p.sub else p.text)
+                        }
+                        CButton("Delete", { vm.query = vm.query.dropLast(1) })
                     }
-                    Spacer(Modifier.height(10.dp))
-                    keys.chunked(7).forEachIndexed { r, row ->
+                    Spacer(Modifier.height(8.dp))
+                    keyRows.forEachIndexed { r, row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 4.dp)) {
-                            row.forEachIndexed { c, k ->
-                                FocusBox({ vm.query += k.lowercase() }, (if (r == 0 && c == 0) Modifier.focusRequester(fr) else Modifier).size(52.dp), RoundedCornerShape(10.dp), background = p.surface) {
-                                    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) { Label(k, size = 18) }
+                            row.forEachIndexed { c, ch ->
+                                FocusBox({ vm.query += ch.lowercaseChar() }, (if (r == 0 && c == 0) Modifier.focusRequester(fr) else Modifier).size(42.dp), RoundedCornerShape(10.dp), background = p.surface) {
+                                    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) { Label(ch.toString(), size = 17) }
                                 }
                             }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CButton("Space", { vm.query += " " })
-                        CButton("Delete", { vm.query = vm.query.dropLast(1) })
                         CButton("Clear", { vm.query = "" })
                     }
                 }
@@ -660,7 +679,12 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
                 }
             }
             item { SettingRow("Emulator", emu?.let { if (vm.isInstalled(it)) "Installed" else "Not installed" }, emu?.name ?: "None") { vm.dialog = Dlg.Emulator(id, null) } }
-            item { SettingRow("Launch command", if (sys.customLaunch != null) "Custom command in use" else "Built in for this emulator", "Edit") { vm.open(Screen.LaunchEdit(id)) } }
+            item {
+                val vl = vm.variantsForSystem(id)
+                val cur = vl.find { it.id == sys.launchVariant } ?: vl.first()
+                SettingRow("Launch method", if (sys.customLaunch != null) "A custom command overrides this" else "If games only open the emulator, try another one", cur.label) { vm.dialog = Dlg.LaunchMethod(null, id) }
+            }
+            item { SettingRow("Custom launch command", if (sys.customLaunch != null) "In use for this platform" else "Advanced. Built in for this emulator", "Edit") { vm.open(Screen.LaunchEdit(id)) } }
 
             item { SectionTitle("Library") }
             item { ToggleRow("Combine multi disc games", "One entry for games with an .m3u playlist", sys.multiDisc) { v -> vm.updateSystem(id) { it.copy(multiDisc = v) } } }
@@ -668,7 +692,7 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
 
             item { SectionTitle("Artwork") }
             item { ChoiceRow("Box art shape", "Used for covers on this platform", ratios, ratios.indexOf(sys.artRatio).coerceAtLeast(0)) { i -> vm.updateSystem(id) { it.copy(artRatio = ratios[i]) } } }
-            item { SettingRow("Find missing covers", "Uses " + vm.currentScraper().name) { vm.autoCovers(id) } }
+            item { SettingRow("Find missing covers", "Tries " + vm.currentScraper().name + if (d.settings.scraperFallback) ", then the other sources" else "") { vm.autoCovers(id) } }
             item { SettingRow("Fetch game details", "Release date, genre, developer, publisher and summary from TheGamesDB") { vm.fetchDetails(id) } }
             item { SettingRow("Scan report", "Shows what the scan sees in this folder, for when games are missing") { vm.showScanReport(id) } }
 
@@ -808,7 +832,7 @@ fun FirstRunScreen(vm: AppViewModel) {
     }
     Frame("Welcome", listOf("A" to "Select")) {
         Column(Modifier.fillMaxSize().padding(horizontal = if (LocalCompact.current) 24.dp else 56.dp), verticalArrangement = Arrangement.Center) {
-            Label("Step " + (step + 1) + " of 4", size = 14, color = LocalPal.current.sub)
+            Label("Step " + (step + 1) + " of 5", size = 14, color = LocalPal.current.sub)
             Spacer(Modifier.height(8.dp))
             when (step) {
                 0 -> {
@@ -841,6 +865,17 @@ fun FirstRunScreen(vm: AppViewModel) {
                         }, Modifier.focusRequester(fr), primary = d.settings.romRoot.isBlank())
                         CButton("Next", { step = 3 }, primary = d.settings.romRoot.isNotBlank())
                     }
+                }
+                3 -> {
+                    val names = app.cairn.frontend.Scrapers.all.map { it.name }
+                    Label("Where should artwork come from?", size = 26, weight = FontWeight.SemiBold)
+                    SubLabel("Libretro works without an account. The others need a free key. If the preferred source finds nothing, Cairn tries the next one. You can change this later under Settings, Artwork.", Modifier.padding(vertical = 8.dp), 16, 4)
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                        ChoiceRow("Preferred scraper", null, names, d.settings.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } }
+                        app.cairn.frontend.ui.keyRows(vm, d.settings).forEach { r -> SettingRow(r.title, r.sub, r.state) { r.edit() } }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    CButton("Next", { step = 4 }, Modifier.focusRequester(fr), primary = true)
                 }
                 else -> {
                     Label("Make it yours", size = 26, weight = FontWeight.SemiBold)
