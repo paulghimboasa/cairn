@@ -151,14 +151,13 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
         LazyRow(Modifier.weight(1f, fill = false), state = state, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(tabs, key = { _, s -> s.first }) { _, tab ->
                 val on = tab.first == activeId
-                Box(
-                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50))
-                        .background(if (on) p.surface2 else Color.Transparent)
-                        .pointerInput(tab.first) { detectTapGestures(onTap = { vm.switchPlatform(tab.first) }, onLongPress = { if (!tab.first.startsWith("__")) vm.open(Screen.SystemEdit(tab.first)) }) }
-                        .padding(horizontal = 18.dp),
-                    contentAlignment = Alignment.Center,
+                FocusBox(
+                    { vm.switchPlatform(tab.first) },
+                    Modifier.heightIn(min = 44.dp), RoundedCornerShape(50),
+                    background = if (on) p.surface2 else Color.Transparent, elevate = false,
+                    onLongClick = { if (!tab.first.startsWith("__")) vm.open(Screen.SystemEdit(tab.first)) },
                 ) {
-                    Label(tab.second, size = 16, color = if (on) p.text else p.sub, weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                    Label(tab.second, Modifier.align(Alignment.Center).padding(horizontal = 18.dp), 16, if (on) p.text else p.sub, if (on) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }
         }

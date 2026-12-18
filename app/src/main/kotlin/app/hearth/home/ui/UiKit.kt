@@ -346,9 +346,17 @@ internal fun HintKey(key: String, inert: Boolean) {
         key == "B" -> back
         else -> null
     }
-    val m = Modifier.clip(RoundedCornerShape(50)).background(p.btn).border(1.dp, p.btnEdge, RoundedCornerShape(50))
-    Box((if (act != null) m.clickable(onClick = act) else m).heightIn(min = 30.dp).widthIn(min = 30.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-        Label(key, size = 13, color = p.text, weight = FontWeight.SemiBold)
+    val shape = RoundedCornerShape(50)
+    val size = Modifier.heightIn(min = 30.dp).widthIn(min = 30.dp)
+    if (act != null) {
+        // focusable, so the accent outline shows when the D-pad reaches it
+        FocusBox(act, size, shape, background = p.btn, edge = p.btnEdge, elevate = false) {
+            Label(key, Modifier.align(Alignment.Center).padding(horizontal = 8.dp), 13, p.text, FontWeight.SemiBold)
+        }
+    } else {
+        Box(size.clip(shape).background(p.btn).border(1.dp, p.btnEdge, shape).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            Label(key, size = 13, color = p.text, weight = FontWeight.SemiBold)
+        }
     }
 }
 
