@@ -198,15 +198,14 @@ private fun LayoutPage(vm: AppViewModel) {
     val view = listOf("List", "Grid")
     Page {
         item { SectionTitle("Views") }
-        item { ChoiceRow("Platforms", null, view, if (s.platformGrid) 1 else 0) { i -> vm.set { x -> x.copy(platformGrid = i == 1) } } }
-        item { ChoiceRow("Games", null, view, if (s.gameGrid) 1 else 0) { i -> vm.set { x -> x.copy(gameGrid = i == 1) } } }
+        item { ChoiceRow("Favorites, recent and hidden", null, view, if (s.gameGrid) 1 else 0) { i -> vm.set { x -> x.copy(gameGrid = i == 1) } } }
         item { ChoiceRow("Apps", null, view, if (s.appsGrid) 1 else 0) { i -> vm.set { x -> x.copy(appsGrid = i == 1) } } }
         item { SectionTitle("Size and order") }
         item { ChoiceRow("Interface size", "Scales everything together", listOf("Small", "Default", "Large"), s.uiSize) { i -> vm.set { x -> x.copy(uiSize = i) } } }
         item { ChoiceRow("Sort games by", null, listOf("Name", "Last played", "Most played"), s.sort) { i -> vm.set { x -> x.copy(sort = i) } } }
         item { ToggleRow("Clean up game names", "Hides tags such as (USA) and [!]", s.cleanNames) { v -> vm.set { x -> x.copy(cleanNames = v) }; vm.rescan() } }
         item { SectionTitle("Start") }
-        item { ChoiceRow("Open at", null, listOf("Platforms", "Last platform"), s.openAt.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(openAt = i) } } }
+        item { ChoiceRow("Open at", null, listOf("First platform", "Last platform"), s.openAt.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(openAt = i) } } }
         item { ToggleRow("Return to the last game", "After quitting an emulator the list shows the game you just played", s.returnToGame) { v -> vm.set { x -> x.copy(returnToGame = v) } } }
         item { SectionTitle("Motion") }
         item { ToggleRow("Animations", "Short and simple. Turn off for instant changes", s.animations) { v -> vm.set { x -> x.copy(animations = v) } } }

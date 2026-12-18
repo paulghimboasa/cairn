@@ -52,102 +52,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
-// ======================= Platforms =======================
-
-@Composable
-fun PlatformsScreen(vm: AppViewModel) {
-    val d by vm.data.collectAsState()
-    val p = LocalPal.current
-    val fr = rememberAutoFocus()
-    val grid = d.settings.platformGrid
-    val fav = remember(d.games, d.meta) { vm.favorites() }
-    val rec = remember(d.games, d.meta) { vm.recent() }
-
-    data class Tile(val id: String, val name: String, val sub: String, val ok: Boolean?)
-    val tiles = buildList {
-        if (rec.isNotEmpty()) add(Tile("__recent", "Recent", rec.size.toString() + " games", null))
-        if (fav.isNotEmpty()) add(Tile("__fav", "Favorites", fav.size.toString() + " games", null))
-        d.systems.forEach { s ->
-            val emu = Catalog.all(d).find { it.id == s.emulatorId }
-            val n = d.games[s.id].orEmpty().count { d.meta[it.id]?.hidden != true }
-            add(Tile(s.id, s.name, n.toString() + " games  ·  " + (emu?.name ?: "No emulator"), emu?.let { vm.isInstalled(it) }))
-        }
-    }
-
-    fun openTile(t: Tile) = vm.open(Screen.Games(t.id))
-    fun tileSettings(t: Tile): (() -> Unit)? = if (t.id.startsWith("__")) null else ({ vm.open(Screen.SystemEdit(t.id)) })
-
-    PadEffect(vm) {
-        when (it) {
-            Pad.R1 -> vm.open(Screen.Apps)
-            Pad.Y -> vm.open(Screen.Search)
-            Pad.START -> vm.open(Screen.Settings)
-            Pad.SELECT -> vm.set { s -> s.copy(platformGrid = !s.platformGrid) }
-            else -> {}
-        }
-    }
-
-    Frame(
-        "Cairn",
-        listOf("A" to "Open", "Y" to "Search", "R1" to "Apps", "Select" to "View", "Start" to "Settings"),
-        trailing = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val last = d.settings.lastGameId?.let { id -> vm.allVisible().find { it.id == id } }
-                if (last != null) CButton("Continue: " + last.title.take(22), { vm.play(last) }, primary = true)
-                CButton("Search", { vm.open(Screen.Search) })
-                CButton("Apps", { vm.open(Screen.Apps) })
-                CButton("Settings", { vm.open(Screen.Settings) })
-            }
-        },
-    ) {
-        if (tiles.isEmpty()) {
-            EmptyState("No platforms yet", "Add a platform and point it at the folder with your games.") {
-                CButton("Add a platform", { vm.dialog = Dlg.AddSystem }, Modifier.focusRequester(fr), primary = true)
-            }
-        } else if (grid) {
-            LazyVerticalGrid(
-                GridCells.Adaptive(190.dp), Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                itemsIndexed(tiles) { i, t ->
-                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), RoundedCornerShape(16.dp), background = p.surface, onLongClick = tileSettings(t)) {
-                        Column(Modifier.padding(16.dp)) {
-                            Label(t.name, size = 20, weight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(4.dp))
-                            SubLabel(t.sub, maxLines = 2)
-                            if (t.ok != null) {
-                                Spacer(Modifier.height(8.dp))
-                                Pill(if (t.ok) "Ready" else "Emulator missing", t.ok)
-                            }
-                        }
-                    }
-                }
-                item { CButton("Add platform", { vm.dialog = Dlg.AddSystem }) }
-            }
-        } else {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                itemsIndexed(tiles) { i, t ->
-                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), background = p.surface, onLongClick = tileSettings(t)) {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Label(t.name, size = 19, weight = FontWeight.Medium)
-                                SubLabel(t.sub, maxLines = 1)
-                            }
-                            if (t.ok == false) { Spacer(Modifier.width(10.dp)); Pill("Emulator missing", false) }
-                        }
-                    }
-                }
-                item { CButton("Add platform", { vm.dialog = Dlg.AddSystem }) }
-            }
-        }
-    }
-}
-
 // ======================= Games =======================
 
 @Composable
-fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
+fun ClassicGamesScreen(vm: AppViewModel, s: Screen.Games) {
     val d by vm.data.collectAsState()
     val p = LocalPal.current
     val sys = vm.systemCfg(s.systemId)
