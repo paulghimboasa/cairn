@@ -26,6 +26,19 @@ object Net {
         }
     }
 
+    /** True when the address answers a HEAD request with success. */
+    fun exists(url: String): Boolean {
+        val c = open(url, emptyMap())
+        return try {
+            c.requestMethod = "HEAD"
+            c.responseCode in 200..299
+        } catch (e: IOException) {
+            false
+        } finally {
+            c.disconnect()
+        }
+    }
+
     /** Downloads to [dest] and returns the SHA-256 of what was written. */
     fun download(url: String, dest: File, headers: Map<String, String> = emptyMap()): String {
         val c = open(url, headers)

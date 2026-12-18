@@ -55,6 +55,15 @@ class MainActivity : ComponentActivity() {
     )
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        // while the "press the confirm button" dialog is open, the next A or B press decides the layout
+        val dlg = vm.dialog
+        if (dlg is Dlg.Info && dlg.title == AppViewModel.LEARN_CONFIRM_TITLE) {
+            if (e.keyCode == KeyEvent.KEYCODE_BUTTON_A || e.keyCode == KeyEvent.KEYCODE_BUTTON_B) {
+                if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) vm.learnConfirm(e.keyCode)
+                return true
+            }
+            return super.dispatchKeyEvent(e)
+        }
         val nintendo = vm.data.value.settings.nintendoLayout
         val confirmKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
         val backKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B

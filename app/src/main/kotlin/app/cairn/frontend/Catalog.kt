@@ -149,6 +149,27 @@ object Catalog {
                 kind = LaunchKind.SHORTCUT, systems = listOf("pc"),
                 note = "Uses shortcuts. Cairn must be the home app.",
             ),
+            EmulatorDef(
+                id = "armsx2", name = "ARMSX2", labels = listOf("ARMSX2", "ARMSX2 Refresh"),
+                kind = LaunchKind.OPEN_ONLY, systems = listOf("ps2"),
+                note = "PS2 emulator. Found by app name because the package name is not confirmed. No documented way to start a game from outside, so Cairn opens the app. Unverified.",
+            ),
+            EmulatorDef(
+                id = "citron", name = "Citron", packages = listOf("org.citron.citron_emu"), labels = listOf("Citron"),
+                spec = LaunchSpec(action = "android.nfc.action.TECH_DISCOVERED", data = "{file.uri}"),
+                systems = listOf("switch"), note = "Yuzu-style launch like Eden. The handler activity is looked up at launch time. Unverified.",
+            ),
+            EmulatorDef(
+                id = "redream", name = "Redream", packages = listOf("io.recompiled.redream"), labels = listOf("redream"),
+                kind = LaunchKind.OPEN_ONLY, systems = listOf("dc"),
+                note = "Frontends report that a game cannot be started from outside on recent Android, so Cairn opens Redream's own game list.",
+            ),
+            EmulatorDef(
+                id = "lemuroid", name = "Lemuroid", packages = listOf("com.swordfish.lemuroid"), labels = listOf("Lemuroid"),
+                kind = LaunchKind.OPEN_ONLY,
+                systems = listOf("nes", "snes", "n64", "gb", "gbc", "gba", "nds", "psx", "psp", "md", "sms", "gg", "pce", "a2600", "lynx", "ngp", "ws", "arcade"),
+                note = "Libretro frontend for many systems. Cairn opens the app; pick the game there. Unverified.",
+            ),
         )
     }
 

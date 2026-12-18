@@ -22,10 +22,12 @@ interface Scraper {
     fun needsKey(): Boolean
     /** Returns covers, most popular first. Throws [IOException] when offline or when the key is rejected. */
     fun search(title: String, ratio: String, key: String): List<CoverCandidate>
+    /** Like [search], but with the whole game, for sources that match on the file name and the system. */
+    fun searchFor(g: GameEntry, systemId: String?, ratio: String, key: String): List<CoverCandidate> = search(g.title, ratio, key)
 }
 
 object Scrapers {
-    val all: List<Scraper> = listOf(SteamGridDb, ScreenScraperStub, TheGamesDb)
+    val all: List<Scraper> = listOf(SteamGridDb, ScreenScraperStub, TheGamesDb, Libretro)
 
     private val json = Json { ignoreUnknownKeys = true }
     fun parse(text: String) = json.parseToJsonElement(text)
@@ -62,6 +64,43 @@ object Scrapers {
         override fun needsKey() = false
         override fun search(title: String, ratio: String, key: String): List<CoverCandidate> =
             throw IOException("ScreenScraper is not set up in this build yet")
+    }
+
+    /**
+     * Libretro's free thumbnail server. It needs no account or key, but it finds a cover only when the file name
+     * is close to the usual dump naming, for example "Chrono Trigger (USA)". It has no PC or Switch set.
+     */
+    object Libretro : Scraper {
+        override val name = "Libretro"
+        override fun needsKey() = false
+
+        private val folders = mapOf(
+            "nes" to "Nintendo - Nintendo Entertainment System", "snes" to "Nintendo - Super Nintendo Entertainment System",
+            "n64" to "Nintendo - Nintendo 64", "gb" to "Nintendo - Game Boy", "gbc" to "Nintendo - Game Boy Color",
+            "gba" to "Nintendo - Game Boy Advance", "nds" to "Nintendo - Nintendo DS", "n3ds" to "Nintendo - Nintendo 3DS",
+            "gc" to "Nintendo - GameCube", "wii" to "Nintendo - Wii", "psx" to "Sony - PlayStation", "ps2" to "Sony - PlayStation 2",
+            "psp" to "Sony - PlayStation Portable", "md" to "Sega - Mega Drive - Genesis", "sms" to "Sega - Master System - Mark III",
+            "gg" to "Sega - Game Gear", "saturn" to "Sega - Saturn", "dc" to "Sega - Dreamcast", "pce" to "NEC - PC Engine - TurboGrafx 16",
+            "arcade" to "MAME", "a2600" to "Atari - 2600", "lynx" to "Atari - Lynx", "ngp" to "SNK - Neo Geo Pocket Color", "ws" to "Bandai - WonderSwan",
+        )
+
+        override fun search(title: String, ratio: String, key: String): List<CoverCandidate> =
+            throw IOException("Libretro needs the platform, so it works through the cover picker of a game")
+
+        override fun searchFor(g: GameEntry, systemId: String?, ratio: String, key: String): List<CoverCandidate> {
+            val folder = folders[systemId] ?: throw IOException("Libretro has no cover set for this platform")
+            val stem = java.io.File(g.path).nameWithoutExtension
+            // the server swaps these characters for an underscore
+            fun clean(s: String) = s.replace(Regex("[&*/:`<>?\\\\|]"), "_")
+            val tries = LinkedHashSet<String>()
+            tries.add(clean(stem))
+            if (!stem.contains("(")) listOf("(USA)", "(Europe)", "(USA, Europe)", "(Japan)", "(World)").forEach { tries.add(clean(stem) + " " + it) }
+            val base = "https://thumbnails.libretro.com/" + enc(folder).replace("+", "%20") + "/Named_Boxarts/"
+            return tries.mapNotNull { t ->
+                val url = base + enc(t).replace("+", "%20") + ".png"
+                if (Net.exists(url)) CoverCandidate(url, url, name) else null
+            }
+        }
     }
 
     object TheGamesDb : Scraper {

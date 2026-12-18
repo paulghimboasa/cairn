@@ -337,6 +337,7 @@ private fun ControlsPage(vm: AppViewModel) {
         item {
             ChoiceRow("Button layout", "If A does not confirm, switch this. Nintendo: the right button confirms. Xbox: the bottom button confirms.", listOf("Nintendo layout (right button confirms)", "Xbox layout (bottom button confirms)"), if (s.nintendoLayout) 0 else 1) { i -> vm.set { x -> x.copy(nintendoLayout = i == 0) } }
         }
+        item { SettingRow("Learn the confirm button", "Press the button that should confirm and Cairn sets the layout", "Start") { vm.askConfirmButton() } }
         item { ToggleRow("Vibration", null, s.haptics) { v -> vm.set { x -> x.copy(haptics = v) } } }
         item { ToggleRow("Choose emulator per game", "Adds an emulator option to each game's menu", s.perGameEmulator) { v -> vm.set { x -> x.copy(perGameEmulator = v) } } }
         item {

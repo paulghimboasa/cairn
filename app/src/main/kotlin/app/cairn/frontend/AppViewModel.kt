@@ -364,7 +364,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun fetchCovers(g: GameEntry, s: Scraper): Result<List<CoverCandidate>> = withContext(Dispatchers.IO) {
         val ratio = systemCfg(g.systemId)?.artRatio ?: "3:4"
-        runCatching { s.search(g.title, ratio, keyFor(s)) }
+        runCatching { s.searchFor(g, g.systemId.let { id -> systemCfg(id)?.catalogId ?: id }, ratio, keyFor(s)) }
     }
 
     fun setCoverFromUrl(g: GameEntry, url: String) {
@@ -438,6 +438,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             busy = null
             say(failed?.let { "Stopped: $it" } ?: "Found details for $done games")
         }
+    }
+
+    /** Opens the dialog that waits for the player to press the button that should confirm. */
+    fun askConfirmButton() {
+        dialog = Dlg.Info(LEARN_CONFIRM_TITLE, "Press the button on your controller that should confirm, the one labeled A on the controller. Cairn sets the layout from what the controller reports. Close this window to cancel.")
+    }
+
+    fun learnConfirm(keyCode: Int) {
+        // the controller reports the button you pressed as A or B: if it says A, the bottom-button layout fits
+        val nintendo = keyCode == android.view.KeyEvent.KEYCODE_BUTTON_B
+        set { x -> x.copy(nintendoLayout = nintendo) }
+        dialog = null
+        say(if (nintendo) "Confirm set to the right button (Nintendo layout)" else "Confirm set to the bottom button (Xbox layout)")
+    }
+
+    companion object {
+        const val LEARN_CONFIRM_TITLE = "Press the confirm button"
     }
 
     /** List, then grid, then cards. */
