@@ -788,11 +788,9 @@ fun SearchScreen(vm: AppViewModel) {
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) { results2(Modifier.fillMaxSize()) }
-                // the cover of the highlighted result, with the next matches peeking out below it
+                // only the cover of the highlighted result
                 val shown = focused?.takeIf { f -> results.any { it.id == f.id } }
                 if (shown != null) {
-                    val at = results.indexOfFirst { it.id == shown.id }
-                    val next = results.drop(at + 1).take(3)
                     Column(Modifier.width(112.dp).fillMaxHeight().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         CoverArt(
                             remember(shown.id, d.meta[shown.id]?.cover) { vm.coverOf(shown) }, shown.title,
@@ -801,16 +799,6 @@ fun SearchScreen(vm: AppViewModel) {
                         Spacer(Modifier.height(6.dp))
                         Label(shown.title, size = 13, maxLines = 2, weight = FontWeight.Medium)
                         SubLabel(d.systems.find { it.id == shown.systemId }?.name ?: "", maxLines = 1, size = 12)
-                        if (next.isNotEmpty()) {
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                next.forEachIndexed { k, x ->
-                                    Box(Modifier.weight(1f).alpha(0.75f - 0.2f * k)) {
-                                        CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, d.systems.find { it.id == x.systemId }?.artRatio ?: "3:4", Modifier.fillMaxWidth())
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }
