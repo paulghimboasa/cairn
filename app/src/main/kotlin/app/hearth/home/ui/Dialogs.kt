@@ -105,6 +105,8 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.Emulator -> EmulatorDialog(vm, dlg)
                 is Dlg.AddSystem -> AddSystemDialog(vm)
                 is Dlg.CreateFolder -> CreateFolderDialog(vm)
+                is Dlg.ReplaceOptions -> ReplaceOptionsDialog(vm)
+                is Dlg.ReplacePlatforms -> ReplacePlatformsDialog(vm, dlg)
                 is Dlg.Slider -> SliderDialog(vm, dlg)
                 is Dlg.InstallEmulator -> InstallEmulatorDialog(vm, dlg.emulatorId)
                 is Dlg.SetupSystem -> SetupSystemDialog(vm, dlg.systemId)
@@ -191,7 +193,7 @@ private fun PickDialog(vm: AppViewModel, pick: Dlg.Pick) {
     DTitle(pick.title)
     LazyColumn(Modifier.heightIn(max = 360.dp)) {
         itemsIndexed(pick.options) { i, name ->
-            SettingRow(name, null, if (i == pick.selected) "✓" else null, if (i == pick.selected.coerceIn(0, pick.options.lastIndex)) Modifier.focusRequester(fr) else Modifier) {
+            SettingRow(name, null, if (i == pick.selected) "✓" else null, if (i == pick.selected.coerceIn(0, pick.options.lastIndex)) Modifier.focusRequester(fr) else Modifier, icon = pick.icons?.getOrNull(i)) {
                 vm.dialog = null
                 pick.onPick(i)
             }
@@ -364,6 +366,54 @@ private fun CreateFolderDialog(vm: AppViewModel) {
     }
 }
 
+/** Step 1 of replacing artwork and details: what to replace, and whether the player's own pictures are included. */
+@Composable
+private fun ReplaceOptionsDialog(vm: AppViewModel) {
+    val fr = rememberAutoFocus()
+    var what by remember { mutableStateOf(2) }
+    var mine by remember { mutableStateOf(false) }
+    DTitle("Replace Artwork & Metadata")
+    SubLabel("Fetches new pictures and details again and swaps them for the ones Hearth has now.", size = 14, maxLines = 3)
+    Spacer(Modifier.height(8.dp))
+    Segmented(listOf("Artwork", "Metadata", "Both"), what, { what = it }, focus = fr)
+    Spacer(Modifier.height(6.dp))
+    SettingRow("Also replace pictures I chose myself", "Off: pictures you picked or uploaded stay as they are", if (mine) "☑" else "☐") { mine = !mine }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CButton("Cancel", { vm.dialog = null })
+        CButton("Choose platforms", { vm.dialog = Dlg.ReplacePlatforms(what, mine) }, primary = true)
+    }
+}
+
+/** Step 2: the platforms that are set up, each with a checkbox. Nothing is ticked at first. */
+@Composable
+private fun ReplacePlatformsDialog(vm: AppViewModel, dlg: Dlg.ReplacePlatforms) {
+    val d by vm.data.collectAsState()
+    val fr = rememberAutoFocus()
+    val systems = d.systems
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    DTitle("Choose platforms")
+    SettingRow("Select all", null, if (systems.isNotEmpty() && picked.size == systems.size) "☑" else "☐", Modifier.focusRequester(fr)) {
+        picked = if (picked.size == systems.size) emptySet() else systems.map { it.id }.toSet()
+    }
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 260.dp)) {
+        items(systems.size) { i ->
+            val s = systems[i]
+            val n = d.games[s.id]?.size ?: 0
+            SettingRow(s.name, "$n games", if (s.id in picked) "☑" else "☐") { picked = if (s.id in picked) picked - s.id else picked + s.id }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CButton("Back", { vm.dialog = Dlg.ReplaceOptions })
+        HButton({
+            val ids = systems.map { it.id }.filter { it in picked }
+            vm.dialog = null
+            vm.replaceLibrary(ids, dlg.what, dlg.includeMine)
+        }, label = "Replace (" + picked.size + ")", kind = BtnKind.Primary, enabled = picked.isNotEmpty())
+    }
+}
+
 /** A value picked with a slider. Left and right change it, A on Save keeps it, B cancels. A finger can drag. */
 @Composable
 private fun SliderDialog(vm: AppViewModel, d: Dlg.Slider) {
@@ -528,7 +578,7 @@ private fun CoverDialog(vm: AppViewModel, g: GameEntry) {
         r == null -> SubLabel("Searching " + scrapers[tab].name + "…", size = 16)
         r.isFailure -> {
             val msg = r.exceptionOrNull()?.message ?: "Something went wrong"
-            SubLabel(if (msg == "No API key") "Add your " + scrapers[tab].name + " API key in Settings, Artwork." else msg, size = 16, maxLines = 3)
+            SubLabel(if (msg == "No API key") "Add your " + scrapers[tab].name + " API key in Settings, Artwork & Metadata." else msg, size = 16, maxLines = 3)
         }
         else -> {
             val all = r.getOrNull().orEmpty()

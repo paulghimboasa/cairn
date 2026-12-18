@@ -68,6 +68,8 @@ object Icons {
     val publisher = listOf("M4 20V9l8-5 8 5v11z", "M10 20v-6h4v6")
     val platform = listOf("M7 9h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.4 1.8L15 15H9l-.6.8A3 3 0 0 1 3 14v-1a4 4 0 0 1 4-4z", "M8 11.5v3M6.5 13h3", "M16 12.5h.01M18 13.5h.01")
     val plus = listOf("M12 5v14M5 12h14")
+    /** A console with a plus: Add platform. */
+    val addPlatform = listOf("M5 12h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z", "M12 3v6M9 6h6")
     val more = listOf("M5 12h.01M12 12h.01M19 12h.01")
     val layers = listOf("M12 4l8 4.5-8 4.5-8-4.5z", "M4 12.5l8 4.5 8-4.5", "M4 16.5l8 4.5 8-4.5")
     val close = listOf("M6 6l12 12M18 6L6 18")
@@ -186,7 +188,15 @@ fun MainBar(
         val items = buildList {
             add("Settings"); if (rootNow) add("Switch apps"); if (onView != null) add("Change view"); add("Add platform")
         }
-        vm.dialog = Dlg.Pick("More", items, -1) { i ->
+        val icons = items.map { n ->
+            when (n) {
+                "Settings" -> Icons.settings
+                "Switch apps" -> Icons.layers
+                "Change view" -> viewIcon ?: Icons.apps
+                else -> Icons.addPlatform
+            }
+        }
+        vm.dialog = Dlg.Pick("More", items, -1, icons) { i ->
             when (items[i]) {
                 "Settings" -> vm.open(Screen.Settings)
                 "Switch apps" -> vm.openSwitcher()

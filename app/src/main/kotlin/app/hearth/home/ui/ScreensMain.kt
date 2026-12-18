@@ -189,7 +189,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CButton("Rescan", { vm.rescan() }, Modifier.focusRequester(fr), primary = true)
-                    CButton("Add platform", { vm.dialog = Dlg.AddSystem })
+                    HButton({ vm.dialog = Dlg.AddSystem }, icon = Icons.addPlatform, label = "Add platform")
                 }
                 Spacer(Modifier.height(4.dp))
                 CButton("Choose another folder", {
@@ -240,8 +240,8 @@ private fun PlatformsNormal(vm: AppViewModel) {
           }
           // always the same place: centred, just above the bottom bar
           Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
-              CButton("Add platform", { vm.dialog = Dlg.AddSystem })
-              if (d.systems.size > 1) CButton("Reorder", { vm.reorderMode = true })
+              HButton({ vm.dialog = Dlg.AddSystem }, icon = Icons.addPlatform, label = "Add platform")
+              if (d.systems.size > 1) HButton({ vm.reorderMode = true }, label = "Reorder")
           }
         }
     }
@@ -480,8 +480,9 @@ private fun GameCards(
         detectHorizontalDragGestures(
             onDragStart = { dx = 0f },
             onDragEnd = {
-                if (dx < -80f && at < games.lastIndex) onSelect(at + 1)
-                else if (dx > 80f && at > 0) onSelect(at - 1)
+                // the cards wrap around: past the last one comes the first
+                if (dx < -80f && games.size > 1) onSelect(if (at < games.lastIndex) at + 1 else 0)
+                else if (dx > 80f && games.size > 1) onSelect(if (at > 0) at - 1 else games.lastIndex)
             },
             onHorizontalDrag = { _, amount -> dx += amount },
         )
@@ -509,8 +510,10 @@ private fun GameCards(
                         val right = e.key == Key.DirectionRight
                         if (!left && !right) return@onPreviewKeyEvent false
                         if (e.type == KeyEventType.KeyDown) {
-                            if (right && at < games.lastIndex) onFi(at + 1)
-                            if (left && at > 0) onFi(at - 1)
+                            if (games.size > 1) {
+                                if (right) onFi(if (at < games.lastIndex) at + 1 else 0)
+                                if (left) onFi(if (at > 0) at - 1 else games.lastIndex)
+                            }
                         }
                         true
                     },
@@ -1027,7 +1030,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                 3 -> {
                     val names = app.hearth.home.Scrapers.all.map { it.name }
                     Label("Where should artwork come from?", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Libretro works without an account. The others need a free key. If the preferred source finds nothing, Hearth tries the next one. You can change this later under Settings, Artwork.", Modifier.padding(vertical = 8.dp), 16, 4)
+                    SubLabel("Libretro works without an account. The others need a free key. If the preferred source finds nothing, Hearth tries the next one. You can change this later under Settings, Artwork & Metadata.", Modifier.padding(vertical = 8.dp), 16, 4)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         DropRow(vm, "Preferred scraper", null, names, d.settings.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } }
                         app.hearth.home.ui.keyRows(vm, d.settings).forEach { r -> SettingRow(r.title, r.sub, r.state) { r.edit() } }

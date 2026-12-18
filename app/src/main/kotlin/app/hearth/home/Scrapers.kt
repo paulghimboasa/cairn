@@ -6,6 +6,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -120,6 +122,37 @@ object Scrapers {
             "dc" to 23, "pce" to 31, "arcade" to 75, "a2600" to 26, "lynx" to 28, "ngp" to 82, "ws" to 45,
         )
 
+        /** Summary, release date, genre, developer and publisher. Field names follow the API v2 documentation and are not verified on a device. */
+        fun details(g: GameEntry, systemId: String?, key: String): GameInfo? {
+            val p = key.split("|")
+            val dev = p.getOrElse(0) { "" }
+            val devPass = p.getOrElse(1) { "" }
+            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials")
+            val sid = ids[systemId] ?: return null
+            val user = p.getOrElse(2) { "" }
+            val pass = p.getOrElse(3) { "" }
+            val rom = java.io.File(g.path).name.ifBlank { g.title }
+            var url = "https://api.screenscraper.fr/api2/jeuInfos.php?output=json&softname=Hearth&devid=" + enc(dev) + "&devpassword=" + enc(devPass) +
+                "&systemeid=" + sid + "&romnom=" + enc(rom)
+            if (user.isNotBlank()) url += "&ssid=" + enc(user) + "&sspassword=" + enc(pass)
+            val jeu = parse(Net.get(url)).jsonObject["response"]?.jsonObject?.get("jeu")?.jsonObject ?: return null
+            fun text(e: kotlinx.serialization.json.JsonElement?): String? = when (e) {
+                is JsonObject -> e["text"]?.jsonPrimitive?.contentOrNull
+                else -> null
+            }
+            fun lang(e: kotlinx.serialization.json.JsonElement?): String? {
+                val a = (e as? JsonArray)?.mapNotNull { it as? JsonObject } ?: return null
+                return (a.firstOrNull { it["langue"]?.jsonPrimitive?.contentOrNull == "en" } ?: a.firstOrNull())?.get("text")?.jsonPrimitive?.contentOrNull
+            }
+            val order = listOf("us", "wor", "eu", "jp")
+            val dates = (jeu["dates"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+                .sortedBy { m -> order.indexOf(m["region"]?.jsonPrimitive?.contentOrNull).let { if (it < 0) 99 else it } }
+            val raw = dates.firstOrNull()?.get("text")?.jsonPrimitive?.contentOrNull
+            val date = raw?.let { r -> runCatching { java.time.LocalDate.parse(r.take(10)).format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.ENGLISH)) }.getOrDefault(r) }
+            val genre = (jeu["genres"] as? JsonArray)?.mapNotNull { lang((it as? JsonObject)?.get("noms")) }?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+            return GameInfo(date, genre, text(jeu["developpeur"]), text(jeu["editeur"]), lang(jeu["synopsis"])?.takeIf { it.isNotBlank() })
+        }
+
         override fun search(title: String, ratio: String, key: String): List<CoverCandidate> =
             throw IOException("ScreenScraper needs the platform, so it works through the cover picker of a game")
 
@@ -127,7 +160,7 @@ object Scrapers {
             val p = key.split("|")
             val dev = p.getOrElse(0) { "" }
             val devPass = p.getOrElse(1) { "" }
-            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them under Artwork")
+            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them under Artwork & Metadata")
             val sid = ids[systemId] ?: throw IOException("ScreenScraper has no id for this platform in Hearth")
             val user = p.getOrElse(2) { "" }
             val pass = p.getOrElse(3) { "" }
@@ -148,7 +181,7 @@ object Scrapers {
             val p = key.split("|")
             val dev = p.getOrElse(0) { "" }
             val devPass = p.getOrElse(1) { "" }
-            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them under Artwork")
+            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them under Artwork & Metadata")
             val sid = ids[systemId] ?: return GameArt(null, null, null)
             val user = p.getOrElse(2) { "" }
             val pass = p.getOrElse(3) { "" }
@@ -181,6 +214,26 @@ object Scrapers {
             token = t
             tokenKey = k
             return t
+        }
+
+        /** Release date, genres, companies and summary of the best match. Field names follow IGDB's v4 documentation and are not verified on a device. */
+        fun details(title: String, key: String): GameInfo? {
+            val id = key.substringBefore(':')
+            val secret = key.substringAfter(':', "")
+            if (id.isBlank() || secret.isBlank()) throw IOException("No IGDB client id and secret")
+            val t = tokenFor(id, secret)
+            val body = "search \"" + title.replace("\\", " ").replace("\"", " ") + "\"; fields name,summary,first_release_date,genres.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name; limit 1;"
+            val arr = parse(Net.post("https://api.igdb.com/v4/games", body, mapOf("Client-ID" to id, "Authorization" to "Bearer $t", "Accept" to "application/json"))).jsonArray
+            val o = arr.firstOrNull()?.jsonObject ?: return null
+            val date = o["first_release_date"]?.jsonPrimitive?.longOrNull?.let {
+                java.time.Instant.ofEpochSecond(it).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                    .format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.ENGLISH))
+            }
+            val genre = (o["genres"] as? JsonArray)?.mapNotNull { it.jsonObject["name"]?.jsonPrimitive?.contentOrNull }?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+            val companies = (o["involved_companies"] as? JsonArray)?.map { it.jsonObject }.orEmpty()
+            fun who(flag: String) = companies.filter { it[flag]?.jsonPrimitive?.booleanOrNull == true }
+                .mapNotNull { it["company"]?.jsonObject?.get("name")?.jsonPrimitive?.contentOrNull }.takeIf { it.isNotEmpty() }?.joinToString(", ")
+            return GameInfo(date, genre, who("developer"), who("publisher"), o["summary"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() })
         }
 
         override fun search(title: String, ratio: String, key: String): List<CoverCandidate> {

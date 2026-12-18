@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.core.animateDpAsState
@@ -193,6 +194,7 @@ fun HButton(
     glyph: String? = null,
     onFocus: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     val p = LocalPal.current
     val fill = when (kind) {
@@ -208,7 +210,7 @@ fun HButton(
     val iconOnly = label == null && !stacked
     val sizeMod = if (iconOnly) Modifier.size(size) else Modifier.heightIn(min = size)
     FocusBox(
-        onClick, modifier.then(sizeMod), RoundedCornerShape(50), background = fill, onFocus = onFocus, onLongClick = onLongClick,
+        if (enabled) onClick else ({}), modifier.then(sizeMod).then(if (enabled) Modifier else Modifier.alpha(0.4f)), RoundedCornerShape(50), background = fill, onFocus = onFocus, onLongClick = onLongClick,
         edge = if (kind == BtnKind.Normal) p.btnEdge else null,
     ) {
         if (stacked) {
@@ -238,10 +240,11 @@ fun CButton(
 @Composable
 fun SettingRow(
     title: String, sub: String? = null, value: String? = null, modifier: Modifier = Modifier,
-    onFocus: (() -> Unit)? = null, onClick: () -> Unit,
+    onFocus: (() -> Unit)? = null, icon: List<String>? = null, onClick: () -> Unit,
 ) {
     FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = onFocus) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) { SvgIcon(icon, size = 22.dp, color = LocalPal.current.accent); Spacer(Modifier.width(14.dp)) }
             Column(Modifier.weight(1f)) {
                 Label(title, size = 17)
                 if (sub != null) SubLabel(sub)

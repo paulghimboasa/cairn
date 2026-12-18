@@ -94,6 +94,8 @@ data class GameMeta(
     val wide: String? = null,
     /** True once Hearth looked for hero, logo and landscape art, so it does not ask again and again. Resync clears it. */
     val artTried: Boolean = false,
+    /** A picture the player chose or uploaded. Replacing artwork leaves these alone unless asked. */
+    val userPicked: Boolean = false,
 )
 
 @Serializable
@@ -160,6 +162,8 @@ data class Settings(
     val ssDevPass: String = "",
     /** When the preferred scraper finds nothing, the others are tried in turn. */
     val scraperFallback: Boolean = true,
+    /** Fetch release date, genre and summary for new games. */
+    val autoDetails: Boolean = true,
     val prerelease: Boolean = false,
     val autoUpdate: Boolean = true,
     val weeklyBackup: Boolean = true,

@@ -43,6 +43,9 @@ sealed class Dlg {
     object AddSystem : Dlg()
     /** First-run setup: make the Hearth ROM folder with one empty subfolder per platform. */
     object CreateFolder : Dlg()
+    /** Replace artwork and/or details: first what and how, then which platforms. what: 0 artwork, 1 details, 2 both. */
+    object ReplaceOptions : Dlg()
+    data class ReplacePlatforms(val what: Int, val includeMine: Boolean) : Dlg()
     /** A value picked with a slider, for example the background blur. */
     data class Slider(val title: String, val min: Int, val max: Int, val value: Int, val unit: String, val onSave: (Int) -> Unit) : Dlg()
     /** Install an emulator from its official GitHub release. */
@@ -54,7 +57,7 @@ sealed class Dlg {
     /** Pick how Hearth starts a game with its emulator. [game] null means the whole platform. */
     data class LaunchMethod(val game: GameEntry?, val systemId: String) : Dlg()
     /** A list to pick one entry from, like a drop-down. */
-    data class Pick(val title: String, val options: List<String>, val selected: Int, val onPick: (Int) -> Unit) : Dlg()
+    data class Pick(val title: String, val options: List<String>, val selected: Int, val icons: List<List<String>>? = null, val onPick: (Int) -> Unit) : Dlg()
     /** Shown when a start did not work: says what was tried and offers the next method. */
     data class LaunchHelp(val game: GameEntry, val message: String, val method: String) : Dlg()
 }
@@ -690,7 +693,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { Net.download(url, dest) }.isSuccess
             }
             busy = null
-            if (ok) replaceCover(g, dest) else { dest.delete(); say("Could not download the cover") }
+            if (ok) { replaceCover(g, dest); editMeta(g.id) { it.copy(userPicked = true) } } else { dest.delete(); say("Could not download the cover") }
         }
     }
 
@@ -701,7 +704,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
             }.isSuccess
             withContext(Dispatchers.Main) {
-                if (ok) replaceCover(g, dest) else { dest.delete(); say("Could not read that image") }
+                if (ok) { replaceCover(g, dest); editMeta(g.id) { it.copy(userPicked = true) } } else { dest.delete(); say("Could not read that image") }
             }
         }
     }
@@ -759,22 +762,49 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         fetchJob = viewModelScope.launch { coversPass(systemId, false) }
     }
 
-    /** Release date, genre, developer, publisher and summary from TheGamesDB for every game of a system that has none yet. Returns how many were found, or -1 without a key. */
+    /** Sources that can give game details, in the order they are tried. Only those with a key entered. */
+    fun detailSources(): List<String> = buildList {
+        val st = data.value.settings
+        if (st.gamesDbKey.isNotBlank()) add("TheGamesDB")
+        if (st.igdbId.isNotBlank() && st.igdbSecret.isNotBlank()) add("IGDB")
+        if (st.ssDevId.isNotBlank() && st.ssDevPass.isNotBlank()) add("ScreenScraper")
+    }
+
+    /** One game's details: the first source that has something wins, and later sources fill what it left empty. */
+    private fun lookUpDetails(g: GameEntry, sources: List<String>): GameInfo? {
+        var got: GameInfo? = null
+        val st = data.value.settings
+        val sysId = systemCfg(g.systemId)?.catalogId ?: g.systemId
+        for (src in sources) {
+            val r = runCatching {
+                when (src) {
+                    "TheGamesDB" -> Scrapers.TheGamesDb.details(g.title, st.gamesDbKey)
+                    "IGDB" -> Scrapers.Igdb.details(g.title, st.igdbId + ":" + st.igdbSecret)
+                    else -> Scrapers.ScreenScraper.details(g, sysId, keyFor(Scrapers.ScreenScraper))
+                }
+            }
+            val info = r.getOrNull() ?: continue
+            val cur = got
+            got = if (cur == null) info else GameInfo(cur.released ?: info.released, cur.genre ?: info.genre, cur.developer ?: info.developer, cur.publisher ?: info.publisher, cur.summary ?: info.summary)
+            val c = got
+            if (c.released != null && c.genre != null && c.developer != null && c.publisher != null && c.summary != null) break
+        }
+        return got
+    }
+
+    /** Release date, genre, developer, publisher and summary for every game of a system that has none yet. TheGamesDB first, then IGDB, then ScreenScraper, using the ones with a key. Returns how many were found, or -1 without any key. */
     private suspend fun detailsPass(systemId: String, quiet: Boolean, force: Boolean = false): Int {
-        val key = data.value.settings.gamesDbKey
-        if (key.isBlank()) { if (!quiet) say("Details come from TheGamesDB. Enter its API key under Artwork first."); return -1 }
+        val sources = detailSources()
+        if (sources.isEmpty()) { if (!quiet) say("Game details need a key for TheGamesDB, IGDB or ScreenScraper. Enter one under Artwork & Metadata first."); return -1 }
         val list = data.value.games[systemId].orEmpty().filter { g -> val m = data.value.meta[g.id]; force || (m?.summary == null && m?.released == null) }.map { named(it) }
         if (list.isEmpty()) { if (!quiet) say("Every game already has its details"); return 0 }
         var done = 0
-        var failed: String? = null
         val name = systemCfg(systemId)?.name ?: ""
         stoppable = true
         try {
             for ((n, g) in list.withIndex()) {
                 busy = "Details " + name + " " + (n + 1) + " of " + list.size
-                val r = withContext(Dispatchers.IO) { runCatching { Scrapers.TheGamesDb.details(g.title, key) } }
-                if (r.isFailure) { failed = r.exceptionOrNull()?.message; break }
-                val info = r.getOrNull() ?: continue
+                val info = withContext(Dispatchers.IO) { lookUpDetails(g, sources) } ?: continue
                 editMeta(g.id) { it.copy(released = info.released, genre = info.genre, developer = info.developer, publisher = info.publisher, summary = info.summary) }
                 done++
             }
@@ -785,8 +815,85 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             busy = null
             stoppable = false
         }
-        if (!quiet) say(failed?.let { "Stopped: $it" } ?: "Found details for $done games")
+        if (!quiet) say("Found details for $done games")
         return done
+    }
+
+    /**
+     * Replaces artwork and/or details for the chosen platforms. what: 0 artwork, 1 details, 2 both.
+     * Pictures the player chose or uploaded stay unless [includeMine]. Old files go only when a new one is saved.
+     */
+    fun replaceLibrary(systemIds: List<String>, what: Int, includeMine: Boolean) {
+        fetchJob?.cancel()
+        fetchJob = viewModelScope.launch {
+            val sources = detailSources()
+            val art = what != 1
+            val details = what != 0
+            if (details && sources.isEmpty() && !art) { say("Game details need a key. Enter one under Artwork & Metadata first."); return@launch }
+            var covers = 0
+            var infos = 0
+            var total = 0
+            stoppable = true
+            try {
+                for (id in systemIds) {
+                    val name = systemCfg(id)?.name ?: ""
+                    val list = data.value.games[id].orEmpty().filter { includeMine || data.value.meta[it.id]?.userPicked != true }.map { named(it) }
+                    for ((n, g) in list.withIndex()) {
+                        busy = "Replacing " + name + " " + (n + 1) + " of " + list.size
+                        total++
+                        if (art) {
+                            if (findAndSave(g).source != null) covers++
+                            fetchArt(g)
+                        }
+                        if (details && sources.isNotEmpty()) {
+                            val info = withContext(Dispatchers.IO) { lookUpDetails(g, sources) }
+                            if (info != null) {
+                                editMeta(g.id) { it.copy(released = info.released, genre = info.genre, developer = info.developer, publisher = info.publisher, summary = info.summary) }
+                                infos++
+                            }
+                        }
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                say("Stopped after $total games")
+                throw e
+            } finally {
+                busy = null
+                stoppable = false
+            }
+            say("Replaced " + listOfNotNull(if (art) "$covers covers" else null, if (details) "details for $infos games" else null).joinToString(" and ") + " in $total games")
+        }
+    }
+
+    /** Missing covers and wide art for every platform, one after the other. */
+    fun fetchAllArtwork() {
+        fetchJob?.cancel()
+        fetchJob = viewModelScope.launch {
+            var covers = 0
+            try {
+                for (s in data.value.systems.map { it.id }) {
+                    covers += coversPass(s, true)
+                    if (data.value.settings.gameStyle == 1) artPass(s, true, false)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { say("Stopped. Found $covers covers"); throw e }
+            say("Found $covers covers")
+        }
+    }
+
+    /** Missing details for every platform, one after the other. */
+    fun fetchAllDetails() {
+        fetchJob?.cancel()
+        fetchJob = viewModelScope.launch {
+            var n = 0
+            try {
+                for (s in data.value.systems.map { it.id }) {
+                    val r = detailsPass(s, true)
+                    if (r < 0) { say("Game details need a key. Enter one under Artwork & Metadata first."); return@launch }
+                    n += r
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { say("Stopped. Found details for $n games"); throw e }
+            say("Found details for $n games")
+        }
     }
 
     fun fetchDetails(systemId: String) {
@@ -812,14 +919,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (systemCfg(id) == null) continue
                     covers += coversPass(id, true)
                     if (data.value.settings.gameStyle == 1) artPass(id, true, false)
-                    val n = detailsPass(id, true)
+                    val n = if (data.value.settings.autoDetails) detailsPass(id, true) else 0
                     if (n < 0) noKey = true else details += n
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 scrapeQueue.clear()
                 throw e
             }
-            say("Artwork done: $covers covers" + if (details > 0) ", details for $details games" else if (noKey) ". Add a TheGamesDB key under Artwork for game details" else "")
+            say("Artwork done: $covers covers" + if (details > 0) ", details for $details games" else if (noKey) ". Add a key under Artwork & Metadata for game details" else "")
         }
         scrapeJob = job
         fetchJob = job
@@ -855,7 +962,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             busy = "Saving picture"
             val m = data.value.meta[g.id]
             val path = saveArt(url, g, if (wide) "wide" else "hero", if (wide) m?.wide else m?.hero)
-            editMeta(g.id) { if (wide) it.copy(wide = path, artTried = true) else it.copy(hero = path, artTried = true) }
+            editMeta(g.id) { if (wide) it.copy(wide = path, artTried = true, userPicked = true) else it.copy(hero = path, artTried = true, userPicked = true) }
             busy = null
         }
     }
@@ -868,7 +975,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (!ok) { dest.delete(); say("Could not read that image"); return@withContext }
                 val m = data.value.meta[g.id]
                 (if (wide) m?.wide else m?.hero)?.let { File(it).delete() }
-                editMeta(g.id) { if (wide) it.copy(wide = dest.path, artTried = true) else it.copy(hero = dest.path, artTried = true) }
+                editMeta(g.id) { if (wide) it.copy(wide = dest.path, artTried = true, userPicked = true) else it.copy(hero = dest.path, artTried = true, userPicked = true) }
             }
         }
     }
@@ -992,10 +1099,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 if (mode != 1) { coverOk = findAndSave(named).source != null; artOk = fetchArt(g) }
                 if (mode != 0) {
-                    val key = data.value.settings.gamesDbKey
-                    if (key.isBlank()) say("Details come from TheGamesDB. Enter its API key under Artwork first.")
+                    val sources = detailSources()
+                    if (sources.isEmpty()) say("Game details need a key. Enter one under Artwork & Metadata first.")
                     else {
-                        val info = withContext(Dispatchers.IO) { runCatching { Scrapers.TheGamesDb.details(named.title, key) }.getOrNull() }
+                        val info = withContext(Dispatchers.IO) { lookUpDetails(named, sources) }
                         if (info != null) {
                             editMeta(g.id) { it.copy(released = info.released, genre = info.genre, developer = info.developer, publisher = info.publisher, summary = info.summary) }
                             detailsOk = true

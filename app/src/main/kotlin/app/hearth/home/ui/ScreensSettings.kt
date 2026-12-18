@@ -47,7 +47,7 @@ import app.hearth.home.Updater
 
 private val groups = listOf(
     "Look" to listOf("Appearance", "Layout"),
-    "Library" to listOf("Platforms", "Artwork"),
+    "Library" to listOf("Platforms", "Artwork & Metadata"),
     "Device" to listOf("Emulators", "Controls"),
     "Data" to listOf("Backup and import"),
     "About" to listOf("Updates and info"),
@@ -305,16 +305,28 @@ private fun ArtworkPage(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val s = d.settings
     val names = app.hearth.home.Scrapers.all.map { it.name }
+    val ready = vm.detailSources().size
     Page {
-        item { SectionTitle("Source") }
-        item { DropRow(vm, "Preferred scraper", "Tried first", names, s.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } } }
-        item { ToggleRow("Try the other sources too", "If the preferred one finds nothing or fails, the next one is tried, and so on", s.scraperFallback) { v -> vm.set { x -> x.copy(scraperFallback = v) } } }
-        item { ToggleRow("Pick covers automatically", "Fill in missing covers without asking", s.autoCover) { v -> vm.set { x -> x.copy(autoCover = v) } } }
         item { SectionTitle("Accounts and keys") }
         keyRows(vm, s).forEach { r -> item { SettingRow(r.title, r.sub, r.state) { r.edit() } } }
-        item { SubLabel("Libretro needs no key. Keys stay on this device and are left out of backups unless you allow it.", Modifier.padding(horizontal = 14.dp), 14, 3) }
-        item { SectionTitle("Per platform") }
+        item { SubLabel("Used for both artwork and details. Libretro needs no key. Keys stay on this device and are left out of backups unless you allow it.", Modifier.padding(horizontal = 14.dp), 14, 3) }
+        item { SectionTitle("Artwork") }
+        item { DropRow(vm, "Preferred source", "Tried first for covers", names, s.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } } }
+        item { ToggleRow("Try the other sources too", "If the preferred one finds nothing or fails, the next one is tried, and so on", s.scraperFallback) { v -> vm.set { x -> x.copy(scraperFallback = v) } } }
+        item { ToggleRow("Pick covers automatically", "Fill in missing covers without asking", s.autoCover) { v -> vm.set { x -> x.copy(autoCover = v) } } }
+        item {
+            SettingRow("Background blur", "Softer backgrounds keep text readable", if (s.bgBlur == 0) "Off" else s.bgBlur.toString()) {
+                vm.dialog = Dlg.Slider("Background blur", 0, 30, s.bgBlur, "") { v -> vm.set { x -> x.copy(bgBlur = v) } }
+            }
+        }
+        item { SettingRow("Fetch artwork for all platforms", "Finds the covers and wide pictures that are missing") { vm.fetchAllArtwork() } }
         item { SubLabel("Box art shape and \"Find missing covers\" are in each platform's settings.", Modifier.padding(horizontal = 14.dp), 14, 3) }
+        item { SectionTitle("Metadata") }
+        item { SubLabel("Details come from TheGamesDB first, then IGDB, then ScreenScraper. Only sources with a key are used.", Modifier.padding(horizontal = 14.dp), 14, 3) }
+        item { ToggleRow("Fetch details for new games", "Release date, genre, developer, publisher and a short description", s.autoDetails) { v -> vm.set { x -> x.copy(autoDetails = v) } } }
+        item { SettingRow("Fetch game details", "$ready of 3 sources ready", "Start") { vm.fetchAllDetails() } }
+        item { SectionTitle("Maintenance") }
+        item { SettingRow("Replace Artwork & Metadata", "Fetch it again for the platforms you choose") { vm.dialog = Dlg.ReplaceOptions } }
     }
 }
 
@@ -393,7 +405,7 @@ private fun ControlsPage(vm: AppViewModel) {
             SettingRow("Button help", "What every button does") {
                 vm.dialog = Dlg.Info(
                     "Button help",
-                    "D-pad or stick: move\nA: select\nB: back, or switch between the platform chooser and the game launcher\nX: game menu\nY: favorite, or search on the platform list\nL1 / R1: switch platform, or page in settings\nSelect: list or grid\nStart: settings",
+                    "D-pad or stick: move\nA: select\nB: back, or switch between the platform chooser and the game launcher\nX: game menu\nY: favorite, or search on the platform list\nL1 / R1: switch platform, or page in settings\nStart: settings",
                 )
             }
         }
