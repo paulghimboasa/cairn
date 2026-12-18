@@ -75,8 +75,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = data.value.settings
         if (!s.firstRunDone) {
             stack = listOf(Screen.FirstRun)
-        } else {
-            stack = listOf(homeScreen())
+        } else if (s.openAt == 1 && s.lastSystemId != null && data.value.systems.any { it.id == s.lastSystemId }) {
+            stack = listOf(Screen.Platforms, Screen.Games(s.lastSystemId))
         }
         viewModelScope.launch {
             delay(if (s.animations) 900 else 0)
@@ -103,27 +103,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val current: Screen get() = stack.last()
     fun open(s: Screen) { stack = stack + s }
-    /** Home is one platform at a time. Without any platform it is the platform list, which has the Add button. */
-    fun homeScreen(): Screen {
-        val d = data.value
-        val ids = d.systems.map { it.id }
-        if (ids.isEmpty()) return Screen.Platforms
-        val last = d.settings.lastSystemId?.takeIf { it in ids }
-        return Screen.Games(if (d.settings.openAt == 1 && last != null) last else ids.first())
-    }
-    fun goHome() { dialog = null; stack = listOf(homeScreen()) }
-
-    /** Moves to the previous (-1) or next (+1) platform and remembers it. */
-    fun cyclePlatform(from: String, dir: Int) {
-        val ids = data.value.systems.map { it.id }
-        val at = ids.indexOf(from)
-        if (at < 0 || ids.size < 2) return
-        showPlatform(ids[(at + dir + ids.size) % ids.size])
-    }
-    fun showPlatform(id: String) {
-        set { it.copy(lastSystemId = id) }
-        stack = listOf(Screen.Games(id))
-    }
+    fun goHome() { dialog = null; stack = listOf(Screen.Platforms) }
     fun back(): Boolean {
         if (dialog != null) { dialog = null; return true }
         if (settingsDetail && current is Screen.Settings) { settingsDetail = false; return true }
@@ -563,7 +543,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun finishFirstRun() {
         set { it.copy(firstRunDone = true) }
-        stack = listOf(homeScreen())
+        stack = listOf(Screen.Platforms)
         viewModelScope.launch { scanAll() }
     }
 }

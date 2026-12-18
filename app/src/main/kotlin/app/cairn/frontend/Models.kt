@@ -104,7 +104,7 @@ data class Settings(
     val sounds: Boolean = false,
     val animations: Boolean = true,
     /** 0 platforms, 1 last platform, 2 continue. */
-    val openAt: Int = 1,
+    val openAt: Int = 0,
     val returnToGame: Boolean = true,
     val perGameEmulator: Boolean = true,
     /** 0 SteamGridDB, 1 ScreenScraper, 2 TheGamesDB. */
