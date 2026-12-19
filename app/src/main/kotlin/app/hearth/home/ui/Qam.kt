@@ -76,11 +76,11 @@ private val qamTabs = listOf("quick" to "Quick settings", "game" to "This game",
 
 private object QIcons {
     val tab = mapOf(
-        "quick" to Icons.settings,
-        "game" to Icons.platform,
-        "apps" to Icons.appsStack,
-        "activity" to listOf("M3 12h4l3-8 4 16 3-8h4"),
-        "shortcuts" to listOf("M13 3L5 14h6l-1 7 8-11h-6z"),
+        "quick" to listOf("M13 2 4 14h7l-1 8 9-12h-7z"),
+        "game" to listOf("M3 12a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v1a4 4 0 0 1-7 2.6L13 15h-2l-1 .6A4 4 0 0 1 3 13zM6.5 11h3M8 9.5v3M15.5 10.5h.01M17.5 12.5h.01"),
+        "apps" to listOf("M4 8h16v12H4zM7 5h10"),
+        "activity" to listOf("M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2 2 0 0 0 4 0"),
+        "shortcuts" to listOf("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"),
     )
     val sun = listOf("M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4")
     val volume = listOf("M4 9.5h3.5L12 6v12l-4.5-3.5H4z", "M15.5 9a4 4 0 0 1 0 6", "M18 6.5a8 8 0 0 1 0 11")
