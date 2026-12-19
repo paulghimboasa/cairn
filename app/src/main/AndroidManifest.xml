@@ -9,10 +9,6 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <!-- Installs updates downloaded from GitHub releases. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Quick Access Menu: brightness and auto-rotate (asked for in an optional setup step), Wi-Fi state, Do not disturb. -->
-    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <application
         android:allowBackup="false"

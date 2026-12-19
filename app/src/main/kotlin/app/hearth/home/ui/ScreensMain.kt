@@ -992,7 +992,7 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
 fun FirstRunScreen(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     // the steps in order: the root step only exists when the device can offer it
-    val steps = remember(vm.rootAvailable) { buildList { add("welcome"); add("files"); add("games"); add("import"); add("art"); if (vm.rootAvailable) add("root"); add("display"); add("look"); add("done") } }
+    val steps = remember(vm.rootAvailable) { buildList { add("welcome"); add("files"); add("games"); add("import"); add("art"); if (vm.rootAvailable) add("root"); if (app.hearth.home.BuildConfig.QAM) add("display"); add("look"); add("done") } }
     val step = d.settings.firstRunStep.coerceIn(0, steps.lastIndex)
     val setStep = { n: Int -> vm.firstRunStep = n.coerceIn(0, steps.lastIndex) }
     val next = { setStep(step + 1) }

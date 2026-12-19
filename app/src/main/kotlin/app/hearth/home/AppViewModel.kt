@@ -697,7 +697,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Select (or the clock, or the edge swipe): opens or closes the menu. Does nothing while it is switched off or during setup. */
     fun toggleQam() {
-        if (!data.value.settings.qam || current is Screen.FirstRun || setupSplash) return
+        if (!BuildConfig.QAM || !data.value.settings.qam || current is Screen.FirstRun || setupSplash) return
         if (qam) { qam = false; return }
         if (dialog != null) return
         qamTab = "quick"

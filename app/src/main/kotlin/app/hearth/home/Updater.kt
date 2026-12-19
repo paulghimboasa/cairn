@@ -50,7 +50,11 @@ object Updater {
         }
         val tag = rel["tag_name"]?.jsonPrimitive?.contentOrNull ?: throw IOException("Release has no tag")
         val assets = rel["assets"]?.jsonArray.orEmpty().map { it.jsonObject }
-        fun urlOf(suffix: String) = assets.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull?.endsWith(suffix) == true }
+        // a release holds two APKs: the standard one and the "_QAM" one. Each edition updates to its own.
+        fun urlOf(suffix: String) = assets.firstOrNull {
+            val n = it["name"]?.jsonPrimitive?.contentOrNull
+            n != null && n.endsWith(suffix) && n.contains("_QAM") == BuildConfig.QAM
+        }
             ?.get("browser_download_url")?.jsonPrimitive?.contentOrNull
         return UpdateInfo(
             version = tag.trimStart('v', 'V'),

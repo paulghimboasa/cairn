@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
         }
         if (pad != null) {
             // Select opens and closes the Quick Access Menu (when it is on). The search screen keeps Select for clearing the text.
-            if (pad == Pad.SELECT && vm.data.value.settings.qam && vm.current !is Screen.Search && (vm.dialog == null || vm.qam)) {
+            if (pad == Pad.SELECT && BuildConfig.QAM && vm.data.value.settings.qam && vm.current !is Screen.Search && (vm.dialog == null || vm.qam)) {
                 if (down && e.repeatCount == 0 && vm.dialog == null) vm.toggleQam()
                 return true
             }

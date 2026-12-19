@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import app.hearth.home.Sounds
 import app.hearth.home.AppData
 import app.hearth.home.AppViewModel
+import app.hearth.home.BuildConfig
 import app.hearth.home.Screen
 import coil.compose.AsyncImage
 import java.io.File
@@ -54,7 +55,7 @@ fun AppRoot(vm: AppViewModel) {
             if (d.settings.keepAwake) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
-    val qamOpen: (() -> Unit)? = if (d.settings.qam) ({ vm.toggleQam() }) else null
+    val qamOpen: (() -> Unit)? = if (BuildConfig.QAM && d.settings.qam) ({ vm.toggleQam() }) else null
     HearthTheme(d) {
         val p = LocalPal.current
         BoxWithConstraints(Modifier.fillMaxSize().background(p.bg)) {
@@ -84,7 +85,7 @@ fun AppRoot(vm: AppViewModel) {
                     }
                     QamPanel(vm)
                     // a swipe in from the right edge opens the Quick Access Menu
-                    if (d.settings.qam && !vm.qam && vm.current !is Screen.FirstRun) {
+                    if (BuildConfig.QAM && d.settings.qam && !vm.qam && vm.current !is Screen.FirstRun) {
                         Box(
                             Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(14.dp).pointerInput(Unit) {
                                 var dx = 0f

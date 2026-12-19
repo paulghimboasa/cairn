@@ -450,7 +450,7 @@ private fun ControlsPage(vm: AppViewModel) {
             ) { i -> vm.set { x -> x.copy(nintendoLayout = i == 1) } }
         }
         item { SettingRow("Learn the confirm button", "Press the button that should confirm and Hearth sets the layout", "Start") { vm.askConfirmButton() } }
-        item { ToggleRow("Quick Access Menu", "Select opens it. On touch, tap the clock or swipe in from the right edge. Works inside Hearth", s.qam) { v -> vm.set { x -> x.copy(qam = v) } } }
+        if (BuildConfig.QAM) item { ToggleRow("Quick Access Menu", "Select opens it. On touch, tap the clock or swipe in from the right edge. Works inside Hearth", s.qam) { v -> vm.set { x -> x.copy(qam = v) } } }
         item { ToggleRow("Vibration", null, s.haptics) { v -> vm.set { x -> x.copy(haptics = v) } } }
         item {
             SettingRow("Button help", "What every button does") {
