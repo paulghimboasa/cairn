@@ -150,7 +150,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
     PadEffect(vm) {
         when (it) {
             Pad.Y -> vm.open(Screen.Search)
-            Pad.START -> openMenu(vm, if (grid) Icons.apps else Icons.list) { vm.set { s -> s.copy(platformGrid = !s.platformGrid) } }
+            Pad.START -> openMenu(vm, if (grid) Icons.apps else Icons.list, { vm.set { s -> s.copy(platformGrid = !s.platformGrid) } })
             else -> {}
         }
     }
@@ -638,7 +638,7 @@ fun AppsScreen(vm: AppViewModel) {
     PadEffect(vm) {
         when (it) {
             Pad.Y -> vm.open(Screen.Search)
-            Pad.START -> openMenu(vm, if (grid) Icons.apps else Icons.list) { vm.set { x -> x.copy(appsGrid = !x.appsGrid) } }
+            Pad.START -> openMenu(vm, if (grid) Icons.apps else Icons.list, { vm.set { x -> x.copy(appsGrid = !x.appsGrid) } })
             else -> {}
         }
     }

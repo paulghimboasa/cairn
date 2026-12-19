@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -89,8 +90,8 @@ fun AppRoot(vm: AppViewModel) {
                         Box(
                             Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(14.dp).pointerInput(Unit) {
                                 var dx = 0f
-                                androidx.compose.foundation.gestures.detectHorizontalDragGestures(
-                                    onDragStart = { dx = 0f }, onDragEnd = { if (dx < -40f) vm.toggleQam() }, onHorizontalDrag = { _, a -> dx += a },
+                                detectHorizontalDragGestures(
+                                    onDragStart = { dx = 0f }, onDragEnd = { if (dx < -40f) vm.toggleQam() }, onHorizontalDrag = { _: androidx.compose.ui.input.pointer.PointerInputChange, a: Float -> dx += a },
                                 )
                             },
                         )
