@@ -3,5 +3,19 @@
     <!-- Quick Access Menu edition only: brightness and auto-rotate (asked for in an optional setup step), Wi-Fi state, Do not disturb. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
+    <application>
+        <!-- Shows the other apps' notifications and the music player in the Quick Access Menu. Only active when the player turns on notification access. -->
+        <service
+            android:name="app.hearth.home.NotifService"
+            android:exported="true"
+            android:label="Hearth"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
 </manifest>

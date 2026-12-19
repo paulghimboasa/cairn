@@ -52,7 +52,7 @@ fun rememberAutoFocus(key: Any? = Unit): FocusRequester {
 fun PadEffect(vm: AppViewModel, onPad: (Pad) -> Unit) {
     val handler by rememberUpdatedState(onPad)
     LaunchedEffect(Unit) {
-        InputBus.events.collect { if (vm.dialog == null && vm.busy == null && vm.launching == null) handler(it) }
+        InputBus.events.collect { if (vm.dialog == null && vm.busy == null && vm.launching == null && !vm.qam) handler(it) }
     }
 }
 

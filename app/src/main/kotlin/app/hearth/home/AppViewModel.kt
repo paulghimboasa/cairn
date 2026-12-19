@@ -89,7 +89,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             dialogState = v
         }
     var toast by mutableStateOf<String?>(null)
-    var busy by mutableStateOf<String?>(null)
+    private var busyState by mutableStateOf<String?>(null)
+    /** What is running now, as one line. When it ends, the line is remembered for the Activity tab of the Quick Access Menu. */
+    var busy: String?
+        get() = busyState
+        set(v) {
+            val old = busyState
+            busyState = v
+            if (v == null && old != null) noteFinished(old)
+        }
+    /** The last few finished jobs: title and the time they ended. */
+    var finished by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    private fun noteFinished(line: String) {
+        if (listOf("Waiting", "Checking", "Saving", "Closing").any { line.startsWith(it) }) return
+        val title = line.replace(Regex("\\s+\\d+ of \\d+$"), "").trimEnd('…', '.', ' ')
+        val at = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+        finished = (listOf(title to ("Finished at " + at)) + finished).take(6)
+    }
     var launching by mutableStateOf<String?>(null)
     var update by mutableStateOf<UpdateInfo?>(null)
     var apps by mutableStateOf<List<AppInfo>>(emptyList())
@@ -390,6 +406,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun rescan() { viewModelScope.launch { scanAll() } }
+    /** Looks for new games in one platform's folder only. */
+    fun rescanSystem(id: String) {
+        val name = systemCfg(id)?.name ?: return
+        viewModelScope.launch {
+            val before = data.value.games[id].orEmpty().size
+            busy = "Scanning " + name
+            scanSystem(id)
+            busy = null
+            val diff = data.value.games[id].orEmpty().size - before
+            say(if (diff > 0) name + ": " + diff + " new games" else name + ": no changes")
+        }
+    }
     /** Coming back to Hearth with a ROM folder set but no platforms yet: look again quietly (the user may have just copied games in). */
     fun resumeScan() { if (data.value.systems.isEmpty() && data.value.settings.romRoot.isNotBlank() && busy == null) viewModelScope.launch { scanAll(silent = true) } }
 
