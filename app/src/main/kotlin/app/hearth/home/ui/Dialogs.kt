@@ -75,12 +75,19 @@ fun DialogHost(vm: AppViewModel) {
     val p = LocalPal.current
     val dialogFr = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
-    // Whatever was focused before may vanish when the dialog changes, and Android then hands focus to the screen below.
-    // If nothing inside the dialog has focus a moment later, pull it in.
+    val fm = androidx.compose.ui.platform.LocalFocusManager.current
+    // A new dialog always takes the controller: whatever had focus before (a row of the Quick Access Menu, say) is let go,
+    // and the dialog is asked for focus again and again until it really has it.
     LaunchedEffect(dlg) {
-        for (w in longArrayOf(200, 250, 500, 800)) {
-            kotlinx.coroutines.delay(w)
-            if (!hasFocus) runCatching { dialogFr.requestFocus() }
+        var tries = 0
+        kotlinx.coroutines.delay(60)
+        while (tries < 30) {
+            if (!hasFocus) {
+                if (tries % 3 == 1) runCatching { fm.clearFocus(true) }
+                runCatching { dialogFr.requestFocus() }
+            }
+            tries++
+            kotlinx.coroutines.delay(if (tries < 8) 80 else 200)
         }
     }
     Box(

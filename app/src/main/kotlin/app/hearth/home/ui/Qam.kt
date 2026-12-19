@@ -311,20 +311,38 @@ private fun RailButton(vm: AppViewModel, id: String, active: Boolean, req: Focus
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun QamContent(
     vm: AppViewModel, d: AppData, tab: String, modifier: Modifier, close: () -> Unit,
     nAccess: Boolean, onItem: (String, String?) -> Unit,
 ) {
     val ctx = LocalContext.current
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        when (tab) {
-            "quick" -> quickTab(vm, d, ctx)
-            "game" -> gameTab(vm, d, close)
-            "apps" -> appsTab(vm, close)
-            "activity" -> activityTab(vm, d)
-            "notifications" -> notificationsTab(nAccess, ctx, close, onItem)
-            else -> shortcutsTab(vm, d, ctx, close)
+    val margin = with(androidx.compose.ui.platform.LocalDensity.current) { 14.dp.toPx() }
+    // a focused row is scrolled in with some air around it, so its ring is never cut off by the edge or the hint bar
+    val spec = remember(margin) {
+        object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                val end = offset + size
+                return when {
+                    size + 2 * margin > containerSize -> offset
+                    offset < margin -> offset - margin
+                    end > containerSize - margin -> end - (containerSize - margin)
+                    else -> 0f
+                }
+            }
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
+        LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (tab) {
+                "quick" -> quickTab(vm, d, ctx)
+                "game" -> gameTab(vm, d, close)
+                "apps" -> appsTab(vm, close)
+                "activity" -> activityTab(vm, d)
+                "notifications" -> notificationsTab(nAccess, ctx, close, onItem)
+                else -> shortcutsTab(vm, d, ctx, close)
+            }
         }
     }
 }
@@ -374,10 +392,10 @@ private fun Avatar(name: String, size: Dp = 34.dp) {
 
 /** A card that is only read: a title, a value on the right, optional bar. */
 @Composable
-private fun InfoCard(title: String, value: String?, sub: String? = null, frac: Float? = null) {
+private fun InfoCard(title: String, value: String?, sub: String? = null, frac: Float? = null, modifier: Modifier = Modifier) {
     val p = LocalPal.current
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.btn).padding(horizontal = 12.dp, vertical = 12.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.btn).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -451,11 +469,11 @@ private fun BatteryCard(ctx: Context) {
 private fun Tile(title: String, sub: String, on: Boolean, icon: List<String>, modifier: Modifier, onClick: () -> Unit) {
     val p = LocalPal.current
     val fg = if (on) p.onAccent else p.text
-    FocusBox(onClick, modifier.heightIn(min = 72.dp), RoundedCornerShape(14.dp), background = if (on) p.accent else p.btn) {
+    FocusBox(onClick, modifier.height(104.dp), RoundedCornerShape(14.dp), background = if (on) p.accent else p.btn) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SvgIcon(icon, size = 20.dp, color = fg)
             Label(title, size = 13, color = fg, weight = FontWeight.SemiBold, maxLines = 2)
-            Label(sub, size = 12, color = fg.copy(alpha = 0.78f), maxLines = 2)
+            Label(sub, size = 12, color = fg.copy(alpha = 0.78f), maxLines = 1)
         }
     }
 }
@@ -716,7 +734,7 @@ private fun LazyListScope.appsTab(vm: AppViewModel, close: () -> Unit) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FocusBox({ close(); vm.openApp(a.pkg) }, Modifier.weight(1f).heightIn(min = 52.dp), RoundedCornerShape(14.dp), background = p.btn) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Avatar(a.label)
+                                AppIcon(a.pkg, 36.dp)
                                 Column(Modifier.weight(1f)) {
                                     Label(a.label, size = 15, weight = FontWeight.Medium)
                                     Label(a.memory + "  ·  " + a.ago, size = 12, color = p.sub)
@@ -753,7 +771,17 @@ private fun LazyListScope.activityTab(vm: AppViewModel, d: AppData) {
     } else if (vm.finished.isEmpty()) {
         item { InfoCard("Now", "Nothing is running") }
     }
-    vm.finished.forEach { (title, detail) -> item { InfoCard(title, null, detail) } }
+    vm.finished.forEachIndexed { i, (title, detail) ->
+        item(key = "fin$i$title$detail") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InfoCard(title, null, detail, modifier = Modifier.weight(1f))
+                HButton({ vm.finished = vm.finished.filterIndexed { j, _ -> j != i } }, icon = Icons.close, size = 40.dp)
+            }
+        }
+    }
+    if (vm.finished.isNotEmpty()) item(key = "finclear") {
+        HButton({ vm.finished = emptyList() }, Modifier.fillMaxWidth(), icon = Icons.close, label = "Clear all", kind = BtnKind.Danger, size = 44.dp)
+    }
     item { QRow("Copy launch log", "For when a game does not start", icon = QIcons.note) { vm.copyLog() } }
     if (d.log.isNotEmpty()) item { SectionTitle("Recent launches") }
     d.log.takeLast(6).reversed().forEach { e ->
@@ -817,7 +845,7 @@ private fun NotifRow(n: NItem, close: () -> Unit, onItem: (String, String?) -> U
             background = p.btn, onFocus = { onItem("row", n.key) },
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Avatar(n.app, 32.dp)
+                AppIcon(n.pkg, 32.dp)
                 Column(Modifier.weight(1f)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Label(n.app, Modifier.weight(1f), 11, p.sub)
@@ -877,14 +905,9 @@ private fun MediaCard(m: MediaInfo, onItem: (String, String?) -> Unit) {
 // ---------- shortcuts ----------
 
 private fun LazyListScope.shortcutsTab(vm: AppViewModel, d: AppData, ctx: Context, close: () -> Unit) {
-    val isHome = runCatching {
-        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        ctx.packageManager.resolveActivity(i, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == ctx.packageName
-    }.getOrDefault(false)
     item { QRow("Hearth settings", icon = QIcons.hearth, chevron = true) { close(); vm.open(Screen.Settings) } }
     item { QRow("Rescan all platforms", icon = QIcons.rescan) { close(); vm.rescan() } }
     item { QRow("Android settings", icon = QIcons.phone, chevron = true) { startIntent(ctx, Intent(android.provider.Settings.ACTION_SETTINGS)) } }
-    item { QRow("Default home app", "Make Hearth the home screen", if (isHome) "Hearth" else null, QIcons.home, chevron = true) { vm.openHomeSettings() } }
     if (d.settings.rootGranted) {
         item { QRow("Reboot", icon = QIcons.reboot, tag = "Root") { vm.dialog = Dlg.Confirm("Reboot the device?", "Apps you have open will close.", true) { vm.rootPower(true) } } }
         item { QRow("Power off", icon = QIcons.power, danger = true) { vm.dialog = Dlg.Confirm("Power off the device?", "Apps you have open will close.", true) { vm.rootPower(false) } } }
