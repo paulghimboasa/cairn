@@ -310,6 +310,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
     // Add game and Platform settings sit in the Start menu
     val extras = buildList {
         if (isPc) add(BarAction("Add game", Icons.plus) { vm.dialog = Dlg.AddPcGame })
+        if (sys?.id == "android") add(BarAction("Add apps", Icons.plus) { vm.dialog = Dlg.AddApps })
         if (!special && !s.hidden) add(BarAction("Platform settings", Icons.platform) { vm.open(Screen.SystemEdit(s.systemId)) })
     }
     PadEffect(vm) { pad ->
@@ -826,7 +827,10 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
     ) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 4.dp)) {
             item { SectionTitle("Setup") }
-            item {
+            if (id == "android") item {
+                SettingRow("Add apps", "Choose installed apps to show as games here", games.size.toString(), Modifier.focusRequester(fr)) { vm.dialog = Dlg.AddApps }
+            }
+            if (id != "android") item {
                 SettingRow(
                     if (id == "pc") "GameNative export folder" else "ROM folder",
                     sys.folder.ifBlank { "Not set" } + if (id == "pc") "\nUse GameNative's frontend export, then pick the folder it writes to. If each store has its own folder, pick their common parent." else "",

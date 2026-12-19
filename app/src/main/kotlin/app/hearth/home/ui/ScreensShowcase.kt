@@ -269,6 +269,7 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
     val isPc = s.systemId == "pc"
     val extras = buildList {
         if (isPc) add(BarAction("Add game", Icons.plus) { vm.dialog = Dlg.AddPcGame })
+        if (s.systemId == "android") add(BarAction("Add apps", Icons.plus) { vm.dialog = Dlg.AddApps })
         if (!special) add(BarAction("Platform settings", Icons.platform) { vm.open(Screen.SystemEdit(s.systemId)) })
     }
     PadEffect(vm) { pad ->

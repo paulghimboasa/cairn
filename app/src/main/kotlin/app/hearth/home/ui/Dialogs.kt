@@ -116,6 +116,7 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.LaunchMethod -> LaunchMethodDialog(vm, dlg)
                 is Dlg.LaunchHelp -> LaunchHelpDialog(vm, dlg)
                 is Dlg.Pick -> PickDialog(vm, dlg)
+                is Dlg.AddApps -> AddAppsDialog(vm)
                 is Dlg.AddPcGame -> TextDialog(vm, "Add a PC game (title,steam app id)", "", false, false) { v ->
                     val title = v.substringBefore(',').trim()
                     val id = v.substringAfter(',', "").trim()
@@ -140,7 +141,8 @@ private fun GameMenu(vm: AppViewModel, g: GameEntry) {
     DTitle(g.title)
     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SettingRow("Play", modifier = Modifier.focusRequester(fr)) { vm.dialog = null; vm.play(g) }
-        SettingRow("Resync artwork", "Fetch cover, background art or details again") {
+        val isApp = g.systemId == "android"
+        if (!isApp) SettingRow("Resync artwork", "Fetch cover, background art or details again") {
             vm.dialog = Dlg.Pick("Resync " + g.title, listOf("Covers only", "Details only", "Covers and details"), -1) { i -> vm.resyncGame(g, if (i == 0) 0 else if (i == 1) 1 else 2) }
         }
         SettingRow(if (m?.favorite == true) "Remove from favorites" else "Add to favorites") { vm.toggleFavorite(g); vm.dialog = null }
@@ -149,14 +151,15 @@ private fun GameMenu(vm: AppViewModel, g: GameEntry) {
             vm.dialog = Dlg.Text("Name of the game (empty restores \"$orig\")", g.title) { v -> vm.renameGame(g, v) }
         }
         SettingRow("Cover art") { vm.dialog = Dlg.Cover(g) }
-        SettingRow("Launch method", "Now: " + vm.methodOf(g).label + ". Change it if the game does not start") { vm.dialog = Dlg.LaunchMethod(g, g.systemId) }
-        if (d.settings.perGameEmulator) {
+        if (!isApp) SettingRow("Launch method", "Now: " + vm.methodOf(g).label + ". Change it if the game does not start") { vm.dialog = Dlg.LaunchMethod(g, g.systemId) }
+        if (!isApp && d.settings.perGameEmulator) {
             SettingRow("Emulator", if (m?.emulatorId == null) "Platform default" else null, emu?.name) { vm.dialog = Dlg.Emulator(g.systemId, g.id) }
         }
         if (emu != null && (emu.kind == LaunchKind.LEARNED || emu.kind == LaunchKind.SHORTCUT)) {
             SettingRow("Pin a launch shortcut", if (m?.learned != null) "Already saved" else "Opens the emulator so you can pin one for this game") { vm.teachShortcut(g) }
         }
-        SettingRow(if (m?.hidden == true) "Show again" else "Hide this game") { vm.setHidden(g, m?.hidden != true); vm.dialog = null }
+        if (isApp) SettingRow("Remove from Android", "The app stays installed") { vm.removeAndroidApp(g); vm.dialog = null }
+        else SettingRow(if (m?.hidden == true) "Show again" else "Hide this game") { vm.setHidden(g, m?.hidden != true); vm.dialog = null }
     }
 }
 
@@ -534,6 +537,44 @@ private fun AddSystemDialog(vm: AppViewModel) {
     CButton("Close", { vm.dialog = null })
 }
 
+@Composable
+private fun AndroidSetupDialog(vm: AppViewModel, id: String) {
+    val d by vm.data.collectAsState()
+    val fr = rememberAutoFocus()
+    DTitle("Set up Android")
+    SubLabel("Apps you add here show up like games. A press on one opens the app. There is no folder and no emulator to choose.", size = 15, maxLines = 4)
+    Spacer(Modifier.height(8.dp))
+    SettingRow("Add apps", "Choose installed apps", d.games["android"].orEmpty().size.toString(), Modifier.focusRequester(fr)) { vm.dialog = Dlg.AddApps }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CButton("✓  OK", { vm.finishSetup(id) }, primary = true)
+        CButton("Cancel", { vm.cancelSetup(id) })
+    }
+}
+
+@Composable
+private fun AddAppsDialog(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    val fr = rememberAutoFocus()
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshApps() }
+    val have = d.games["android"].orEmpty().mapNotNull { it.extra }.toSet()
+    val free = vm.apps.filter { it.pkg !in have }
+    val chosen = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    DTitle("Add apps")
+    if (free.isEmpty()) SubLabel("Every installed app is already added.")
+    LazyColumn(Modifier.heightIn(max = 300.dp)) {
+        itemsIndexed(free, key = { _, a -> a.pkg }) { i, a ->
+            val on = a.pkg in chosen
+            SettingRow(a.label, null, if (on) "✓" else null, if (i == 0) Modifier.focusRequester(fr) else Modifier) { if (on) chosen.remove(a.pkg) else chosen.add(a.pkg) }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CButton(if (chosen.isEmpty()) "Add" else "Add " + chosen.size, { vm.dialog = null; vm.addAndroidApps(free.filter { it.pkg in chosen }) }, primary = true)
+        CButton("Cancel", { vm.dialog = null })
+    }
+}
+
 /**
  * Shown right after a platform is added: pick the ROM folder and the emulator in one place.
  * OK keeps the platform and starts fetching artwork, Cancel (or B) forgets it again.
@@ -544,6 +585,7 @@ private fun SetupSystemDialog(vm: AppViewModel, id: String) {
     val fr = rememberAutoFocus()
     val sys = d.systems.find { it.id == id }
     if (sys == null) { vm.dialog = null; return }
+    if (id == "android") { AndroidSetupDialog(vm, id); return }
     val rec = vm.emulatorsFor(id)
     val isPc = id == "pc"
     val folderOk = sys.folder.isNotBlank() && java.io.File(sys.folder).let { it.isDirectory && it.canRead() }

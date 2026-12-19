@@ -11,6 +11,7 @@ import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,8 @@ sealed class Dlg {
     /** An emulator in Settings: what it is, where it comes from, and the launch command on request. */
     data class EmuDetail(val emulatorId: String) : Dlg()
     object AddPcGame : Dlg()
+    /** Pick installed apps to show as games on the Android platform. */
+    object AddApps : Dlg()
     /** Pick how Hearth starts a game with its emulator. [game] null means the whole platform. */
     data class LaunchMethod(val game: GameEntry?, val systemId: String) : Dlg()
     /** A list to pick one entry from, like a drop-down. */
@@ -262,8 +265,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (d.systems.any { it.id == def.id }) return
         if (def.id in d.settings.ignoredSystems) store.update { it.copy(settings = it.settings.copy(ignoredSystems = it.settings.ignoredSystems - def.id)) }
         val folder = Scanner.findFolder(d.settings.romRoot, def)
-            ?: if (def.id == "pc" || d.settings.romRoot.isBlank()) "" else d.settings.romRoot + "/" + def.folders.first()
-        val cfg = SystemCfg(id = def.id, name = def.name, folder = folder, extensions = def.exts, emulatorId = def.emulator, artRatio = "2:3", catalogId = def.id)
+            ?: if (def.id == "pc" || def.id == "android" || d.settings.romRoot.isBlank()) "" else d.settings.romRoot + "/" + def.folders.first()
+        val cfg = SystemCfg(id = def.id, name = def.name, folder = folder, extensions = def.exts, emulatorId = def.emulator, artRatio = def.ratio.takeIf { def.id == "android" } ?: "2:3", catalogId = def.id)
         store.update { it.copy(systems = it.systems + cfg) }
         viewModelScope.launch { scanSystem(def.id) }
     }
@@ -306,7 +309,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val clean = data.value.settings.cleanNames
         val found = withContext(Dispatchers.IO) { Scanner.scan(sys, clean) }
         store.update { d ->
-            val manual = d.games[id].orEmpty().filter { it.path.startsWith("manual:") }
+            val manual = d.games[id].orEmpty().filter { it.path.startsWith("manual:") || it.path.startsWith("app:") }
             d.copy(games = d.games + (id to (found + manual)))
         }
     }
@@ -352,6 +355,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!base.exists() && !base.mkdirs()) throw java.io.IOException("Could not create " + root)
         var made = 0
         for (def in Catalog.systems) {
+            if (def.id == "android") continue
             val f = File(base, def.folders.first())
             if (!f.exists()) { if (f.mkdirs()) made++ }
         }
@@ -429,6 +433,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun editMeta(id: String, f: (GameMeta) -> GameMeta) =
         store.update { d -> d.copy(meta = d.meta + (id to f(d.meta[id] ?: GameMeta()))) }
 
+    /** Adds installed apps to the Android platform. The app's icon becomes the cover. */
+    fun addAndroidApps(list: List<AppInfo>) {
+        val have = data.value.games["android"].orEmpty().mapNotNull { it.extra }.toSet()
+        val fresh = list.filter { it.pkg !in have }.map { a -> GameEntry(Scanner.gameId("app:" + a.pkg), "android", a.label, "app:" + a.pkg, 1, a.pkg) }
+        if (fresh.isEmpty()) return
+        viewModelScope.launch {
+            val icons = withContext(Dispatchers.IO) { fresh.associate { g -> g.id to saveAppIcon(g) } }
+            store.update { d ->
+                var meta = d.meta
+                icons.forEach { (id, path) -> if (path != null) meta = meta + (id to (meta[id] ?: GameMeta()).copy(cover = path)) }
+                d.copy(games = d.games + ("android" to (d.games["android"].orEmpty() + fresh)), meta = meta)
+            }
+            say("Added " + fresh.size + if (fresh.size == 1) " app" else " apps")
+        }
+    }
+
+    private fun saveAppIcon(g: GameEntry): String? = runCatching {
+        val f = File(coversDir, "app_" + g.id + ".png")
+        val bmp = ctx.packageManager.getApplicationIcon(g.extra!!).toBitmap(256, 256)
+        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        f.path
+    }.getOrNull()
+
+    fun removeAndroidApp(g: GameEntry) = store.update { d ->
+        d.copy(games = d.games + ("android" to d.games["android"].orEmpty().filter { it.id != g.id }), meta = d.meta - g.id)
+    }
+
+    /** Opens the app itself. No emulator, no launch method. */
+    private fun playApp(g: GameEntry) {
+        val pkg = g.extra ?: return
+        if (ctx.packageManager.getLaunchIntentForPackage(pkg) == null) { say(g.title + " is not installed any more"); return }
+        store.update { cur ->
+            val m = cur.meta[g.id] ?: GameMeta()
+            cur.copy(
+                meta = cur.meta + (g.id to m.copy(lastPlayed = System.currentTimeMillis(), plays = m.plays + 1)),
+                settings = cur.settings.copy(lastGameId = g.id, lastSystemId = g.systemId),
+            )
+        }
+        openApp(pkg)
+    }
+
     fun addPcGame(title: String, appId: String) {
         val g = GameEntry(Scanner.gameId("manual:" + title + appId), "pc", title, "manual:$title", 1, appId.trim())
         store.update { d -> d.copy(games = d.games + ("pc" to (d.games["pc"].orEmpty() + g))) }
@@ -464,6 +509,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- launching ----------
 
     fun play(g: GameEntry, variantId: String? = null) {
+        if (g.systemId == "android") { playApp(g); return }
         val d = data.value
         val sys = d.systems.find { it.id == g.systemId } ?: return
         val emu = emulatorFor(g)
@@ -911,7 +957,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Used when a platform is set up. The player can stop it with B.
      */
     fun queueScrape(systemId: String) {
-        if (!data.value.settings.autoCover) return
+        if (systemId == "android" || !data.value.settings.autoCover) return
         if (systemId !in scrapeQueue) scrapeQueue.addLast(systemId)
         if (scrapeJob?.isActive == true) return
         val job = viewModelScope.launch {

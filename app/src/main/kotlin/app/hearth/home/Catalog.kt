@@ -42,6 +42,8 @@ object Catalog {
         SystemDef("ngp", "Neo Geo Pocket", listOf("ngp", "ngpc"), listOf("ngp", "ngc", "zip"), "retroarch", "3:4", "mednafen_ngp_libretro_android.so"),
         SystemDef("ws", "WonderSwan", listOf("wonderswan", "ws"), listOf("ws", "wsc", "zip"), "retroarch", "3:4", "mednafen_wswan_libretro_android.so"),
         SystemDef("pc", "PC", listOf("pc", "windows"), listOf("steam", "epic", "gog", "amazon", "custom", "pcgame"), "gamenative", "16:9"),
+        // apps you pick from the installed ones: no folder, no emulator
+        SystemDef("android", "Android", listOf("android"), emptyList(), "android", "1:1"),
     )
 
     fun system(id: String?): SystemDef? = systems.find { it.id == id }
@@ -50,7 +52,7 @@ object Catalog {
         "nes" to "NES", "snes" to "SNES", "n64" to "N64", "gb" to "GB", "gbc" to "GBC", "gba" to "GBA", "nds" to "NDS", "n3ds" to "3DS",
         "switch" to "Switch", "gc" to "GC", "wii" to "Wii", "psx" to "PSX", "ps2" to "PS2", "psp" to "PSP", "md" to "MD", "sms" to "SMS",
         "gg" to "GG", "saturn" to "Saturn", "dc" to "DC", "pce" to "PCE", "arcade" to "Arcade", "a2600" to "2600", "lynx" to "Lynx",
-        "ngp" to "NGP", "ws" to "WS", "pc" to "PC",
+        "ngp" to "NGP", "ws" to "WS", "pc" to "PC", "android" to "Android",
     )
 
     /** A short tab label such as SNES or GBA. */
