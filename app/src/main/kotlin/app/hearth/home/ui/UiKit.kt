@@ -167,7 +167,7 @@ fun FocusBox(
             .focusRequester(own)
             .onFocusChanged {
                 focused = it.isFocused
-                if (it.isFocused) { LastFocus.current = own; LongPress.current = onLongClick; if (!plain) app.hearth.home.Sounds.move(); onFocus?.invoke() } else if (LongPress.current === onLongClick) LongPress.current = null
+                if (it.isFocused) { LastFocus.current = own; LongPress.current = onLongClick; app.hearth.home.Sounds.move(); onFocus?.invoke() } else if (LongPress.current === onLongClick) LongPress.current = null
             }
             .combinedClickable(onClick = { app.hearth.home.Sounds.select(); onClick() }, onLongClick = onLongClick),
         content = content,

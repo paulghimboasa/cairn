@@ -1053,7 +1053,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                         SettingRow("ES-DE", "Pick the ES-DE folder. Favorites and covers come over", null, Modifier.focusRequester(fr)) { vm.pickFolder?.invoke { vm.importFrom("esde", it) } }
                         SettingRow("Pegasus", "Pick the folder with metadata.pegasus.txt. Launch commands come over") { vm.pickFolder?.invoke { vm.importFrom("pegasus", it) } }
                         SettingRow("Folder of images", "Pictures named like the games become covers") { vm.pickFolder?.invoke { vm.importFrom("media", it) } }
-                        val backups = remember { Backup.list() }
+                        val backups = remember { app.hearth.home.Backup.list() }
                         backups.take(3).forEach { f ->
                             SettingRow("Restore " + f.name.removePrefix("hearth-backup-").removeSuffix(".json"), "Your current platforms, favorites and settings are replaced", "Restore") {
                                 vm.dialog = Dlg.Confirm("Restore this backup?", "Your current platforms, favorites and settings are replaced.", danger = true) { vm.restore(f) }
