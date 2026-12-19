@@ -4,13 +4,15 @@ import java.io.File
 
 /**
  * Reads the marker files that GameNative's frontend export writes: one small file per installed game,
- * named "<Game title>.<store>" (for example "Half-Life 2.steam"), one folder per store.
+ * named "<Game title>.<store>" (for example "Half-Life 2.steam"; custom games end in ".pcgame"), one folder per store.
  * Only the name pattern and the "file holds the game id" part are documented, so the reader is forgiving.
  * Exporting again after an install or uninstall and scanning again keeps the list in step.
  */
 object GameNativeExport {
     private val sources = mapOf(
         "steam" to "STEAM", "epic" to "EPIC", "gog" to "GOG", "amazon" to "AMAZON", "custom" to "CUSTOM_GAME",
+        // GameNative writes custom games as "<title>.pcgame"
+        "pcgame" to "CUSTOM_GAME",
     )
 
     fun scan(root: File): List<GameEntry> {

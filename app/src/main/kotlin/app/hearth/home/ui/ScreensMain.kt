@@ -306,6 +306,12 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
     }
 
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val isPc = sys?.id == "pc" && !s.hidden
+    // Add game and Platform settings sit in the Start menu
+    val extras = buildList {
+        if (isPc) add(BarAction("Add game", Icons.plus) { vm.dialog = Dlg.AddPcGame })
+        if (!special && !s.hidden) add(BarAction("Platform settings", Icons.platform) { vm.open(Screen.SystemEdit(s.systemId)) })
+    }
     PadEffect(vm) { pad ->
         val g = games.getOrNull(fi)
         when (pad) {
@@ -315,7 +321,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             Pad.Y -> {
                 if (g != null) vm.toggleFavorite(g)
             }
-            Pad.START -> openMenu(vm, if (cards) Icons.cards else if (grid) Icons.apps else Icons.list) { vm.cycleGameView() }
+            Pad.START -> openMenu(vm, if (cards) Icons.cards else if (grid) Icons.apps else Icons.list, { vm.cycleGameView() }, extras)
             Pad.SELECT -> {}
             Pad.L1, Pad.R1 -> {
                 if (!s.hidden) {
@@ -329,11 +335,6 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
         }
     }
 
-    val isPc = sys?.id == "pc" && !s.hidden
-    val extras = buildList {
-        if (isPc) add(BarAction("Add game", Icons.plus) { vm.dialog = Dlg.AddPcGame })
-        if (!special && !s.hidden) add(BarAction("Platform", Icons.platform) { vm.open(Screen.SystemEdit(s.systemId)) })
-    }
     // Y only shows while a game is focused, and is struck through when that game is a favorite already
     val focusedGame = games.getOrNull(fi)
     val focusedFav = focusedGame != null && d.meta[focusedGame.id]?.favorite == true

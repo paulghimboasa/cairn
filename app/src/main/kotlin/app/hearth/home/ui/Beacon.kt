@@ -167,26 +167,33 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
     }
 }
 
-/** The menu behind the Start button: Settings, Switch apps (with root), Change view and Add platform. */
-fun openMenu(vm: AppViewModel, viewIcon: List<String>?, onView: (() -> Unit)?) {
+/**
+ * The menu behind the Start button: Settings, Switch apps (with root), Change view, the screen's own [extras]
+ * (Add game, Platform settings) and Add platform.
+ */
+fun openMenu(vm: AppViewModel, viewIcon: List<String>?, onView: (() -> Unit)?, extras: List<BarAction> = emptyList()) {
     val rootNow = vm.data.value.settings.rootGranted
     val items = buildList {
-        add("Settings"); if (rootNow) add("Switch apps"); if (onView != null) add("Change view"); add("Add platform")
+        add("Settings"); if (rootNow) add("Switch apps"); if (onView != null) add("Change view")
+        extras.forEach { add(it.label) }
+        add("Add platform")
     }
     val icons = items.map { n ->
         when (n) {
             "Settings" -> Icons.settings
             "Switch apps" -> Icons.layers
             "Change view" -> viewIcon ?: Icons.apps
-            else -> Icons.addPlatform
+            "Add platform" -> Icons.addPlatform
+            else -> extras.firstOrNull { it.label == n }?.icon ?: Icons.more
         }
     }
     vm.dialog = Dlg.Pick("Menu", items, -1, icons) { i ->
-        when (items[i]) {
+        when (val n = items[i]) {
             "Settings" -> vm.open(Screen.Settings)
             "Switch apps" -> vm.openSwitcher()
             "Change view" -> onView?.invoke()
-            else -> vm.dialog = Dlg.AddSystem
+            "Add platform" -> vm.dialog = Dlg.AddSystem
+            else -> extras.firstOrNull { it.label == n }?.onClick?.invoke()
         }
     }
 }
@@ -194,7 +201,7 @@ fun openMenu(vm: AppViewModel, viewIcon: List<String>?, onView: (() -> Unit)?) {
 class BarAction(val label: String, val icon: List<String>, val onClick: () -> Unit)
 
 /**
- * The bottom bar. On a wide screen: Apps, the view button, the extras (Platform, Add game), More, then the controller hints.
+ * The bottom bar. On a wide screen: Apps, the view button, then the controller hints. The extras (Platform settings, Add game) live in the menu.
  * On a narrow screen the same buttons plus Search sit in one row.
  * [viewIcon] null means the screen has no view button. Search is in the top row on a wide screen.
  */
@@ -207,12 +214,12 @@ fun MainBar(
     val compact = LocalCompact.current
     val apps = BarAction("Apps", Icons.appsStack) { vm.open(Screen.Apps) }
     // Settings, the app switcher, the view and Add platform live behind one menu: the Start button, or this button on a narrow screen.
-    val more = BarAction("Menu", Icons.more) { openMenu(vm, viewIcon, onView) }
+    val more = BarAction("Menu", Icons.more) { openMenu(vm, viewIcon, onView, extras) }
     val view = if (viewIcon != null && onView != null) BarAction("View", viewIcon, onView) else null
     val search = BarAction("Search", Icons.search) { vm.open(Screen.Search) }
     if (compact) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOfNotNull(if (showApps) apps else null, search, view).plus(extras).plus(more).forEach {
+            listOfNotNull(if (showApps) apps else null, search, view).plus(more).forEach {
                 HButton(it.onClick, Modifier.weight(1f), icon = it.icon, label = it.label, stacked = true, size = 56.dp)
             }
         }
@@ -220,7 +227,6 @@ fun MainBar(
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showApps) HButton(apps.onClick, icon = apps.icon, label = apps.label)
             if (view != null) HButton(view.onClick, icon = view.icon)
-            extras.forEach { HButton(it.onClick, icon = it.icon, label = it.label) }
             Spacer(Modifier.weight(1f))
             HintItems(hints, inert)
         }

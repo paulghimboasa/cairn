@@ -41,7 +41,7 @@ object Catalog {
         SystemDef("lynx", "Atari Lynx", listOf("atarilynx", "lynx"), listOf("lnx", "zip"), "retroarch", "3:4", "handy_libretro_android.so"),
         SystemDef("ngp", "Neo Geo Pocket", listOf("ngp", "ngpc"), listOf("ngp", "ngc", "zip"), "retroarch", "3:4", "mednafen_ngp_libretro_android.so"),
         SystemDef("ws", "WonderSwan", listOf("wonderswan", "ws"), listOf("ws", "wsc", "zip"), "retroarch", "3:4", "mednafen_wswan_libretro_android.so"),
-        SystemDef("pc", "PC", listOf("pc", "windows"), listOf("steam", "epic", "gog", "amazon", "custom"), "gamenative", "16:9"),
+        SystemDef("pc", "PC", listOf("pc", "windows"), listOf("steam", "epic", "gog", "amazon", "custom", "pcgame"), "gamenative", "16:9"),
     )
 
     fun system(id: String?): SystemDef? = systems.find { it.id == id }

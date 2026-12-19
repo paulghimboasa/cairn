@@ -266,11 +266,16 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
     }
     val bgGame = games.find { it.id == bgId } ?: g
 
+    val isPc = s.systemId == "pc"
+    val extras = buildList {
+        if (isPc) add(BarAction("Add game", Icons.plus) { vm.dialog = Dlg.AddPcGame })
+        if (!special) add(BarAction("Platform settings", Icons.platform) { vm.open(Screen.SystemEdit(s.systemId)) })
+    }
     PadEffect(vm) { pad ->
         when (pad) {
             Pad.X -> if (g != null) vm.dialog = Dlg.GameMenu(g)
             Pad.Y -> if (g != null) vm.toggleFavorite(g)
-            Pad.START -> openMenu(vm, null, null)
+            Pad.START -> openMenu(vm, null, null, extras)
             Pad.L1, Pad.R1 -> {
                 val ids = vm.cycleIds()
                 val i = ids.indexOf(s.systemId)
@@ -287,9 +292,6 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
         add("B" to "Systems"); add("Start" to "Menu")
     }
     val noArt = !vm.canFetchArt() && d.meta.values.none { it.hero != null }
-    val extras = buildList {
-        if (!special) add(BarAction("Platform", Icons.platform) { vm.open(Screen.SystemEdit(s.systemId)) })
-    }
 
     Box(Modifier.fillMaxSize()) {
         Crossfade(bgGame?.id, label = "showcaseBg") { gid ->
