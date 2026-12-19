@@ -149,9 +149,33 @@ fun SettingsScreen(vm: AppViewModel) {
     }
 }
 
+/** A note that the controller can stop on, so a long text at the end of a page can always be scrolled into view and read. */
+@Composable
+private fun Note(text: String) {
+    FocusBox({}, Modifier.fillMaxWidth().padding(horizontal = 4.dp), RoundedCornerShape(12.dp), background = null) {
+        SubLabel(text, Modifier.padding(horizontal = 10.dp, vertical = 8.dp), 14, 5)
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    // the list fades out at its top and bottom edge, so rows do not end in a hard cut
+    // the list fades out at its top and bottom edge, so rows do not end in a hard cut. A focused row is scrolled in past the fade.
+    val fade = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.toPx() }
+    val spec = remember(fade) {
+        object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                val end = offset + size
+                return when {
+                    size + 2 * fade > containerSize -> offset
+                    offset < fade -> offset - fade
+                    end > containerSize - fade -> end - (containerSize - fade)
+                    else -> 0f
+                }
+            }
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
     LazyColumn(
         Modifier.fillMaxSize()
             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
@@ -163,6 +187,7 @@ private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> U
             },
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp), content = content,
     )
+    }
 }
 
 
@@ -352,15 +377,15 @@ private fun ArtworkPage(vm: AppViewModel) {
     Page {
         item { SectionTitle("Accounts and keys") }
         keyRows(vm, s).forEach { r -> item { SettingRow(r.title, r.sub, r.state) { r.edit() } } }
-        item { SubLabel("Used for both artwork and details. Libretro needs no key. Keys stay on this device and are left out of backups unless you allow it.", Modifier.padding(horizontal = 14.dp), 14, 3) }
+        item { Note("Used for both artwork and details. Libretro needs no key. Keys stay on this device and are left out of backups unless you allow it.") }
         item { SectionTitle("Artwork") }
         item { DropRow(vm, "Preferred source", "Tried first for covers", names, s.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } } }
         item { ToggleRow("Try the other sources too", "If the preferred one finds nothing or fails, the next one is tried, and so on", s.scraperFallback) { v -> vm.set { x -> x.copy(scraperFallback = v) } } }
         item { ToggleRow("Pick covers automatically", "Fill in missing covers without asking", s.autoCover) { v -> vm.set { x -> x.copy(autoCover = v) } } }
         item { SettingRow("Fetch artwork for all platforms", "Finds the covers and wide pictures that are missing") { vm.fetchAllArtwork() } }
-        item { SubLabel("Box art shape and \"Find missing covers\" are in each platform's settings.", Modifier.padding(horizontal = 14.dp), 14, 3) }
+        item { Note("Box art shape and \"Find missing covers\" are in each platform's settings.") }
         item { SectionTitle("Metadata") }
-        item { SubLabel("Details come from TheGamesDB first, then IGDB, then ScreenScraper. Only sources with a key are used.", Modifier.padding(horizontal = 14.dp), 14, 3) }
+        item { Note("Details come from TheGamesDB first, then IGDB, then ScreenScraper. Only sources with a key are used.") }
         item { ToggleRow("Fetch details for new games", "Release date, genre, developer, publisher and a short description", s.autoDetails) { v -> vm.set { x -> x.copy(autoDetails = v) } } }
         item { SettingRow("Fetch game details", "$ready of 3 sources ready", "Start") { vm.fetchAllDetails() } }
         item { SectionTitle("Maintenance") }
@@ -393,7 +418,7 @@ private fun EmulatorsPage(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     Page {
         item { ToggleRow("Choose emulator per game", "Adds an emulator option to each game's menu", d.settings.perGameEmulator) { v -> vm.set { x -> x.copy(perGameEmulator = v) } } }
-        item { SubLabel("Install emulators separately. Pick which one a platform uses in its settings, or per game from the game menu.", Modifier.padding(horizontal = 14.dp), 14, 3) }
+        item { Note("Install emulators separately. Pick which one a platform uses in its settings, or per game from the game menu.") }
         val all = Catalog.all(d)
         val have = all.filter { vm.isInstalled(it) }
         val missing = all.filter { !vm.isInstalled(it) }
@@ -497,6 +522,6 @@ private fun AboutPage(vm: AppViewModel) {
         item { SettingRow("Copy launch log", "For bug reports. Contains game titles and emulator names") { vm.copyLog() } }
         item { SettingRow("Diagnostics", "Emulators found, folders, permissions") { vm.dialog = Dlg.Info("Diagnostics", vm.diagnostics()) } }
         item { SectionTitle("About") }
-        item { SubLabel("Hearth is a launcher. It does not include any games, firmware or keys. Bring your own files.", Modifier.padding(horizontal = 14.dp), 14, 3) }
+        item { Note("Hearth is a launcher. It does not include any games, firmware or keys. Bring your own files.") }
     }
 }
