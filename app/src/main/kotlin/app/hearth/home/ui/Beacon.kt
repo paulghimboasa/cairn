@@ -154,8 +154,9 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
     val at = tabs.indexOfFirst { it.first == activeId }
     LaunchedEffect(at) { if (at >= 0) state.animateScrollToItem((at - 1).coerceAtLeast(0)) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (!compact) { HintKey("L1", false); Spacer(Modifier.width(8.dp)) }
-        LazyRow(Modifier.weight(1f, fill = false), state = state, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!compact) { HintKey("L1", false); Spacer(Modifier.width(4.dp)) }
+        // a LazyRow clips to its own bounds, and the focused tab grows 3% with a 2 dp ring: without room around the tabs the outer part of the ring is cut off
+        LazyRow(Modifier.weight(1f, fill = false), state = state, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(tabs, key = { _, s -> s.first }) { _, tab ->
                 val on = tab.first == activeId
                 FocusBox(
@@ -168,7 +169,7 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
                 }
             }
         }
-        if (!compact) { Spacer(Modifier.width(8.dp)); HintKey("R1", false) }
+        if (!compact) { Spacer(Modifier.width(4.dp)); HintKey("R1", false) }
     }
 }
 
