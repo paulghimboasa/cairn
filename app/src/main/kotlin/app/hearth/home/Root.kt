@@ -60,6 +60,13 @@ object Root {
     /** The valid package name, or null. Only names of installed apps are accepted by the callers. */
     fun validPackage(pkg: String): String? = pkg.takeIf { pkgRe.matches(it) && it.length < 200 }
 
+    /** Removes an installed app without Android's own prompt. [pkg] must come from the list of installed apps. */
+    fun uninstall(pkg: String): Boolean {
+        val p = validPackage(pkg) ?: return false
+        val out = run("pm uninstall $p", 60) ?: return false
+        return out.code == 0 && out.text.contains("Success")
+    }
+
     /** Stops an app completely. [pkg] must come from the list of installed apps. */
     fun forceStop(pkg: String): Boolean {
         val p = validPackage(pkg) ?: return false

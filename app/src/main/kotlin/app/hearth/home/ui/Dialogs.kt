@@ -147,7 +147,7 @@ private fun AppMenuDialog(vm: AppViewModel, a: AppInfo) {
     DTitle(a.label)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SettingRow("Open", modifier = Modifier.focusRequester(fr)) { vm.dialog = null; vm.openApp(a.pkg) }
-        SettingRow("Uninstall", "Android asks once more before it removes the app") {
+        SettingRow("Uninstall", if (vm.canUninstallSilently) "Removes the app and its data" else "Android asks once more before it removes the app") {
             vm.dialog = Dlg.Confirm("Uninstall " + a.label + "?", "The app and its data are removed from this device.") { vm.uninstallApp(a.pkg) }
         }
         SettingRow("App info", "Permissions, storage and defaults in Android settings") { vm.dialog = null; vm.openAppInfo(a.pkg) }

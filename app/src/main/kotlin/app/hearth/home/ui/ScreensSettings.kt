@@ -338,7 +338,7 @@ private fun PlatformsPage(vm: AppViewModel) {
                 item { SettingRow(sys.name, "$n hidden", "Show") { vm.open(Screen.Games(sys.id, true)) } }
             }
         }
-        if (!any) item { SubLabel("Nothing is hidden. Hide a game from its options menu (X).", Modifier.padding(horizontal = 14.dp), 15, 3) }
+        if (!any) item { Note("Nothing is hidden. Hide a game from its options menu (X).") }
     }
 }
 

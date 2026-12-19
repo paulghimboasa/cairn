@@ -86,6 +86,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // the focus goes back to the row that opened the dialog
                 val back = focusBeforeDialog
                 focusBeforeDialog = null
+                // asked for at once, before the dialog is taken out of the tree, so the focus never lands on the first item on the way back
+                if (back != null && stack.lastOrNull() == screenBeforeDialog) runCatching { back.requestFocus() }
                 if (back != null) viewModelScope.launch { delay(160); if (dialogState == null && stack.lastOrNull() == screenBeforeDialog) runCatching { back.requestFocus() } }
             }
             dialogState = v
@@ -666,10 +668,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Asks Android to uninstall an app. Android shows its own confirmation; the list refreshes when Hearth is shown again. */
+    /** True when an app can be removed here without Android's own prompt (root was granted). */
+    val canUninstallSilently: Boolean get() = rootAvailable && data.value.settings.rootGranted
+
+    /**
+     * Uninstalls an app. With root this happens at once, after Hearth's own confirmation. Without it Android shows its own
+     * prompt and the list refreshes when Hearth is shown again.
+     */
     fun uninstallApp(pkg: String) {
-        runCatching { ctx.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            .onFailure { say("Could not start the uninstall") }
+        if (pkg == ctx.packageName) { say("Hearth cannot remove itself"); return }
+        val name = apps.firstOrNull { it.pkg == pkg }?.label ?: pkg
+        if (canUninstallSilently) {
+            viewModelScope.launch {
+                busy = "Uninstalling $name"
+                val ok = withContext(Dispatchers.IO) { Root.uninstall(pkg) }
+                busy = null
+                refreshApps()
+                say(if (ok) "$name was uninstalled" else "Could not uninstall $name. System apps cannot be removed")
+            }
+        } else {
+            runCatching { ctx.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                .onFailure { say("Could not start the uninstall") }
+        }
     }
 
     fun openAppInfo(pkg: String) {
