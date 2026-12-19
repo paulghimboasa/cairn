@@ -91,6 +91,7 @@ object Catalog {
         "armsx2" to "PlayStation 2 emulator for ARM phones.",
         "citron" to "Nintendo Switch emulator for Android. It is not on GitHub or Google Play, so it has to be installed by hand.",
         "redream" to "Sega Dreamcast emulator for Android.",
+        "flint" to "Hearth's own emulator for classic systems, from NES to Dreamcast and Saturn. It starts games straight from Hearth.",
         "lemuroid" to "Easy all-in-one emulator for many classic systems, with a simple library of its own.",
     )
 
@@ -200,6 +201,15 @@ object Catalog {
                 id = "redream", name = "Redream", packages = listOf("io.recompiled.redream"), labels = listOf("redream"),
                 kind = LaunchKind.OPEN_ONLY, systems = listOf("dc"),
                 note = "Frontends report that a game cannot be started from outside on recent Android, so Hearth opens Redream's own game list.",
+            ),
+            EmulatorDef(
+                id = "flint", name = "Flint", packages = listOf("app.hearth.flint"), labels = listOf("Flint"),
+                spec = LaunchSpec(
+                    activity = "com.swordfish.lemuroid.app.shared.game.ExternalGameLauncherActivity",
+                    action = "app.hearth.flint.PLAY", extras = listOf(x("path", "{file.path}")),
+                ),
+                systems = listOf("nes", "snes", "n64", "gb", "gbc", "gba", "nds", "psx", "psp", "md", "sms", "gg", "saturn", "dc", "pce", "a2600", "lynx", "ngp", "ws", "arcade"),
+                note = "Hearth's own emulator. Starts the game straight away. Flint must have scanned the same ROM folder first (Hearth/roms), so open Flint once and let it scan.",
             ),
             EmulatorDef(
                 id = "lemuroid", name = "Lemuroid", packages = listOf("com.swordfish.lemuroid"), labels = listOf("Lemuroid"),

@@ -34,6 +34,7 @@ object Installer {
         "winlator" to EmuSource(repo = "brunodev85/winlator"),
         "gamenative" to EmuSource(repo = "utkarshdalal/GameNative"),
         "peanuts" to EmuSource(repo = "igawa6/peanuts-native"),
+        "flint" to EmuSource(repo = "paulghimboasa/Flint"),
         "droiddeck" to EmuSource(repo = "Droid-Deck/DroidDeck"),
         "flycast" to EmuSource(repo = "flyinghead/flycast", play = "com.flycast.emulator"),
         "retroarch" to EmuSource(play = "com.retroarch.aarch64"),
