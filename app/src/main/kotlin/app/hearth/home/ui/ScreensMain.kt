@@ -157,7 +157,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
 
     val hints = buildList {
         add("A" to "Open"); add("Y" to "Search"); add("B" to "Library")
-        add("Start" to "")
+        add("Start" to "Menu")
     }
     Frame(
         "Hearth",
@@ -337,10 +337,10 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
     // Y only shows while a game is focused, and is struck through when that game is a favorite already
     val focusedGame = games.getOrNull(fi)
     val focusedFav = focusedGame != null && d.meta[focusedGame.id]?.favorite == true
-    val hints = if (isPc) listOf("A" to "Play", "X" to "Options", "Start" to "") else buildList {
+    val hints = if (isPc) listOf("A" to "Play", "X" to "Options", "B" to "Systems", "Start" to "Menu") else buildList {
         add("A" to "Play"); add("X" to "Options")
         if (focusedGame != null) add("Y" to (if (focusedFav) "~Favorite" else "Favorite"))
-        add("Start" to "")
+        add("B" to "Systems"); add("Start" to "Menu")
     }
 
     Frame(
@@ -642,13 +642,13 @@ fun AppsScreen(vm: AppViewModel) {
     }
 
     Frame(
-        "Apps", listOf("A" to "Open", "B" to "Back", "Start" to ""),
+        "Apps", listOf("A" to "Open", "B" to "Back", "Start" to "Menu"),
         hasTrailing = false,
         status = true,
         onSearch = { vm.open(Screen.Search) },
         bar = {
             MainBar(
-                vm, listOf("A" to "Open", "B" to "Back", "Start" to ""), emptySet(),
+                vm, listOf("A" to "Open", "B" to "Back", "Start" to "Menu"), emptySet(),
                 if (grid) Icons.apps else Icons.list, { vm.set { x -> x.copy(appsGrid = !x.appsGrid) } }, showApps = false,
             )
         },

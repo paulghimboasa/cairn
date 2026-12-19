@@ -284,7 +284,7 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
     val hints = buildList {
         add("A" to (if (d.settings.gamePageFirst) "Open" else "Play")); add("X" to "Options")
         if (g != null) add("Y" to (if (showFav) "~Favorite" else "Favorite"))
-        add("B" to "Systems"); add("Start" to "")
+        add("B" to "Systems"); add("Start" to "Menu")
     }
     val noArt = !vm.canFetchArt() && d.meta.values.none { it.hero != null }
     val extras = buildList {
