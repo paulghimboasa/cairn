@@ -124,7 +124,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
 
     val info = listOfNotNull(
         sys?.name,
-        vm.emulatorFor(g)?.name ?: "No emulator",
+        vm.emulatorFor(g)?.name ?: (if (g.systemId == "android") "Android app" else "No emulator"),
         if (g.discs > 1) g.discs.toString() + " discs" else null,
     ).joinToString("  ·  ")
     val meta = listOfNotNull(
@@ -364,7 +364,7 @@ private fun ShowcaseLandscape(
     LaunchedEffect(at) { runCatching { rowState.animateScrollToItem(at) } }
     val info = listOfNotNull(
         (at + 1).toString() + " / " + games.size,
-        vm.emulatorFor(g)?.name ?: "No emulator",
+        vm.emulatorFor(g)?.name ?: (if (g.systemId == "android") "Android app" else "No emulator"),
         if (special) d.systems.find { it.id == g.systemId }?.name else null,
         if (g.discs > 1) g.discs.toString() + " discs" else null,
     ).joinToString("  ·  ")
