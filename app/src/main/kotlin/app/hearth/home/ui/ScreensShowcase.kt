@@ -147,7 +147,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
                     // so a wide wordmark and a tall emblem look about equally big
                     val ratio = remember(logo) { logoRatio(logo) }.coerceIn(0.4f, 8f)
                     val k = if (compact) 0.75f else 1f
-                    val h = (kotlin.math.sqrt(30000f / ratio) * k).coerceIn(36f * k, 150f * k)
+                    val h = (kotlin.math.sqrt(44000f / ratio) * k).coerceIn(36f * k, 190f * k)
                     val w = (h * ratio).coerceAtMost(420f * k)
                     AsyncImage(
                         coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(logo).transformations(TrimTransformation).build(),
