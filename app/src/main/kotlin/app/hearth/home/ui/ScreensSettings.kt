@@ -258,6 +258,10 @@ private fun AppearancePage(vm: AppViewModel) {
         names.forEachIndexed { i, (t, s) ->
             item { SettingRow(t, s, if (d.settings.theme.ordinal == i) "Selected" else null) { vm.set { x -> x.copy(theme = ThemeMode.values()[i]) } } }
         }
+        item { SectionTitle("Buttons and focus") }
+        item {
+            DropRow(vm, "Style", "Flat: a coloured outline marks the focus. Soft lift: buttons and rows rise out of the surface, the focused one lifts higher and takes the accent tint, a pressed one sinks in. No outline", listOf("Flat", "Soft lift"), d.settings.uiLook.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(uiLook = i) } }
+        }
         item { SectionTitle("Accent colour") }
         accentColors.chunked(5).forEachIndexed { r, row ->
             item {

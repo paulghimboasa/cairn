@@ -253,7 +253,8 @@ fun QamPanel(vm: AppViewModel) {
             }
             else -> listOf("A" to "Select", "B" to "Back")
         }
-        Column(
+        androidx.compose.runtime.CompositionLocalProvider(LocalSurfaceBase provides p.surface) {
+Column(
             place.clip(shape).background(p.surface)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .focusProperties { exit = { FocusRequester.Cancel } }
@@ -287,6 +288,7 @@ fun QamPanel(vm: AppViewModel) {
                 }
             }
         }
+}
     }
 }
 
