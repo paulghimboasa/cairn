@@ -822,7 +822,7 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
     Frame(
         sys.name, listOf("A" to "Select", "B" to "Back"),
         trailing = {
-            CButton("Sync · " + games.size, { vm.syncSystem(id) }, primary = true)
+            if (id != "android") CButton("Sync · " + games.size, { vm.syncSystem(id) }, primary = true)
         },
     ) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 4.dp)) {
@@ -842,16 +842,16 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
                     }
                 }
             }
-            item { SettingRow("Emulator", emu?.let { if (vm.isInstalled(it)) "Installed" else "Not installed" }, emu?.name ?: "None") { vm.dialog = Dlg.Emulator(id, null) } }
-            item {
+            if (id != "android") item { SettingRow("Emulator", emu?.let { if (vm.isInstalled(it)) "Installed" else "Not installed" }, emu?.name ?: "None") { vm.dialog = Dlg.Emulator(id, null) } }
+            if (id != "android") item {
                 val vl = vm.variantsForSystem(id)
                 val cur = vl.find { it.id == sys.launchVariant } ?: vl.first()
                 SettingRow("Launch method", if (sys.customLaunch != null) "A custom command overrides this" else "If games only open the emulator, try another one", cur.label) { vm.dialog = Dlg.LaunchMethod(null, id) }
             }
-            item { SettingRow("Custom launch command", if (sys.customLaunch != null) "In use for this platform" else "Advanced. Built in for this emulator", "Edit") { vm.open(Screen.LaunchEdit(id)) } }
+            if (id != "android") item { SettingRow("Custom launch command", if (sys.customLaunch != null) "In use for this platform" else "Advanced. Built in for this emulator", "Edit") { vm.open(Screen.LaunchEdit(id)) } }
 
             item { SectionTitle("Library") }
-            item { ToggleRow("Combine multi disc games", "One entry for games with an .m3u playlist", sys.multiDisc) { v -> vm.updateSystem(id) { it.copy(multiDisc = v) } } }
+            if (id != "android") item { ToggleRow("Combine multi disc games", "One entry for games with an .m3u playlist", sys.multiDisc) { v -> vm.updateSystem(id) { it.copy(multiDisc = v) } } }
             item { SettingRow("Hidden games", if (hiddenN == 0) "None" else "$hiddenN hidden", "Show") { vm.open(Screen.Games(id, true)) } }
 
             item { SectionTitle("Artwork") }
@@ -861,10 +861,10 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
             }
             item { SettingRow("Find missing covers", "Tries " + vm.currentScraper().name + if (d.settings.scraperFallback) ", then the other sources" else "") { vm.autoCovers(id) } }
             item { SettingRow("Fetch game details", "Release date, genre, developer, publisher and summary from TheGamesDB") { vm.fetchDetails(id) } }
-            item { SettingRow("Scan report", "Shows what the scan sees in this folder, for when games are missing") { vm.showScanReport(id) } }
+            if (id != "android") item { SettingRow("Scan report", "Shows what the scan sees in this folder, for when games are missing") { vm.showScanReport(id) } }
 
-            item { SectionTitle("Status") }
-            item {
+            if (id != "android") item { SectionTitle("Status") }
+            if (id != "android") item {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CheckLine("Emulator installed", emu != null && vm.isInstalled(emu), emu?.name ?: "Choose an emulator")
                     CheckLine("Folder can be read", folderOk, if (folderOk) sys.folder else "Check the folder and the All files access permission")

@@ -760,6 +760,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The app's own icon, saved as the placeholder cover of an Android platform game. A scraped cover replaces it. */
+    private fun isAppIcon(g: GameEntry) = g.systemId == "android" && data.value.meta[g.id]?.cover?.substringAfterLast('/')?.startsWith("app_") == true
+
     /** A new file name every time, so the pictures on screen reload when a cover is replaced. */
     private fun newArtFile(g: GameEntry, kind: String) = File(coversDir, g.id + "-" + kind + "-" + System.currentTimeMillis() + ".img")
 
@@ -777,7 +780,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Covers for every game of a platform that has none: the preferred scraper first, then the others one by one. Returns how many were found. */
     private suspend fun coversPass(systemId: String, quiet: Boolean, force: Boolean = false): Int {
-        val list = data.value.games[systemId].orEmpty().filter { force || coverOf(it) == null }.map { named(it) }
+        val list = data.value.games[systemId].orEmpty().filter { force || coverOf(it) == null || isAppIcon(it) }.map { named(it) }
         if (list.isEmpty()) { if (!quiet) say("Every game already has a cover"); return 0 }
         var done = 0
         var bad = 0
@@ -957,7 +960,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Used when a platform is set up. The player can stop it with B.
      */
     fun queueScrape(systemId: String) {
-        if (systemId == "android" || !data.value.settings.autoCover) return
+        if (!data.value.settings.autoCover) return
         if (systemId !in scrapeQueue) scrapeQueue.addLast(systemId)
         if (scrapeJob?.isActive == true) return
         val job = viewModelScope.launch {
