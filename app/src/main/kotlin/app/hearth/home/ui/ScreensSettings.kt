@@ -38,6 +38,7 @@ import app.hearth.home.Backup
 import app.hearth.home.BuildConfig
 import app.hearth.home.Catalog
 import app.hearth.home.Dlg
+import app.hearth.home.Sounds
 import app.hearth.home.EmulatorDef
 import app.hearth.home.LaunchKind
 import app.hearth.home.Pad
@@ -193,6 +194,13 @@ private fun LayoutPage(vm: AppViewModel) {
         item { ToggleRow("Animations", "Short and simple. Turn off for instant changes", s.animations) { v -> vm.set { x -> x.copy(animations = v) } } }
         item { SectionTitle("Sound") }
         item { ToggleRow("Interface sounds", "Soft ticks when you move, select or go back. They follow your system volume", s.uiSounds) { v -> vm.set { x -> x.copy(uiSounds = v) } } }
+        item {
+            DropRow(vm, "Sound style", "Ember wood: soft knocks with a faint crackle. Hearth glow: warm, rounded tones", listOf("Ember wood", "Hearth glow"), s.uiSoundStyle.coerceIn(0, 1)) { i ->
+                vm.set { x -> x.copy(uiSoundStyle = i) }
+                Sounds.style = i
+                Sounds.select()
+            }
+        }
     }
 }
 

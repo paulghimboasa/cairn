@@ -6,7 +6,9 @@ import android.media.SoundPool
 import java.io.File
 import java.io.RandomAccessFile
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.max
 import kotlin.math.sin
 
 /**
@@ -19,6 +21,12 @@ object Sounds {
     private val ids = HashMap<String, Int>()
     private var last = 0L
 
+    /** 0 = Ember wood (soft knocks with a faint crackle), 1 = Hearth glow (warm rounded tones). */
+    @Volatile var style = 0
+
+    private const val RATE = 44100
+    private fun key(style: Int, name: String) = "$style/$name"
+
     fun init(ctx: Context) {
         if (pool != null) return
         val sp = SoundPool.Builder()
@@ -26,33 +34,107 @@ object Sounds {
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
             .build()
         runCatching {
-            val dir = File(ctx.cacheDir, "sounds").apply { mkdirs() }
-            // name, pitch in Hz, length in ms, loudness
-            listOf(Tone("move", 880.0, 28, 0.20), Tone("select", 1175.0, 70, 0.30), Tone("back", 660.0, 60, 0.26)).forEach { t ->
-                val f = File(dir, t.name + ".wav")
-                write(f, t)
-                ids[t.name] = sp.load(f.path, 1)
+            val dir = File(ctx.cacheDir, "sounds2").apply { mkdirs() }
+            for (st in 0..1) for (name in listOf("move", "select", "back")) {
+                val f = File(dir, "$st-$name.wav")
+                write(f, render(st, name))
+                ids[key(st, name)] = sp.load(f.path, 1)
             }
         }
         pool = sp
     }
 
-    private class Tone(val name: String, val hz: Double, val ms: Int, val gain: Double)
+    // ---- synthesis: small building blocks, mixed into one short mono clip ----
 
-    private fun write(f: File, t: Tone) {
-        val rate = 22050
-        val n = rate * t.ms / 1000
-        val pcm = ByteArray(n * 2)
+    private fun lp(x: FloatArray, fc: Double): FloatArray {
+        val a = exp(-2 * PI * fc / RATE).toFloat()
+        var s = 0f
+        for (i in x.indices) { s = (1 - a) * x[i] + a * s; x[i] = s }
+        return x
+    }
+
+    private fun norm(x: FloatArray, gain: Double): FloatArray {
+        var m = 0f
+        for (v in x) m = max(m, abs(v))
+        if (m > 0f) for (i in x.indices) x[i] = x[i] / m * gain.toFloat()
+        return x
+    }
+
+    /** A hollow wood knock: three body modes and a very faint crackle, softened. */
+    private fun woodTap(f: Double, ms: Int, gain: Double, crackle: Double, rnd: java.util.Random): FloatArray {
+        val n = RATE * ms / 1000
+        val x = FloatArray(n)
+        val dec = 55.0
         for (i in 0 until n) {
-            val env = exp(-5.0 * i / n) * (if (i < 80) i / 80.0 else 1.0)
-            val v = (sin(2 * PI * t.hz * i / rate) * env * t.gain * 32767).toInt().coerceIn(-32768, 32767)
+            val t = i.toDouble() / RATE
+            var v = sin(2 * PI * f * t) * exp(-t * dec) + 0.45 * sin(2 * PI * f * 2.35 * t) * exp(-t * dec * 1.8) + 0.2 * sin(2 * PI * f * 4.1 * t) * exp(-t * dec * 3)
+            v += lp1(rnd.nextDouble() * 2 - 1) * exp(-t * 220) * crackle
+            x[i] = v.toFloat()
+        }
+        val k = (0.003 * RATE).toInt().coerceAtLeast(1)
+        for (i in 0 until k.coerceAtMost(n)) x[i] *= i.toFloat() / k
+        return norm(lp(x, 2600.0), gain)
+    }
+    private var crackleState = 0.0
+    private fun lp1(v: Double): Double { crackleState = 0.55 * crackleState + 0.45 * v; return crackleState }
+
+    /** A warm rounded tone with a slow, soft start. */
+    private fun warm(f: Double, ms: Int, gain: Double, dec: Double = 16.0): FloatArray {
+        val n = RATE * ms / 1000
+        val x = FloatArray(n)
+        for (i in 0 until n) {
+            val t = i.toDouble() / RATE
+            x[i] = ((sin(2 * PI * f * t) + 0.3 * sin(2 * PI * 2 * f * t) + 0.12 * sin(2 * PI * 3 * f * t)) * exp(-t * dec)).toFloat()
+        }
+        val k = (0.012 * RATE).toInt().coerceAtLeast(1)
+        for (i in 0 until k.coerceAtMost(n)) x[i] *= i.toFloat() / k
+        return norm(lp(x, 2200.0), gain)
+    }
+
+    /** A few tiny ember pops. */
+    private fun ember(ms: Int, gain: Double, rnd: java.util.Random): FloatArray {
+        val n = RATE * ms / 1000
+        val x = FloatArray(n)
+        repeat(3) {
+            val p = rnd.nextInt(n / 2)
+            val len = (0.004 * RATE).toInt()
+            for (i in 0 until len) if (p + i < n) x[p + i] += ((rnd.nextDouble() * 2 - 1) * exp(-i / (len / 4.0))).toFloat()
+        }
+        return norm(lp(x, 3000.0), gain)
+    }
+
+    private fun mix(a: FloatArray, b: FloatArray, offsetMs: Int): FloatArray {
+        val off = RATE * offsetMs / 1000
+        val o = FloatArray(max(a.size, off + b.size))
+        for (i in a.indices) o[i] += a[i]
+        for (i in b.indices) o[off + i] += b[i]
+        return o
+    }
+
+    private fun render(style: Int, name: String): FloatArray {
+        val rnd = java.util.Random(5)
+        return if (style == 0) when (name) {
+            "move" -> woodTap(330.0, 60, 0.22, 0.15, rnd)
+            "select" -> mix(woodTap(294.0, 110, 0.34, 0.25, rnd), woodTap(440.0, 150, 0.28, 0.10, rnd), 65)
+            else -> mix(woodTap(370.0, 100, 0.30, 0.20, rnd), woodTap(247.0, 140, 0.30, 0.15, rnd), 65)
+        } else when (name) {
+            "move" -> warm(330.0, 70, 0.20, 30.0)
+            "select" -> mix(mix(warm(330.0, 170, 0.32), warm(494.0, 230, 0.26), 60), ember(120, 0.12, rnd), 20)
+            else -> mix(warm(392.0, 140, 0.28), warm(262.0, 220, 0.28), 55)
+        }
+    }
+
+    private fun write(f: File, samples: FloatArray) {
+        val pcm = ByteArray(samples.size * 2)
+        for (i in samples.indices) {
+            val v = (samples[i] * 32767).toInt().coerceIn(-32768, 32767)
             pcm[2 * i] = (v and 0xFF).toByte(); pcm[2 * i + 1] = ((v shr 8) and 0xFF).toByte()
         }
         RandomAccessFile(f, "rw").use { w ->
             w.setLength(0)
             fun le(x: Int) = byteArrayOf(x.toByte(), (x shr 8).toByte(), (x shr 16).toByte(), (x shr 24).toByte())
             w.writeBytes("RIFF"); w.write(le(36 + pcm.size)); w.writeBytes("WAVEfmt "); w.write(le(16))
-            w.write(byteArrayOf(1, 0, 1, 0)); w.write(le(rate)); w.write(le(rate * 2)); w.write(byteArrayOf(2, 0, 16, 0))
+            w.write(byteArrayOf(1, 0, 1, 0)); w.write(le(RATE)); w.write(le(RATE * 2)); w.write(byteArrayOf(2, 0, 16, 0))
             w.writeBytes("data"); w.write(le(pcm.size)); w.write(pcm)
         }
     }
@@ -62,7 +144,7 @@ object Sounds {
         val now = System.currentTimeMillis()
         if (now - last < minGapMs) return
         last = now
-        val id = ids[name] ?: return
+        val id = ids[key(style, name)] ?: return
         pool?.play(id, 1f, 1f, 1, 0, 1f)
     }
 
