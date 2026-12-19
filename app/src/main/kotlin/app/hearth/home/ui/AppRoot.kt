@@ -67,7 +67,7 @@ fun AppRoot(vm: AppViewModel) {
             val ctxSnd = androidx.compose.ui.platform.LocalContext.current
             androidx.compose.runtime.LaunchedEffect(Unit) { Sounds.init(ctxSnd.applicationContext) }
             Sounds.enabled = d.settings.uiSounds
-            Sounds.style = d.settings.uiSoundStyle.coerceIn(0, 1)
+            Sounds.style = d.settings.uiSoundStyle.coerceIn(0, 2)
             val factor = 0.9f // the former "Small"; the other sizes do not scale properly yet
             // One layout unit is a fixed share of the SHORT side (about 1/420), so text and buttons keep the same
             // physical size in portrait and landscape. The result stays close to the device's own density.

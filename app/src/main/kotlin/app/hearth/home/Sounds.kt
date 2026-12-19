@@ -21,8 +21,8 @@ object Sounds {
     private val ids = HashMap<String, Int>()
     private var last = 0L
 
-    /** 0 = Ember wood (soft knocks with a faint crackle), 1 = Hearth glow (warm rounded tones). */
-    @Volatile var style = 0
+    /** 0 = Ember wood (soft knocks with a faint crackle), 1 = Hearth glow (warm rounded tones), 2 = Console (crisp short blips). */
+    @Volatile var style = 2
 
     private const val RATE = 44100
     private fun key(style: Int, name: String) = "$style/$name"
@@ -35,7 +35,7 @@ object Sounds {
             .build()
         runCatching {
             val dir = File(ctx.cacheDir, "sounds2").apply { mkdirs() }
-            for (st in 0..1) for (name in listOf("move", "select", "back", "crackle", "ignite")) {
+            for (st in 0..2) for (name in listOf("move", "select", "back", "crackle", "ignite")) {
                 val f = File(dir, "$st-$name.wav")
                 write(f, render(st, name))
                 ids[key(st, name)] = sp.load(f.path, 1)
@@ -91,6 +91,23 @@ object Sounds {
         return norm(lp(x, 2200.0), gain)
     }
 
+    /** A crisp console-style blip: clean tone with a glassy overtone, a very fast attack and a short decay. */
+    private fun blip(f: Double, ms: Int, gain: Double, dec: Double, glideFrom: Double = f): FloatArray {
+        val n = RATE * ms / 1000
+        val x = FloatArray(n)
+        var ph = 0.0
+        val glide = (0.012 * RATE).toInt().coerceAtLeast(1)
+        for (i in 0 until n) {
+            val t = i.toDouble() / RATE
+            val fr = if (i < glide) glideFrom + (f - glideFrom) * i / glide else f
+            ph += 2 * PI * fr / RATE
+            x[i] = ((sin(ph) + 0.22 * sin(2 * ph) + 0.08 * sin(3 * ph)) * exp(-t * dec)).toFloat()
+        }
+        val k = (0.0015 * RATE).toInt().coerceAtLeast(1)
+        for (i in 0 until k.coerceAtMost(n)) x[i] *= i.toFloat() / k
+        return norm(lp(x, 7000.0), gain)
+    }
+
     /** A few tiny ember pops. */
     private fun ember(ms: Int, gain: Double, rnd: java.util.Random): FloatArray {
         val n = RATE * ms / 1000
@@ -116,6 +133,11 @@ object Sounds {
         // the setup splash: embers crackle as the fire is lit, then a warm tone opens up with the flame (same in both styles)
         if (name == "crackle") return ember(380, 0.34, rnd)
         if (name == "ignite") return mix(mix(warm(262.0, 900, 0.30, 3.2), warm(392.0, 1100, 0.24, 2.6), 260), ember(500, 0.16, rnd), 60)
+        if (style == 2) return when (name) {
+            "move" -> blip(1500.0, 38, 0.20, 85.0, glideFrom = 1900.0)
+            "select" -> mix(blip(880.0, 90, 0.30, 30.0), blip(1319.0, 170, 0.28, 17.0), 60)
+            else -> mix(blip(988.0, 80, 0.28, 32.0), blip(659.0, 150, 0.28, 20.0), 55)
+        }
         return if (style == 0) when (name) {
             "move" -> woodTap(330.0, 60, 0.22, 0.15, rnd)
             "select" -> mix(woodTap(294.0, 110, 0.34, 0.25, rnd), woodTap(440.0, 150, 0.28, 0.10, rnd), 65)
