@@ -467,15 +467,16 @@ fun Frame(
 }
 
 /**
- * A fade in the background colour at the top and bottom screen edge, over the picture and under the screen's content.
+ * A dark fade at the top and bottom screen edge, over the picture and under the screen's content.
  * Strongest at the very edge (the bars sit on the dense part), clear after about 88 dp at the top and 110 dp at the bottom.
  */
 @Composable
 fun EdgeFade() {
     if (!LocalEdgeFade.current) return
-    val c = LocalPal.current.bg
+    // a darker overlay, not the background colour, so the edges also get darker on a plain background; softer on a light theme
+    val c = Color.Black
+    val a = if (LocalPal.current.dark) 0.6f else 0.2f
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().drawBehind {
-        val a = 0.85f
         val th = 88.dp.toPx()
         val bh = 110.dp.toPx()
         drawRect(
