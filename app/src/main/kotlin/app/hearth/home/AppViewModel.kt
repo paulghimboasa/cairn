@@ -99,6 +99,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var query by mutableStateOf("")
     /** True while the platform chooser is in reorder mode. */
     var reorderMode by mutableStateOf(false)
+    /** The Quick Access Menu is open, and which tab: quick, game, apps, activity or shortcuts. */
+    var qam by mutableStateOf(false)
+    var qamTab by mutableStateOf("quick")
     /** True while a long fetch (artwork, details) runs that the player can stop. */
     var stoppable by mutableStateOf(false)
     private var fetchJob: kotlinx.coroutines.Job? = null
@@ -226,6 +229,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val dlg = dialog
         if (dlg is Dlg.SetupSystem) { cancelSetup(dlg.systemId); return true }
         if (dlg != null) { dialog = null; return true }
+        if (qam) { qam = false; return true }
         if (settingsDetail && current is Screen.Settings) { settingsDetail = false; return true }
         // in the first-run setup B goes one step back (the controller calls this directly, not Android's back handler)
         if (current is Screen.FirstRun && firstRunStep > 0) { firstRunStep -= 1; return true }
@@ -234,7 +238,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (current is Screen.Platforms) return openLauncher()
         return false
     }
-    fun canBack() = dialog != null || reorderMode || (current is Screen.FirstRun && firstRunStep > 0) || stack.size > 1 || settingsDetail || (current is Screen.Platforms && launcherSystem() != null)
+    fun canBack() = dialog != null || qam || reorderMode || (current is Screen.FirstRun && firstRunStep > 0) || stack.size > 1 || settingsDetail || (current is Screen.Platforms && launcherSystem() != null)
 
     fun say(msg: String) {
         toast = msg
@@ -687,6 +691,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 say("Closed " + list.size + " apps")
             }
         }
+    }
+
+    // ---------- quick access menu ----------
+
+    /** Select (or the clock, or the edge swipe): opens or closes the menu. Does nothing while it is switched off or during setup. */
+    fun toggleQam() {
+        if (!data.value.settings.qam || current is Screen.FirstRun || setupSplash) return
+        if (qam) { qam = false; return }
+        if (dialog != null) return
+        qamTab = "quick"
+        qam = true
+        refreshApps()
+    }
+
+    /** Wi-Fi or Bluetooth through root. Without root the menu opens Android's own panel instead. */
+    fun rootToggle(what: String, on: Boolean) {
+        if (!data.value.settings.rootGranted) return
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { if (what == "wifi") Root.setWifi(on) else Root.setBluetooth(on) }
+            if (!ok) say("Could not switch " + (if (what == "wifi") "Wi-Fi" else "Bluetooth"))
+        }
+    }
+
+    fun rootPower(reboot: Boolean) {
+        if (!data.value.settings.rootGranted) return
+        viewModelScope.launch(Dispatchers.IO) { if (reboot) Root.reboot() else Root.powerOff() }
     }
 
     // ---------- artwork ----------

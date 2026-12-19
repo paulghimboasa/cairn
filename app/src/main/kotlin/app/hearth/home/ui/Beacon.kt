@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -104,7 +105,11 @@ fun StatusBar() {
             delay(30_000)
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val open = LocalQamOpen.current
+    Row(
+        (if (open != null) Modifier.clip(RoundedCornerShape(10.dp)).clickable { open() }.padding(horizontal = 6.dp, vertical = 4.dp) else Modifier),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Label(time, size = 15)
         if (level >= 0) {
             BatteryIcon(level, p.text)

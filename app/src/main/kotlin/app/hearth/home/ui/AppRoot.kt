@@ -22,6 +22,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -43,6 +46,15 @@ fun AppRoot(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val ctxPack = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(d.settings.iconPack) { app.hearth.home.IconPacks.use(ctxPack, d.settings.iconPack) }
+    val actCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(d.settings.keepAwake) {
+        var c: android.content.Context = actCtx
+        while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+        (c as? android.app.Activity)?.window?.let { w ->
+            if (d.settings.keepAwake) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+    val qamOpen: (() -> Unit)? = if (d.settings.qam) ({ vm.toggleQam() }) else null
     HearthTheme(d) {
         val p = LocalPal.current
         BoxWithConstraints(Modifier.fillMaxSize().background(p.bg)) {
@@ -61,7 +73,7 @@ fun AppRoot(vm: AppViewModel) {
             val pxPerUnit = base.density * ratio * factor
             val scaled = Density(pxPerUnit, 1f)
             val compact = widthPx / pxPerUnit < 640f
-            CompositionLocalProvider(LocalDensity provides scaled, LocalCompact provides compact) {
+            CompositionLocalProvider(LocalDensity provides scaled, LocalCompact provides compact, LocalQamOpen provides qamOpen) {
                 val canBack = (vm.stack.size > 1 || vm.settingsDetail) && vm.dialog == null
                 CompositionLocalProvider(LocalBack provides (if (canBack) ({ vm.back(); Unit }) else null)) {
                 Box(Modifier.fillMaxSize()) {
@@ -69,6 +81,18 @@ fun AppRoot(vm: AppViewModel) {
                     BackHandler(enabled = vm.canBack()) { vm.back() }
                     Crossfade(vm.current, animationSpec = tween(if (d.settings.animations) 180 else 0), label = "screen") { s ->
                         ScreenSwitch(vm, s)
+                    }
+                    QamPanel(vm)
+                    // a swipe in from the right edge opens the Quick Access Menu
+                    if (d.settings.qam && !vm.qam && vm.current !is Screen.FirstRun) {
+                        Box(
+                            Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(14.dp).pointerInput(Unit) {
+                                var dx = 0f
+                                androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                                    onDragStart = { dx = 0f }, onDragEnd = { if (dx < -40f) vm.toggleQam() }, onHorizontalDrag = { _, a -> dx += a },
+                                )
+                            },
+                        )
                     }
                     DialogHost(vm)
                     Overlays(vm)

@@ -992,7 +992,7 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
 fun FirstRunScreen(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     // the steps in order: the root step only exists when the device can offer it
-    val steps = remember(vm.rootAvailable) { buildList { add("welcome"); add("files"); add("games"); add("import"); add("art"); if (vm.rootAvailable) add("root"); add("look"); add("done") } }
+    val steps = remember(vm.rootAvailable) { buildList { add("welcome"); add("files"); add("games"); add("import"); add("art"); if (vm.rootAvailable) add("root"); add("display"); add("look"); add("done") } }
     val step = d.settings.firstRunStep.coerceIn(0, steps.lastIndex)
     val setStep = { n: Int -> vm.firstRunStep = n.coerceIn(0, steps.lastIndex) }
     val next = { setStep(step + 1) }
@@ -1004,13 +1004,13 @@ fun FirstRunScreen(vm: AppViewModel) {
     }
     val compactScreen = LocalCompact.current
     val pal = LocalPal.current
-    val stepLabels = steps.map { when (it) { "welcome" -> "Welcome"; "files" -> "Files"; "games" -> "Games"; "import" -> "Import"; "art" -> "Artwork"; "root" -> "Root"; "look" -> "Look"; else -> "Done" } }
+    val stepLabels = steps.map { when (it) { "welcome" -> "Welcome"; "files" -> "Files"; "games" -> "Games"; "import" -> "Import"; "art" -> "Artwork"; "root" -> "Root"; "display" -> "Display"; "look" -> "Look"; else -> "Done" } }
     Column(Modifier.fillMaxSize()) {
       Row(Modifier.weight(1f).fillMaxWidth()) {
         // the arch on the left: its flame grows with every step that is done
         if (!compactScreen) SetupSide(stepLabels, step)
         Column(Modifier.weight(1f).fillMaxHeight().padding(start = if (compactScreen) 24.dp else 12.dp, end = if (compactScreen) 24.dp else 48.dp), verticalArrangement = Arrangement.Center) {
-            Label(if (step == 0) "WELCOME" else if (steps[step] == "done") "ALL SET" else "STEP " + (step + 1) + " OF " + steps.size, size = 12, color = pal.accent, weight = FontWeight.SemiBold)
+            Label(if (step == 0) "WELCOME" else if (steps[step] == "done") "ALL SET" else (if (steps[step] == "display") "OPTIONAL STEP " else "STEP ") + (step + 1) + " OF " + steps.size, size = 12, color = pal.accent, weight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             when (steps[step]) {
                 "welcome" -> {
@@ -1091,6 +1091,25 @@ fun FirstRunScreen(vm: AppViewModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!d.settings.rootGranted) CButton("Grant root", { vm.requestRoot { next() } }, Modifier.focusRequester(fr), primary = true)
                         CButton(if (d.settings.rootGranted) "Next" else "Skip", { next() }, if (d.settings.rootGranted) Modifier.focusRequester(fr) else Modifier, primary = d.settings.rootGranted)
+                    }
+                }
+                "display" -> {
+                    val ctxD = androidx.compose.ui.platform.LocalContext.current
+                    var canWrite by remember { mutableStateOf(android.provider.Settings.System.canWrite(ctxD)) }
+                    LaunchedEffect(step) { while (true) { canWrite = android.provider.Settings.System.canWrite(ctxD); delay(800) } }
+                    Label("Allow brightness control", size = 26, weight = FontWeight.SemiBold)
+                    SubLabel("The Quick Access Menu has a brightness slider. Android asks once for the \"Modify system settings\" permission. You can skip this and add it later in Settings.", Modifier.padding(vertical = 8.dp), 17, 4)
+                    ToggleRow("Quick Access Menu", "Select opens it. You can change this in Settings, Controls", d.settings.qam) { v -> vm.set { x -> x.copy(qam = v) } }
+                    SettingRow("Modify system settings", "Needed for the brightness slider", if (canWrite) "Allowed" else "Not allowed") {
+                        runCatching { ctxD.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:" + ctxD.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (canWrite) CButton("Next", { next() }, Modifier.focusRequester(fr), primary = true)
+                        else {
+                            CButton("Open the permission screen", { runCatching { ctxD.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:" + ctxD.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }, Modifier.focusRequester(fr), primary = true)
+                            CButton("Skip for now", { next() })
+                        }
                     }
                 }
                 "look" -> {
