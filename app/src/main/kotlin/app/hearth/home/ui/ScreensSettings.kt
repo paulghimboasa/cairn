@@ -236,7 +236,7 @@ private fun LayoutPage(vm: AppViewModel) {
         item { SectionTitle("Sound") }
         item { ToggleRow("Interface sounds", "Soft ticks when you move, select or go back. They follow your system volume", s.uiSounds) { v -> vm.set { x -> x.copy(uiSounds = v) } } }
         item {
-            DropRow(vm, "Sound style", "Console: crisp, short blips like a game console. Ember wood: soft knocks with a faint crackle. Hearth glow: warm, rounded tones", listOf("Ember wood", "Hearth glow", "Console (default)"), s.uiSoundStyle.coerceIn(0, 2)) { i ->
+            DropRow(vm, "Sound style", "Chime: airy bell tones. Ember wood: soft knocks with a faint crackle. Hearth glow: warm, rounded tones", listOf("Ember wood", "Hearth glow", "Chime (default)"), s.uiSoundStyle.coerceIn(0, 2)) { i ->
                 vm.set { x -> x.copy(uiSoundStyle = i) }
                 Sounds.style = i
                 Sounds.select()

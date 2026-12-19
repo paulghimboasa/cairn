@@ -138,7 +138,7 @@ data class Settings(
     val animations: Boolean = true,
     /** Short tones when moving, selecting and going back. */
     val uiSounds: Boolean = true,
-    /** 0 Ember wood, 1 Hearth glow, 2 Console (the default). */
+    /** 0 Ember wood, 1 Hearth glow, 2 Chime (the default). */
     val uiSoundStyle: Int = 2,
     /** Old setting, no longer used. See [startScreen]. */
     val openAt: Int = 0,

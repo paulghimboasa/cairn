@@ -21,7 +21,7 @@ object Sounds {
     private val ids = HashMap<String, Int>()
     private var last = 0L
 
-    /** 0 = Ember wood (soft knocks with a faint crackle), 1 = Hearth glow (warm rounded tones), 2 = Console (crisp short blips). */
+    /** 0 = Ember wood (soft knocks with a faint crackle), 1 = Hearth glow (warm rounded tones), 2 = Chime (airy bell tones). */
     @Volatile var style = 2
 
     private const val RATE = 44100
@@ -91,21 +91,18 @@ object Sounds {
         return norm(lp(x, 2200.0), gain)
     }
 
-    /** A crisp console-style blip: clean tone with a glassy overtone, a very fast attack and a short decay. */
-    private fun blip(f: Double, ms: Int, gain: Double, dec: Double, glideFrom: Double = f): FloatArray {
+    /** An airy bell: a clean tone with two inharmonic partials that fade faster, and a soft tail. */
+    private fun chime(f: Double, ms: Int, gain: Double, dec: Double): FloatArray {
         val n = RATE * ms / 1000
         val x = FloatArray(n)
-        var ph = 0.0
-        val glide = (0.012 * RATE).toInt().coerceAtLeast(1)
         for (i in 0 until n) {
             val t = i.toDouble() / RATE
-            val fr = if (i < glide) glideFrom + (f - glideFrom) * i / glide else f
-            ph += 2 * PI * fr / RATE
-            x[i] = ((sin(ph) + 0.22 * sin(2 * ph) + 0.08 * sin(3 * ph)) * exp(-t * dec)).toFloat()
+            val v = sin(2 * PI * f * t) + 0.35 * sin(2 * PI * f * 2.76 * t) * exp(-t * dec) + 0.15 * sin(2 * PI * f * 5.4 * t) * exp(-t * dec * 2)
+            x[i] = (v * exp(-t * dec * 0.6)).toFloat()
         }
-        val k = (0.0015 * RATE).toInt().coerceAtLeast(1)
+        val k = (0.004 * RATE).toInt().coerceAtLeast(1)
         for (i in 0 until k.coerceAtMost(n)) x[i] *= i.toFloat() / k
-        return norm(lp(x, 7000.0), gain)
+        return norm(lp(x, 5000.0), gain)
     }
 
     /** A few tiny ember pops. */
@@ -134,9 +131,9 @@ object Sounds {
         if (name == "crackle") return ember(380, 0.34, rnd)
         if (name == "ignite") return mix(mix(warm(262.0, 900, 0.30, 3.2), warm(392.0, 1100, 0.24, 2.6), 260), ember(500, 0.16, rnd), 60)
         if (style == 2) return when (name) {
-            "move" -> blip(1500.0, 38, 0.20, 85.0, glideFrom = 1900.0)
-            "select" -> mix(blip(880.0, 90, 0.30, 30.0), blip(1319.0, 170, 0.28, 17.0), 60)
-            else -> mix(blip(988.0, 80, 0.28, 32.0), blip(659.0, 150, 0.28, 20.0), 55)
+            "move" -> chime(1568.0, 90, 0.16, 45.0)
+            "select" -> mix(chime(784.0, 300, 0.26, 14.0), chime(1175.0, 420, 0.24, 10.0), 90)
+            else -> mix(chime(880.0, 260, 0.24, 16.0), chime(587.0, 380, 0.24, 12.0), 80)
         }
         return if (style == 0) when (name) {
             "move" -> woodTap(330.0, 60, 0.22, 0.15, rnd)
