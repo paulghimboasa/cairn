@@ -25,6 +25,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,10 +57,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.border
+import kotlinx.coroutines.launch
 import app.hearth.home.AppData
 import app.hearth.home.AppViewModel
 import app.hearth.home.Dlg
 import app.hearth.home.GameEntry
+import app.hearth.home.Root
 import app.hearth.home.Screen
 import app.hearth.home.ThemeMode
 import kotlinx.coroutines.delay
@@ -65,11 +74,30 @@ val LocalQamOpen = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit
 /** The tabs in order. "Running apps" only exists when root was granted. */
 private val qamTabs = listOf("quick" to "Quick settings", "game" to "This game", "apps" to "Running apps", "activity" to "Activity", "shortcuts" to "Shortcuts")
 
+private object QIcons {
+    val tab = mapOf(
+        "quick" to Icons.settings,
+        "game" to Icons.platform,
+        "apps" to Icons.appsStack,
+        "activity" to listOf("M3 12h4l3-8 4 16 3-8h4"),
+        "shortcuts" to listOf("M13 3L5 14h6l-1 7 8-11h-6z"),
+    )
+    val sun = listOf("M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4")
+    val volume = listOf("M4 9.5h3.5L12 6v12l-4.5-3.5H4z", "M15.5 9a4 4 0 0 1 0 6", "M18 6.5a8 8 0 0 1 0 11")
+    val wifi = listOf("M2 9a15 15 0 0 1 20 0", "M5 12.5a10 10 0 0 1 14 0", "M8.5 16a5 5 0 0 1 7 0", "M12 19.5h.01")
+    val bluetooth = listOf("M7 7l10 10-5 5V2l5 5L7 17")
+    val moon = listOf("M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z")
+    val lock = listOf("M5 11h14v9H5z", "M8 11V8a4 4 0 0 1 8 0v3")
+    val theme = listOf("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0 -18", "M12 3v18")
+    val eye = listOf("M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z", "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0")
+}
+
 private fun startIntent(ctx: Context, i: Intent) { runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 
 /**
- * The Quick Access Menu: a side panel in landscape, a bottom sheet in portrait. It lives inside Hearth only.
- * Select opens and closes it, B closes it. On touch, the clock and battery open it, or a swipe in from the right edge.
+ * The Quick Access Menu: a side panel with an icon rail in landscape, a bottom sheet in portrait. It lives inside Hearth only.
+ * Two levels: the tab rail, and the list of the open tab. A moves from the rail into the list, B moves back to the rail,
+ * and B on the rail closes the menu. A slider must be picked with A, changed with left and right, and confirmed with A (B cancels).
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -83,6 +111,8 @@ fun QamPanel(vm: AppViewModel) {
     val tab = if (tabs.any { it.first == vm.qamTab }) vm.qamTab else "quick"
     val fr = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
+    var railFocused by remember { mutableStateOf(false) }
+    val reqs = remember { qamTabs.associate { it.first to FocusRequester() } }
     // like a dialog: pull the controller into the panel, and keep it there
     LaunchedEffect(Unit) {
         for (w in longArrayOf(120, 250, 500)) {
@@ -91,14 +121,32 @@ fun QamPanel(vm: AppViewModel) {
         }
     }
     LaunchedEffect(tab) { if (tab == "apps") vm.loadRunning() }
+    // B: first back to the tab rail, then close
+    DisposableEffect(tab) {
+        vm.qamToRail = { if (!railFocused) { runCatching { reqs[tab]?.requestFocus() }; true } else false }
+        onDispose { vm.qamToRail = null; vm.qamCancel = null }
+    }
     val close = { vm.qam = false }
+    val from = when (val c = vm.current) {
+        is Screen.Platforms -> "Systems"
+        is Screen.Games -> d.systems.find { it.id == c.systemId }?.name ?: "Games"
+        is Screen.Game -> "Game page"
+        is Screen.Settings -> "Settings"
+        else -> "Hearth"
+    }
+    val title = tabs.firstOrNull { it.first == tab }?.second ?: "Quick settings"
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() },
     ) {
         val shape = if (compact) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
         val place = if (compact) Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.78f)
-        else Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(500.dp)
+        else Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(410.dp)
+        val hints = when {
+            vm.qamCancel != null -> listOf("◀▶" to "Change", "A" to "Confirm", "B" to "Cancel")
+            railFocused -> listOf("A" to "Open", "B" to "Close")
+            else -> listOf("A" to "Select", "B" to "Back")
+        }
         Column(
             place.clip(shape).background(p.surface)
                 .pointerInput(Unit) { detectTapGestures { } }
@@ -108,17 +156,28 @@ fun QamPanel(vm: AppViewModel) {
                 .focusGroup(),
         ) {
             if (compact) {
-                Segmented(tabs.map { it.second }, tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0), { i -> vm.qamTab = tabs[i].first }, Modifier.padding(12.dp))
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    tabs.forEach { (id, name) -> RailButton(vm, id, name, id == tab, reqs[id]!!) }
+                }
+                QamHeader(title, from, Modifier.padding(horizontal = 18.dp))
                 QamContent(vm, d, tab, Modifier.weight(1f), close)
             } else {
                 Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.width(176.dp).fillMaxHeight().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Label("Quick Access", Modifier.padding(start = 10.dp, top = 12.dp, bottom = 8.dp), 13, p.sub, FontWeight.SemiBold)
-                        tabs.forEach { (id, name) ->
-                            SettingRow(name, null, if (id == tab) "●" else null, onFocus = { vm.qamTab = id }) { vm.qamTab = id }
-                        }
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp), horizontalArrangement = Arrangement.End) { StatusBar() }
+                        QamHeader(title, from, Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+                        QamContent(vm, d, tab, Modifier.weight(1f), close)
+                        HintBar(hints)
                     }
-                    QamContent(vm, d, tab, Modifier.weight(1f).fillMaxHeight(), close)
+                    Column(
+                        Modifier.width(64.dp).fillMaxHeight().padding(top = 16.dp).onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        tabs.forEach { (id, name) -> RailButton(vm, id, name, id == tab, reqs[id]!!) }
+                    }
                 }
             }
         }
@@ -126,19 +185,38 @@ fun QamPanel(vm: AppViewModel) {
 }
 
 @Composable
+private fun QamHeader(title: String, from: String, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Label(title, size = 22, weight = FontWeight.SemiBold)
+        SubLabel("Opened from $from", size = 13, maxLines = 1)
+    }
+}
+
+@Composable
+private fun RailButton(vm: AppViewModel, id: String, name: String, active: Boolean, req: FocusRequester) {
+    val p = LocalPal.current
+    val fm = LocalFocusManager.current
+    val compact = LocalCompact.current
+    FocusBox(
+        { fm.moveFocus(if (compact) FocusDirection.Down else FocusDirection.Left) },
+        Modifier.size(44.dp).focusRequester(req), CircleShape,
+        background = if (active) p.accent else Color.Transparent, onFocus = { vm.qamTab = id }, elevate = false,
+    ) {
+        SvgIcon(QIcons.tab[id] ?: Icons.settings, Modifier.align(Alignment.Center), 22.dp, if (active) p.onAccent else p.sub)
+    }
+}
+
+@Composable
 private fun QamContent(vm: AppViewModel, d: AppData, tab: String, modifier: Modifier, close: () -> Unit) {
     val ctx = LocalContext.current
-    Column(modifier) {
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            when (tab) {
-                "quick" -> quickTab(vm, d, ctx)
-                "game" -> gameTab(vm, d, close)
-                "apps" -> appsTab(vm, close)
-                "activity" -> activityTab(vm, d)
-                else -> shortcutsTab(vm, d, ctx, close)
-            }
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when (tab) {
+            "quick" -> quickTab(vm, d, ctx)
+            "game" -> gameTab(vm, d, close)
+            "apps" -> appsTab(vm, close)
+            "activity" -> activityTab(vm, d)
+            else -> shortcutsTab(vm, d, ctx, close)
         }
-        SubLabel("Select or B closes", Modifier.padding(start = 20.dp, bottom = 10.dp), 12, 1)
     }
 }
 
@@ -146,20 +224,29 @@ private fun QamContent(vm: AppViewModel, d: AppData, tab: String, modifier: Modi
 
 private fun LazyListScope.quickTab(vm: AppViewModel, d: AppData, ctx: Context) {
     val root = d.settings.rootGranted
-    item { BrightnessRow(ctx) }
-    item { VolumeRow(ctx) }
-    item { WifiRow(vm, root) }
-    item { BluetoothRow(vm, root) }
-    item { DndRow(ctx) }
-    item { RotationRow(ctx) }
+    item { BrightnessRow(vm, ctx) }
+    item { VolumeRow(vm, ctx) }
     item {
-        val modes = listOf("Off white", "Dark grey", "Black", "Follow system")
-        SettingRow("Theme", null, modes.getOrElse(d.settings.theme.ordinal) { "" }) {
-            vm.set { x -> x.copy(theme = ThemeMode.values()[(x.theme.ordinal + 1) % ThemeMode.values().size]) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WifiTile(vm, root, Modifier.weight(1f))
+            BluetoothTile(vm, root, Modifier.weight(1f))
+            DndTile(ctx, Modifier.weight(1f))
         }
     }
-    item { ToggleRow("Keep screen on", "While Hearth is open", d.settings.keepAwake) { v -> vm.set { x -> x.copy(keepAwake = v) } } }
     item {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RotationTile(ctx, Modifier.weight(1f))
+            val modes = listOf("Off white", "Dark grey", "Black", "Follow system")
+            Tile("Theme", modes.getOrElse(d.settings.theme.ordinal) { "" }, false, QIcons.theme, Modifier.weight(1f)) {
+                vm.set { x -> x.copy(theme = ThemeMode.values()[(x.theme.ordinal + 1) % ThemeMode.values().size]) }
+            }
+            Tile("Keep awake", if (d.settings.keepAwake) "On" else "Off", d.settings.keepAwake, QIcons.eye, Modifier.weight(1f)) {
+                vm.set { x -> x.copy(keepAwake = !x.keepAwake) }
+            }
+        }
+    }
+    item {
+        val p = LocalPal.current
         val bat = remember {
             val i = ctx.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             val level = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
@@ -168,38 +255,80 @@ private fun LazyListScope.quickTab(vm: AppViewModel, d: AppData, ctx: Context) {
             val charging = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL
             (if (level >= 0) (level * 100 / scale).toString() + "%" else "") to charging
         }
-        SettingRow("Battery", if (bat.second) "Charging" else "On battery", bat.first) { }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.btn).padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SvgIcon(Icons.battery, size = 20.dp)
+            Label(bat.first, size = 18, weight = FontWeight.SemiBold)
+            Label(if (bat.second) "Charging" else "On battery", Modifier.weight(1f), 13, p.sub)
+        }
     }
 }
 
-/** A row with a bar. Left and right change the value (controller), a tap or a drag on the bar does the same on touch. */
+@Composable
+private fun Tile(title: String, sub: String, on: Boolean, icon: List<String>, modifier: Modifier, onClick: () -> Unit) {
+    val p = LocalPal.current
+    val fg = if (on) p.onAccent else p.text
+    FocusBox(onClick, modifier.heightIn(min = 72.dp), RoundedCornerShape(14.dp), background = if (on) p.accent else p.btn) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SvgIcon(icon, size = 20.dp, color = fg)
+            Label(title, size = 13, color = fg, weight = FontWeight.SemiBold)
+            Label(sub, size = 12, color = fg.copy(alpha = 0.78f))
+        }
+    }
+}
+
+/**
+ * A card with a bar. It has to be picked first: A starts changing it, left and right change the value in steps of 5,
+ * A confirms and B cancels (the old value comes back). Until then left and right move on to the tab rail as everywhere else.
+ * On touch a tap or a drag on the bar sets the value at once.
+ */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun SliderRow(title: String, value: Int, onChange: (Int) -> Unit) {
+private fun SliderRow(vm: AppViewModel, title: String, icon: List<String>, value: Int, onChange: (Int) -> Unit) {
     val p = LocalPal.current
     val change by rememberUpdatedState(onChange)
+    val now by rememberUpdatedState(value)
+    var editing by remember { mutableStateOf(false) }
+    var start by remember { mutableIntStateOf(value) }
+    fun stop() { editing = false; vm.qamCancel = null }
+    DisposableEffect(Unit) { onDispose { if (editing) vm.qamCancel = null } }
     Box(
-        Modifier.onPreviewKeyEvent { e ->
-            if (e.type == KeyEventType.KeyDown && (e.key == Key.DirectionLeft || e.key == Key.DirectionRight)) {
-                change((value + if (e.key == Key.DirectionRight) 5 else -5).coerceIn(0, 100))
-                true
-            } else false
-        },
+        Modifier
+            .onFocusChanged { if (!it.hasFocus && editing) stop() }
+            .onPreviewKeyEvent { e ->
+                if (!editing) false
+                else if (e.key == Key.DirectionLeft || e.key == Key.DirectionRight) {
+                    if (e.type == KeyEventType.KeyDown) change((now + if (e.key == Key.DirectionRight) 5 else -5).coerceIn(0, 100))
+                    true
+                } else e.key == Key.DirectionUp || e.key == Key.DirectionDown
+            },
     ) {
-        FocusBox({ }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Label(title, size = 16)
-                    Label("$value%", size = 14, color = p.accent, weight = FontWeight.SemiBold)
-                }
-                Box(
-                    Modifier.fillMaxWidth().height(22.dp)
-                        .pointerInput(Unit) { detectTapGestures { o -> change((o.x / size.width * 100).toInt().coerceIn(0, 100)) } }
-                        .pointerInput(Unit) { detectHorizontalDragGestures { c, _ -> change((c.position.x / size.width * 100).toInt().coerceIn(0, 100)) } },
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(p.surface2)) {
-                        Box(Modifier.fillMaxWidth(value / 100f).fillMaxHeight().background(p.accent))
+        FocusBox(
+            {
+                if (editing) stop()
+                else { start = now; editing = true; vm.qamCancel = { change(start); stop() } }
+            },
+            Modifier.fillMaxWidth().heightIn(min = 60.dp), RoundedCornerShape(14.dp), background = p.btn,
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SvgIcon(icon, size = 22.dp, color = if (editing) p.accent else p.text)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Label(title, size = 14, weight = FontWeight.Medium)
+                        Label(if (editing) "$value%  ·  A to confirm" else "$value%", size = 13, color = if (editing) p.accent else p.sub)
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().height(22.dp)
+                            .pointerInput(Unit) { detectTapGestures { o -> change((o.x / size.width * 100).toInt().coerceIn(0, 100)) } }
+                            .pointerInput(Unit) { detectHorizontalDragGestures { c, _ -> change((c.position.x / size.width * 100).toInt().coerceIn(0, 100)) } },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val r = if (editing) 10.dp else 8.dp
+                        Box(Modifier.weight(value.coerceAtLeast(1) / 100f).height(6.dp).clip(RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)).background(p.accent))
+                        Box(Modifier.size(r * 2).clip(CircleShape).background(p.btn).border(2.dp, p.accent, CircleShape))
+                        Box(Modifier.weight((100 - value).coerceAtLeast(1) / 100f).height(6.dp).clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)).background(p.surface2))
                     }
                 }
             }
@@ -208,12 +337,12 @@ private fun SliderRow(title: String, value: Int, onChange: (Int) -> Unit) {
 }
 
 @Composable
-private fun BrightnessRow(ctx: Context) {
+private fun BrightnessRow(vm: AppViewModel, ctx: Context) {
     var allowed by remember { mutableStateOf(android.provider.Settings.System.canWrite(ctx)) }
     var pct by remember { mutableIntStateOf(runCatching { android.provider.Settings.System.getInt(ctx.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS, 128) * 100 / 255 }.getOrDefault(50)) }
     LaunchedEffect(Unit) { while (true) { allowed = android.provider.Settings.System.canWrite(ctx); delay(1000) } }
     if (allowed) {
-        SliderRow("Brightness", pct) { v ->
+        SliderRow(vm, "Brightness", QIcons.sun, pct) { v ->
             pct = v
             runCatching {
                 android.provider.Settings.System.putInt(ctx.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
@@ -221,7 +350,7 @@ private fun BrightnessRow(ctx: Context) {
             }
         }
     } else {
-        SettingRow("Brightness", "Needs the Modify system settings permission", "Allow") { openWriteSettings(ctx) }
+        SettingRow("Brightness", "Needs the Modify system settings permission", "Allow", icon = QIcons.sun) { openWriteSettings(ctx) }
     }
 }
 
@@ -229,62 +358,77 @@ private fun openWriteSettings(ctx: Context) =
     startIntent(ctx, Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + ctx.packageName)))
 
 @Composable
-private fun VolumeRow(ctx: Context) {
+private fun VolumeRow(vm: AppViewModel, ctx: Context) {
     val am = remember { ctx.getSystemService(android.media.AudioManager::class.java) }
-    val max = remember { am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
-    var pct by remember { mutableIntStateOf(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 100 / max) }
-    SliderRow("Volume", pct) { v ->
+    val stream = android.media.AudioManager.STREAM_MUSIC
+    val max = remember { am.getStreamMaxVolume(stream).coerceAtLeast(1) }
+    var pct by remember { mutableIntStateOf(am.getStreamVolume(stream) * 100 / max) }
+    var lastSet by remember { mutableStateOf(0L) }
+    val scope = rememberCoroutineScope()
+    // follow the volume keys too, but never fight the slider while it is being moved
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(700)
+            if (System.currentTimeMillis() - lastSet > 1500) pct = am.getStreamVolume(stream) * 100 / max
+        }
+    }
+    SliderRow(vm, "Volume", QIcons.volume, pct) { v ->
         pct = v
-        runCatching { am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, (v * max + 50) / 100, 0) }
+        lastSet = System.currentTimeMillis()
+        val target = (v * max + 50) / 100
+        runCatching { am.setStreamVolume(stream, target, 0) }
+        // some devices ignore the call: with root, set it through the media session instead
+        if (runCatching { am.getStreamVolume(stream) }.getOrDefault(target) != target && vm.data.value.settings.rootGranted) {
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) { Root.setVolume(target) }
+        }
     }
 }
 
 @Composable
-private fun WifiRow(vm: AppViewModel, root: Boolean) {
+private fun WifiTile(vm: AppViewModel, root: Boolean, modifier: Modifier) {
     val ctx = LocalContext.current
     val wm = remember { ctx.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java) }
     var on by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { while (true) { on = runCatching { wm.isWifiEnabled }.getOrDefault(false); delay(1000) } }
-    if (root) ToggleRow("Wi-Fi", if (on) "On" else "Off", on) { v -> on = v; vm.rootToggle("wifi", v) }
-    else SettingRow("Wi-Fi", "Opens Android's Wi-Fi panel", if (on) "On" else "Off") { startIntent(ctx, Intent(android.provider.Settings.Panel.ACTION_WIFI)) }
-}
-
-@Composable
-private fun BluetoothRow(vm: AppViewModel, root: Boolean) {
-    val ctx = LocalContext.current
-    val bt = remember { ctx.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter }
-    var on by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { while (true) { on = runCatching { bt?.isEnabled == true }.getOrDefault(false); delay(1000) } }
-    if (root) ToggleRow("Bluetooth", if (on) "On" else "Off", on) { v -> on = v; vm.rootToggle("bt", v) }
-    else SettingRow("Bluetooth", "Opens Android's Bluetooth settings", if (on) "On" else "Off") { startIntent(ctx, Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) }
-}
-
-@Composable
-private fun DndRow(ctx: Context) {
-    val nm = remember { ctx.getSystemService(android.app.NotificationManager::class.java) }
-    var on by remember { mutableStateOf(nm.currentInterruptionFilter != android.app.NotificationManager.INTERRUPTION_FILTER_ALL) }
-    if (nm.isNotificationPolicyAccessGranted) {
-        ToggleRow("Do not disturb", null, on) { v ->
-            on = v
-            runCatching { nm.setInterruptionFilter(if (v) android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY else android.app.NotificationManager.INTERRUPTION_FILTER_ALL) }
-        }
-    } else {
-        SettingRow("Do not disturb", "Android asks once to allow this", if (on) "On" else "Off") { startIntent(ctx, Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+    Tile("Wi-Fi", if (on) "On" else "Off", on, QIcons.wifi, modifier) {
+        if (root) { on = !on; vm.rootToggle("wifi", on) } else startIntent(ctx, Intent(android.provider.Settings.Panel.ACTION_WIFI))
     }
 }
 
 @Composable
-private fun RotationRow(ctx: Context) {
+private fun BluetoothTile(vm: AppViewModel, root: Boolean, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val bt = remember { ctx.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter }
+    var on by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { while (true) { on = runCatching { bt?.isEnabled == true }.getOrDefault(false); delay(1000) } }
+    Tile("Bluetooth", if (on) "On" else "Off", on, QIcons.bluetooth, modifier) {
+        if (root) { on = !on; vm.rootToggle("bt", on) } else startIntent(ctx, Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+    }
+}
+
+@Composable
+private fun DndTile(ctx: Context, modifier: Modifier) {
+    val nm = remember { ctx.getSystemService(android.app.NotificationManager::class.java) }
+    var on by remember { mutableStateOf(nm.currentInterruptionFilter != android.app.NotificationManager.INTERRUPTION_FILTER_ALL) }
+    val granted = nm.isNotificationPolicyAccessGranted
+    Tile("Do not disturb", if (!granted) "Allow first" else if (on) "On" else "Off", on && granted, QIcons.moon, modifier) {
+        if (granted) {
+            on = !on
+            runCatching { nm.setInterruptionFilter(if (on) android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY else android.app.NotificationManager.INTERRUPTION_FILTER_ALL) }
+        } else startIntent(ctx, Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+    }
+}
+
+@Composable
+private fun RotationTile(ctx: Context, modifier: Modifier) {
     var allowed by remember { mutableStateOf(android.provider.Settings.System.canWrite(ctx)) }
     var auto by remember { mutableStateOf(runCatching { android.provider.Settings.System.getInt(ctx.contentResolver, android.provider.Settings.System.ACCELEROMETER_ROTATION, 1) == 1 }.getOrDefault(true)) }
     LaunchedEffect(Unit) { while (true) { allowed = android.provider.Settings.System.canWrite(ctx); delay(1000) } }
-    if (allowed) {
-        ToggleRow("Auto-rotate", "Turn off to lock the rotation", auto) { v ->
-            auto = v
-            runCatching { android.provider.Settings.System.putInt(ctx.contentResolver, android.provider.Settings.System.ACCELEROMETER_ROTATION, if (v) 1 else 0) }
-        }
-    } else {
-        SettingRow("Auto-rotate", "Needs the Modify system settings permission", "Allow") { openWriteSettings(ctx) }
+    Tile("Rotation lock", if (!allowed) "Allow first" else if (!auto) "On" else "Off", allowed && !auto, QIcons.lock, modifier) {
+        if (allowed) {
+            auto = !auto
+            runCatching { android.provider.Settings.System.putInt(ctx.contentResolver, android.provider.Settings.System.ACCELEROMETER_ROTATION, if (auto) 1 else 0) }
+        } else openWriteSettings(ctx)
     }
 }
 

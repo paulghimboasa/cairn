@@ -102,6 +102,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The Quick Access Menu is open, and which tab: quick, game, apps, activity or shortcuts. */
     var qam by mutableStateOf(false)
     var qamTab by mutableStateOf("quick")
+    /** Set while a Quick Access slider is being changed: B puts the old value back. */
+    var qamCancel by mutableStateOf<(() -> Unit)?>(null)
+    /** B inside the Quick Access list first returns to the tab rail; true when it did. */
+    var qamToRail: (() -> Boolean)? = null
     /** True while a long fetch (artwork, details) runs that the player can stop. */
     var stoppable by mutableStateOf(false)
     private var fetchJob: kotlinx.coroutines.Job? = null
@@ -229,7 +233,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val dlg = dialog
         if (dlg is Dlg.SetupSystem) { cancelSetup(dlg.systemId); return true }
         if (dlg != null) { dialog = null; return true }
-        if (qam) { qam = false; return true }
+        if (qam) {
+            val c = qamCancel
+            if (c != null) { c(); return true }
+            if (qamToRail?.invoke() == true) return true
+            qam = false; return true
+        }
         if (settingsDetail && current is Screen.Settings) { settingsDetail = false; return true }
         // in the first-run setup B goes one step back (the controller calls this directly, not Android's back handler)
         if (current is Screen.FirstRun && firstRunStep > 0) { firstRunStep -= 1; return true }

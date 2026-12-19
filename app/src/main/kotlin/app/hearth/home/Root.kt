@@ -53,6 +53,7 @@ object Root {
     /** Wi-Fi and Bluetooth, fixed commands only. */
     fun setWifi(on: Boolean): Boolean = run(if (on) "svc wifi enable" else "svc wifi disable", 15)?.code == 0
     fun setBluetooth(on: Boolean): Boolean = run(if (on) "svc bluetooth enable" else "svc bluetooth disable", 15)?.code == 0
+    fun setVolume(level: Int): Boolean = run("cmd media_session volume --stream 3 --set ${level.coerceIn(0, 100)}", 10)?.code == 0
     fun reboot(): Boolean = run("svc power reboot || reboot", 10)?.code == 0
     fun powerOff(): Boolean = run("svc power shutdown || reboot -p", 10)?.code == 0
 
