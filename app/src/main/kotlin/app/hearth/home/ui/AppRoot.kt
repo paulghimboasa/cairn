@@ -43,6 +43,7 @@ import app.hearth.home.Screen
 import coil.compose.AsyncImage
 import java.io.File
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun AppRoot(vm: AppViewModel) {
     val d by vm.data.collectAsState()
@@ -75,7 +76,25 @@ fun AppRoot(vm: AppViewModel) {
             val pxPerUnit = base.density * ratio * factor
             val scaled = Density(pxPerUnit, 1f)
             val compact = widthPx / pxPerUnit < 640f
-            CompositionLocalProvider(LocalDensity provides scaled, LocalCompact provides compact, LocalQamOpen provides qamOpen) {
+            // Every scrolling list leaves a little air around the focused item, so its ring is never cut off by an edge or a bar.
+            val margin = 12f * pxPerUnit
+            val airSpec = androidx.compose.runtime.remember(margin) {
+                object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+                    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                        val end = offset + size
+                        return when {
+                            size + 2 * margin > containerSize -> offset
+                            offset < margin -> offset - margin
+                            end > containerSize - margin -> end - (containerSize - margin)
+                            else -> 0f
+                        }
+                    }
+                }
+            }
+            CompositionLocalProvider(
+                LocalDensity provides scaled, LocalCompact provides compact, LocalQamOpen provides qamOpen,
+                androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides airSpec,
+            ) {
                 val canBack = (vm.stack.size > 1 || vm.settingsDetail) && vm.dialog == null
                 CompositionLocalProvider(LocalBack provides (if (canBack) ({ vm.back(); Unit }) else null)) {
                 Box(Modifier.fillMaxSize()) {
