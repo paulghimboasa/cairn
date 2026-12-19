@@ -46,6 +46,17 @@ object Catalog {
         SystemDef("android", "Android", listOf("android"), emptyList(), "android", "2:3"),
     )
 
+    private val makers = mapOf(
+        "nes" to "Nintendo", "snes" to "Nintendo", "n64" to "Nintendo", "gb" to "Nintendo", "gbc" to "Nintendo", "gba" to "Nintendo", "nds" to "Nintendo",
+        "n3ds" to "Nintendo", "switch" to "Nintendo", "gc" to "Nintendo", "wii" to "Nintendo",
+        "psx" to "Sony", "ps2" to "Sony", "psp" to "Sony",
+        "md" to "Sega", "sms" to "Sega", "gg" to "Sega", "saturn" to "Sega", "dc" to "Sega",
+        "pce" to "NEC", "a2600" to "Atari", "lynx" to "Atari", "ngp" to "SNK", "ws" to "Bandai",
+    )
+
+    /** The company behind a platform, for grouping the "Add a platform" list. Android, PC and arcade have no single maker. */
+    fun maker(def: SystemDef): String = makers[def.id] ?: "Other"
+
     fun system(id: String?): SystemDef? = systems.find { it.id == id }
 
     private val shortNames = mapOf(

@@ -530,8 +530,20 @@ private fun AddSystemDialog(vm: AppViewModel) {
     val free = Catalog.systems.filter { s -> d.systems.none { it.id == s.id } }.sortedBy { it.name.lowercase() }
     DTitle("Add a platform")
     if (free.isEmpty()) SubLabel("Every platform is already added.")
+    // grouped by maker (A to Z, "Other" last), platforms A to Z inside each group
+    val groups = free.groupBy { Catalog.maker(it) }.toSortedMap(compareBy({ it == "Other" }, { it }))
     LazyColumn(Modifier.heightIn(max = 340.dp)) {
-        itemsIndexedSimple(free, fr) { s -> vm.addSystem(s); vm.dialog = Dlg.SetupSystem(s.id) }
+        var first = true
+        groups.forEach { (maker, list) ->
+            item(key = "h-$maker") { SectionTitle(maker) }
+            list.forEach { s ->
+                val mod = if (first) Modifier.focusRequester(fr) else Modifier
+                first = false
+                item(key = s.id) {
+                    SettingRow(s.name, if (s.id == "android") "Installed apps you pick, no folder needed" else s.exts.take(5).joinToString(" ") { "." + it }, modifier = mod) { vm.addSystem(s); vm.dialog = Dlg.SetupSystem(s.id) }
+                }
+            }
+        }
     }
     Spacer(Modifier.height(10.dp))
     CButton("Close", { vm.dialog = null })
