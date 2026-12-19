@@ -342,7 +342,7 @@ private fun InstallEmulatorDialog(vm: AppViewModel, id: String) {
         }
         else -> {
             val rel = r.getOrNull()!!
-            SubLabel("Latest release: " + rel.tag, size = 14)
+            SubLabel("Latest release: " + rel.tag + if (rel.assets.size > 1) ". This release has several files, choose one." else "", size = 14, maxLines = 2)
             LazyColumn(Modifier.heightIn(max = 150.dp)) {
                 itemsIndexed(rel.assets) { i, a ->
                     val mb = if (a.size > 0) String.format("%.0f MB", a.size / (1024.0 * 1024.0)) else null
