@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -97,7 +96,7 @@ val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 fun HearthTheme(data: AppData, content: @Composable () -> Unit) {
     val sysDark = isSystemInDarkTheme()
     val pal = palette(data.settings.theme, data.settings.accent, sysDark)
-    CompositionLocalProvider(LocalPal provides pal, LocalAnim provides data.settings.animations, LocalLook provides data.settings.uiLook.coerceIn(0, 1)) { content() }
+    CompositionLocalProvider(LocalPal provides pal, LocalAnim provides data.settings.animations) { content() }
 }
 
 @Composable
@@ -153,42 +152,25 @@ fun FocusBox(
     // an accent-filled item keeps its fill when focused, so its dark text stays readable; the white ring shows the focus
     val keepFill = background == p.accent || background == Color(0xFFD93B3B)
     val rest = background ?: if (selected) p.accent.copy(alpha = 0.16f) else Color.Transparent
-    // Soft lift: no outline; everything rises out of its surface, a pressed or selected item sinks into it
-    val neo = LocalLook.current == 1 && !plain
-    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val base = LocalSurfaceBase.current ?: p.bg
-    val ownFill = background != null && background != Color.Transparent && background != p.btn && background != p.surface && background != p.surface2 && background != p.bg
-    val neoFill = when {
-        ownFill -> background!!
-        focused -> androidx.compose.ui.graphics.lerp(base, p.accent, 0.14f)
-        selected -> androidx.compose.ui.graphics.lerp(base, p.accent, 0.10f)
-        else -> base
-    }
-    val sunk = neo && (pressed || (selected && !ownFill))
-    val lifted = neo && !sunk && (focused || elevate)
-    val big = focused && !pressed
     // buttons and tiles with a fill rest on a small shadow; whatever has focus lifts higher
     val raised = elevate && background != null && background != Color.Transparent
-    val elev by animateDpAsState(if (!elevate || plain || neo) 0.dp else if (focused) 4.dp else if (raised) 3.dp else 0.dp, tween(if (anim) 120 else 0), label = "focusLift")
+    val elev by animateDpAsState(if (!elevate || plain) 0.dp else if (focused) 4.dp else if (raised) 3.dp else 0.dp, tween(if (anim) 120 else 0), label = "focusLift")
     // the held A button runs the long-press action of the item that has focus
     androidx.compose.runtime.SideEffect { if (focused) LongPress.current = onLongClick }
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .lift(elev, shape, if (focused && elevate) p.accent.copy(alpha = 0.45f) else Color.Black)
-            .then(if (lifted) Modifier.neoRaised(shape, neoFill, neoDarkOf(base, p.dark), neoLightOf(base, p.dark), if (big) 16.dp else 10.dp, if (big) 8.dp else 5.dp) else Modifier)
             .clip(shape)
-            .background(if (plain) Color.Transparent else if (neo) neoFill else if (focused && !keepFill) p.surface2 else rest, shape)
-            .then(if (sunk) Modifier.neoInset(shape, neoFill, neoDarkOf(base, p.dark), neoLightOf(base, p.dark), 8.dp, 4.dp) else Modifier)
-            .then(if (plain || neo) Modifier else if (focused) Modifier.border(2.dp, if (keepFill) p.text else p.accent, shape) else if (edge != null) Modifier.border(1.dp, edge, shape) else Modifier)
+            .background(if (plain) Color.Transparent else if (focused && !keepFill) p.surface2 else rest, shape)
+            .then(if (plain) Modifier else if (focused) Modifier.border(2.dp, if (keepFill) p.text else p.accent, shape) else if (edge != null) Modifier.border(1.dp, edge, shape) else Modifier)
             .focusRequester(own)
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) { LastFocus.current = own; LongPress.current = onLongClick; app.hearth.home.Sounds.move(); onFocus?.invoke() } else if (LongPress.current === onLongClick) LongPress.current = null
             }
             // no indication: FocusBox draws its own focus, and the default one laid a dark rectangle over the whole focused row
-            .combinedClickable(interactionSource = src, indication = null, onClick = { app.hearth.home.Sounds.select(); onClick() }, onLongClick = onLongClick),
+            .combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = { app.hearth.home.Sounds.select(); onClick() }, onLongClick = onLongClick),
         content = content,
     )
 }
