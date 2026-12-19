@@ -102,12 +102,16 @@ fun AppIcon(pkg: String, size: Dp) {
     val ctx = LocalContext.current
     val p = LocalPal.current
     // icons load in the background, so scrolling the app list never waits on the package manager
-    val bmp by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(iconCache.get(pkg), pkg) {
+    val pack = app.hearth.home.IconPacks.active
+    val key = "$pack|$pkg"
+    val bmp by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(iconCache.get(key), key) {
         if (value == null) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { ctx.packageManager.getApplicationIcon(pkg).toBitmap(128, 128).asImageBitmap() }.getOrNull()
+                // the icon pack's icon when it has one, else the app's own
+                val themed = app.hearth.home.IconPacks.icon(ctx, pkg)
+                runCatching { (themed ?: ctx.packageManager.getApplicationIcon(pkg).toBitmap(128, 128)).asImageBitmap() }.getOrNull()
             }
-            value?.let { iconCache.put(pkg, it) }
+            value?.let { iconCache.put(key, it) }
         }
     }
     val b = bmp

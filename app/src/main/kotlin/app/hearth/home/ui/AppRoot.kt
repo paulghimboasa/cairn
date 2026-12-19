@@ -41,6 +41,8 @@ import java.io.File
 @Composable
 fun AppRoot(vm: AppViewModel) {
     val d by vm.data.collectAsState()
+    val ctxPack = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    LaunchedEffect(d.settings.iconPack) { app.hearth.home.IconPacks.use(ctxPack, d.settings.iconPack) }
     HearthTheme(d) {
         val p = LocalPal.current
         BoxWithConstraints(Modifier.fillMaxSize().background(p.bg)) {

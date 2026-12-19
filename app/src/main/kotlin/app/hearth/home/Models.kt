@@ -120,6 +120,8 @@ data class Settings(
     /** The swipeable card view of a platform. Wins over [gameGrid] when on. */
     val gameCards: Boolean = false,
     val appsGrid: Boolean = true,
+    /** Package of the icon pack used for the apps list, "" for the icons Android gives each app. */
+    val iconPack: String = "",
     /** 0 small, 1 default, 2 large. */
     val uiSize: Int = 1,
     /** 0 name, 1 last played, 2 year. */

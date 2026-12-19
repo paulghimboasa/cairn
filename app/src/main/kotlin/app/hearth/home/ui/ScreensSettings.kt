@@ -226,6 +226,8 @@ private fun AppearancePage(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val names = listOf("Off white" to "Warm light background", "Dark grey" to "The default", "Black" to "True black for AMOLED screens", "Follow system" to "Switches with Android")
     val p = LocalPal.current
+    val ctxIcons = androidx.compose.ui.platform.LocalContext.current
+    val packs = remember { app.hearth.home.IconPacks.installed(ctxIcons) }
     Page {
         item { SectionTitle("Theme") }
         names.forEachIndexed { i, (t, s) ->
@@ -257,6 +259,18 @@ private fun AppearancePage(vm: AppViewModel) {
                 }
             }
             if (d.settings.bgImage != null) item { SettingRow("Remove image") { vm.setBackground(null) } }
+        }
+        item { SectionTitle("Apps list") }
+        if (packs.isEmpty()) {
+            item { SettingRow("Icon pack", "No icon pack installed. Packs in the usual launcher format (Nova, ADW, Apex) work here", "None") { } }
+        } else {
+            val packNames = listOf("None (system icons)") + packs.map { it.label }
+            val cur = packs.indexOfFirst { it.pkg == d.settings.iconPack } + 1
+            item {
+                DropRow(vm, "Icon pack", "Apps the pack does not cover keep their own icon", packNames, cur) { i ->
+                    vm.set { x -> x.copy(iconPack = if (i == 0) "" else packs[i - 1].pkg) }
+                }
+            }
         }
         item {
             SettingRow("Background blur", if (classic) "Softens your custom background image" else "Softens the Showcase and game page backgrounds", if (d.settings.bgBlur == 0) "Off" else d.settings.bgBlur.toString()) {
