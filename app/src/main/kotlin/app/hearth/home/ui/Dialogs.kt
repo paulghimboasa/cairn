@@ -527,7 +527,7 @@ private fun SliderDialog(vm: AppViewModel, d: Dlg.Slider) {
 private fun AddSystemDialog(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val fr = rememberAutoFocus()
-    val free = Catalog.systems.filter { s -> d.systems.none { it.id == s.id } }
+    val free = Catalog.systems.filter { s -> d.systems.none { it.id == s.id } }.sortedBy { it.name.lowercase() }
     DTitle("Add a platform")
     if (free.isEmpty()) SubLabel("Every platform is already added.")
     LazyColumn(Modifier.heightIn(max = 340.dp)) {
