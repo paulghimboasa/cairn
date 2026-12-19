@@ -298,7 +298,7 @@ private fun RailButton(vm: AppViewModel, id: String, active: Boolean, req: Focus
     val compact = LocalCompact.current
     Box {
         FocusBox(
-            { fm.moveFocus(if (compact) FocusDirection.Down else FocusDirection.Left) },
+            { vm.qamTab = id; fm.moveFocus(if (compact) FocusDirection.Down else FocusDirection.Left) },
             Modifier.size(44.dp).focusRequester(req), CircleShape,
             background = if (active) p.accent else p.btn, onFocus = { vm.qamTab = id },
         ) {
@@ -394,8 +394,10 @@ private fun Avatar(name: String, size: Dp = 34.dp) {
 @Composable
 private fun InfoCard(title: String, value: String?, sub: String? = null, frac: Float? = null, modifier: Modifier = Modifier) {
     val p = LocalPal.current
+    // focusable although nothing happens on A, so the controller can scroll to every card and read it
+    FocusBox({}, modifier.fillMaxWidth(), RoundedCornerShape(14.dp), background = p.btn) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.btn).padding(horizontal = 12.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -406,6 +408,7 @@ private fun InfoCard(title: String, value: String?, sub: String? = null, frac: F
             Box(Modifier.fillMaxWidth(frac.coerceIn(0.02f, 1f)).fillMaxHeight().background(p.accent, RoundedCornerShape(50)))
         }
         if (sub != null) Label(sub, size = 12, color = p.sub, maxLines = 2)
+    }
     }
 }
 
@@ -455,13 +458,15 @@ private fun BatteryCard(ctx: Context) {
     var c by remember { mutableStateOf(readCharge(ctx)) }
     LaunchedEffect(Unit) { while (true) { delay(5000); c = readCharge(ctx) } }
     val text = if (!c.charging) "On battery" else if (c.minutes in 1..600) "Charging · full in " + c.minutes + " min" else "Charging"
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.btn).padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        SvgIcon(Icons.battery, size = 20.dp)
-        Label(if (c.pct >= 0) c.pct.toString() + "%" else "", size = 18, weight = FontWeight.SemiBold)
-        Label(text, Modifier.weight(1f), 13, p.sub)
+    FocusBox({}, Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), background = p.btn) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SvgIcon(Icons.battery, size = 20.dp)
+            Label(if (c.pct >= 0) c.pct.toString() + "%" else "", size = 18, weight = FontWeight.SemiBold)
+            Label(text, Modifier.weight(1f), 13, p.sub)
+        }
     }
 }
 
@@ -666,14 +671,16 @@ private fun LazyListScope.gameTab(vm: AppViewModel, d: AppData, close: () -> Uni
         val sysName = sys?.name ?: g.systemId
         item {
             val p = LocalPal.current
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.btn).padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, sys?.artRatio ?: "2:3", Modifier.height(64.dp))
-                Column(Modifier.weight(1f)) {
-                    Label(m?.titleOverride ?: g.title, size = 16, weight = FontWeight.SemiBold, maxLines = 2)
-                    Label(sysName + " · " + playedText(m?.lastPlayed ?: 0L), size = 12, color = p.sub, maxLines = 2)
+            FocusBox({}, Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), background = p.btn) {
+                Row(
+                    Modifier.fillMaxWidth().padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, sys?.artRatio ?: "2:3", Modifier.height(64.dp))
+                    Column(Modifier.weight(1f)) {
+                        Label(m?.titleOverride ?: g.title, size = 16, weight = FontWeight.SemiBold, maxLines = 2)
+                        Label(sysName + " · " + playedText(m?.lastPlayed ?: 0L), size = 12, color = p.sub, maxLines = 2)
+                    }
                 }
             }
         }
