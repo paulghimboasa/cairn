@@ -70,6 +70,7 @@ fun AppRoot(vm: AppViewModel) {
                     }
                     DialogHost(vm)
                     Overlays(vm)
+                    if (vm.setupSplash) SetupSplash(vm)
                     AnimatedVisibility(vm.splash, enter = fadeIn(), exit = fadeOut(tween(250))) { Splash() }
                 }
                 }

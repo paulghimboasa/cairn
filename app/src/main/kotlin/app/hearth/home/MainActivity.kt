@@ -68,6 +68,11 @@ class MainActivity : ComponentActivity() {
     )
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        // any button skips the setup splash; the release of that button is swallowed too, so B cannot also go back
+        if (vm.setupSplash || System.currentTimeMillis() - vm.splashEndedAt < 500) {
+            if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) vm.endSetupSplash()
+            return true
+        }
         // while the "press the confirm button" dialog is open, the next A or B press decides the layout
         val dlg = vm.dialog
         if (dlg is Dlg.Info && dlg.title == AppViewModel.LEARN_CONFIRM_TITLE) {

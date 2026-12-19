@@ -35,7 +35,7 @@ object Sounds {
             .build()
         runCatching {
             val dir = File(ctx.cacheDir, "sounds2").apply { mkdirs() }
-            for (st in 0..1) for (name in listOf("move", "select", "back")) {
+            for (st in 0..1) for (name in listOf("move", "select", "back", "crackle", "ignite")) {
                 val f = File(dir, "$st-$name.wav")
                 write(f, render(st, name))
                 ids[key(st, name)] = sp.load(f.path, 1)
@@ -113,6 +113,9 @@ object Sounds {
 
     private fun render(style: Int, name: String): FloatArray {
         val rnd = java.util.Random(5)
+        // the setup splash: embers crackle as the fire is lit, then a warm tone opens up with the flame (same in both styles)
+        if (name == "crackle") return ember(380, 0.34, rnd)
+        if (name == "ignite") return mix(mix(warm(262.0, 900, 0.30, 3.2), warm(392.0, 1100, 0.24, 2.6), 260), ember(500, 0.16, rnd), 60)
         return if (style == 0) when (name) {
             "move" -> woodTap(330.0, 60, 0.22, 0.15, rnd)
             "select" -> mix(woodTap(294.0, 110, 0.34, 0.25, rnd), woodTap(440.0, 150, 0.28, 0.10, rnd), 65)
@@ -154,4 +157,8 @@ object Sounds {
     fun select() = play("select", 80)
     /** One step back. */
     fun back() = play("back", 80)
+    /** The setup splash: a stone is set, the embers crackle, the flame opens. */
+    fun stone() = play("move", 0)
+    fun crackle() = play("crackle", 0)
+    fun ignite() = play("ignite", 0)
 }

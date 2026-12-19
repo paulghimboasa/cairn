@@ -987,7 +987,7 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
 fun FirstRunScreen(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     // the steps in order: the root step only exists when the device can offer it
-    val steps = remember(vm.rootAvailable) { buildList { add("welcome"); add("files"); add("games"); add("import"); add("art"); if (vm.rootAvailable) add("root"); add("look") } }
+    val steps = remember(vm.rootAvailable) { buildList { add("welcome"); add("files"); add("games"); add("import"); add("art"); if (vm.rootAvailable) add("root"); add("look"); add("done") } }
     val step = d.settings.firstRunStep.coerceIn(0, steps.lastIndex)
     val setStep = { n: Int -> vm.firstRunStep = n.coerceIn(0, steps.lastIndex) }
     val next = { setStep(step + 1) }
@@ -999,13 +999,13 @@ fun FirstRunScreen(vm: AppViewModel) {
     }
     val compactScreen = LocalCompact.current
     val pal = LocalPal.current
-    val stepLabels = steps.map { when (it) { "welcome" -> "Welcome"; "files" -> "Files"; "games" -> "Games"; "import" -> "Import"; "art" -> "Artwork"; "root" -> "Root"; else -> "Look" } }
+    val stepLabels = steps.map { when (it) { "welcome" -> "Welcome"; "files" -> "Files"; "games" -> "Games"; "import" -> "Import"; "art" -> "Artwork"; "root" -> "Root"; "look" -> "Look"; else -> "Done" } }
     Column(Modifier.fillMaxSize()) {
       Row(Modifier.weight(1f).fillMaxWidth()) {
         // the arch on the left: its flame grows with every step that is done
         if (!compactScreen) SetupSide(stepLabels, step)
         Column(Modifier.weight(1f).fillMaxHeight().padding(start = if (compactScreen) 24.dp else 12.dp, end = if (compactScreen) 24.dp else 48.dp), verticalArrangement = Arrangement.Center) {
-            Label(if (step == 0) "WELCOME" else "STEP " + (step + 1) + " OF " + steps.size, size = 12, color = pal.accent, weight = FontWeight.SemiBold)
+            Label(if (step == 0) "WELCOME" else if (steps[step] == "done") "ALL SET" else "STEP " + (step + 1) + " OF " + steps.size, size = 12, color = pal.accent, weight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             when (steps[step]) {
                 "welcome" -> {
@@ -1055,13 +1055,13 @@ fun FirstRunScreen(vm: AppViewModel) {
                     Label("Bring something over? (optional)", size = 26, weight = FontWeight.SemiBold)
                     SubLabel("Favorites, covers and launch commands can come from another frontend, or you can restore a Hearth backup. Platforms are scanned first, so Hearth knows your games. You can do this later under Settings, Backup and import.", Modifier.padding(vertical = 8.dp), 16, 4)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                        SettingRow("ES-DE", "Pick the ES-DE folder. Favorites and covers come over", null, Modifier.focusRequester(fr)) { vm.pickFolder?.invoke { vm.importFrom("esde", it) } }
-                        SettingRow("Pegasus", "Pick the folder with metadata.pegasus.txt. Launch commands come over") { vm.pickFolder?.invoke { vm.importFrom("pegasus", it) } }
-                        SettingRow("Folder of images", "Pictures named like the games become covers") { vm.pickFolder?.invoke { vm.importFrom("media", it) } }
+                        SettingRow("ES-DE", "Pick the ES-DE folder. Favorites and covers come over", null, Modifier.focusRequester(fr)) { vm.pickFolder?.invoke { vm.importedInSetup = true; vm.importFrom("esde", it) } }
+                        SettingRow("Pegasus", "Pick the folder with metadata.pegasus.txt. Launch commands come over") { vm.pickFolder?.invoke { vm.importedInSetup = true; vm.importFrom("pegasus", it) } }
+                        SettingRow("Folder of images", "Pictures named like the games become covers") { vm.pickFolder?.invoke { vm.importedInSetup = true; vm.importFrom("media", it) } }
                         val backups = remember { app.hearth.home.Backup.list() }
                         backups.take(3).forEach { f ->
                             SettingRow("Restore " + f.name.removePrefix("hearth-backup-").removeSuffix(".json"), "Your current platforms, favorites and settings are replaced", "Restore") {
-                                vm.dialog = Dlg.Confirm("Restore this backup?", "Your current platforms, favorites and settings are replaced.", danger = true) { vm.restore(f) }
+                                vm.dialog = Dlg.Confirm("Restore this backup?", "Your current platforms, favorites and settings are replaced.", danger = true) { vm.importedInSetup = true; vm.restore(f) }
                             }
                         }
                     }
@@ -1088,19 +1088,32 @@ fun FirstRunScreen(vm: AppViewModel) {
                         CButton(if (d.settings.rootGranted) "Next" else "Skip", { next() }, if (d.settings.rootGranted) Modifier.focusRequester(fr) else Modifier, primary = d.settings.rootGranted)
                     }
                 }
+                "look" -> {
+                    Label("Make it yours", size = 26, weight = FontWeight.SemiBold)
+                    SubLabel("Pick a look. Everything else is in Settings, whenever you want it.", Modifier.padding(vertical = 8.dp), 17, 2)
+                    Segmented(listOf("Light", "Dark", "AMOLED", "System"), d.settings.theme.ordinal, { i -> vm.set { it.copy(theme = app.hearth.home.ThemeMode.values()[i]) } }, focus = fr)
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CButton("Next", { next() }, primary = true)
+                        CButton("Skip", { next() })
+                    }
+                }
                 else -> {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Label("Make it yours", size = 26, weight = FontWeight.SemiBold)
-                            SubLabel("Pick a look. The rest is in Settings.", Modifier.padding(vertical = 8.dp), 17, 2)
-                            Segmented(listOf("Light", "Dark", "AMOLED", "System"), d.settings.theme.ordinal, { i -> vm.set { it.copy(theme = app.hearth.home.ThemeMode.values()[i]) } }, focus = fr)
-                            Spacer(Modifier.height(14.dp))
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                CButton("Finish", { vm.finishFirstRun() }, primary = true)
-                                CButton("Use Hearth as home app", { vm.openHomeSettings() })
-                            }
-                        }
-                        // the logo stands on its own, without a backdrop
+                    // the closing summary: what is done, and what is left for Settings. A row jumps back to its step.
+                    val keyed = app.hearth.home.ui.keyRows(vm, d.settings).any { it.state == "Set" }
+                    val gamesDone = d.settings.romRoot.isNotBlank() && d.systems.isNotEmpty()
+                    Label("The fire is lit.", size = 28, weight = FontWeight.SemiBold)
+                    SubLabel("Anything marked Later is in Settings whenever you want it.", Modifier.padding(vertical = 8.dp), 17, 2)
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                        SettingRow("Files", if (vm.hasStorageAccess()) "All files access is allowed" else "Not allowed yet. Settings, Library", if (vm.hasStorageAccess()) "Done" else "Later") { setStep(steps.indexOf("files")) }
+                        SettingRow("Games", if (gamesDone) "Roms folder found, " + d.systems.size + " platforms" else "No games found yet. Settings, Library", if (gamesDone) "Done" else "Later") { setStep(steps.indexOf("games")) }
+                        SettingRow("Import", if (vm.importedInSetup) "Brought over from another frontend or a backup" else "Skipped. Settings, Backup and import", if (vm.importedInSetup) "Done" else "Later") { setStep(steps.indexOf("import")) }
+                        SettingRow("Artwork", if (keyed) "Libretro and your own keys" else "Libretro only. Add SteamGridDB in Settings", if (keyed) "Done" else "Later") { setStep(steps.indexOf("art")) }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CButton("Start Hearth", { vm.finishFirstRun() }, Modifier.focusRequester(fr), primary = true)
+                        CButton("Use Hearth as home app", { vm.openHomeSettings() })
                     }
                 }
             }
