@@ -134,7 +134,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
     val last = m?.lastPlayed?.takeIf { it > 0 }?.let { agoText(it) }
 
     Box(Modifier.fillMaxSize()) {
-        Backdrop(hero, d.settings.bgBlur)
+        Backdrop(hero, 0) // the game page shows its picture sharp
         Frame(
             "", listOf("A" to "Play", "Y" to (if (m?.favorite == true) "~Favorite" else "Favorite"), "B" to "Back"),
             headerCenter = { }, status = !compact, hasTrailing = false,
@@ -143,16 +143,16 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
             @Composable
             fun Title() {
                 if (logo != null) {
-                    // logos come in every shape: size them by area, so a wide wordmark and a tall emblem look about equally big
-                    val ratio = remember(logo) {
-                        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        runCatching { android.graphics.BitmapFactory.decodeFile(logo.path, o) }
-                        if (o.outHeight > 0 && o.outWidth > 0) o.outWidth.toFloat() / o.outHeight else 3f
-                    }.coerceIn(0.4f, 8f)
+                    // logos come in every shape and often have empty margins: trim the margins, then size by area,
+                    // so a wide wordmark and a tall emblem look about equally big
+                    val ratio = remember(logo) { logoRatio(logo) }.coerceIn(0.4f, 8f)
                     val k = if (compact) 0.75f else 1f
-                    val h = (kotlin.math.sqrt(26000f / ratio) * k).coerceIn(36f * k, 110f * k)
+                    val h = (kotlin.math.sqrt(30000f / ratio) * k).coerceIn(36f * k, 150f * k)
                     val w = (h * ratio).coerceAtMost(420f * k)
-                    AsyncImage(logo, g.title, Modifier.height((w / ratio).dp).width(w.dp), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart)
+                    AsyncImage(
+                        coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(logo).transformations(TrimTransformation).build(),
+                        g.title, Modifier.height((w / ratio).dp).width(w.dp), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
+                    )
                 }
                 else Label(g.title, size = if (compact) 26 else 34, weight = FontWeight.SemiBold, maxLines = 2)
             }
@@ -529,5 +529,38 @@ private class SoftTransformation(private val level: Int) : coil.transform.Transf
         var up = small
         while (up.width < 640) up = android.graphics.Bitmap.createScaledBitmap(up, up.width * 2, up.height * 2, true)
         return up
+    }
+}
+
+/** The box around the visible (not transparent) part of a picture, as left, top, right, bottom; the whole picture when there is none. */
+private fun visibleBounds(bmp: android.graphics.Bitmap): IntArray {
+    val w = bmp.width; val h = bmp.height
+    var l = w; var t = h; var r = -1; var b = -1
+    val row = IntArray(w)
+    for (y in 0 until h) {
+        bmp.getPixels(row, 0, w, 0, y, w, 1)
+        for (x in 0 until w) if ((row[x] ushr 24) > 12) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; b = y }
+    }
+    return if (r < l || b < t) intArrayOf(0, 0, w, h) else intArrayOf(l, t, r + 1, b + 1)
+}
+
+/** Width over height of the visible part of a logo file. */
+private fun logoRatio(f: File): Float = runCatching {
+    val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeFile(f.path, o)
+    var sample = 1
+    while (maxOf(o.outWidth, o.outHeight) / sample > 400) sample *= 2
+    val bmp = android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })!!
+    val v = visibleBounds(bmp)
+    (v[2] - v[0]).toFloat() / (v[3] - v[1]).coerceAtLeast(1)
+}.getOrDefault(3f)
+
+/** Cuts the empty margins off a logo. */
+private object TrimTransformation : coil.transform.Transformation {
+    override val cacheKey: String = "trim-v1"
+    override suspend fun transform(input: android.graphics.Bitmap, size: coil.size.Size): android.graphics.Bitmap {
+        val v = visibleBounds(input)
+        if (v[0] == 0 && v[1] == 0 && v[2] == input.width && v[3] == input.height) return input
+        return android.graphics.Bitmap.createBitmap(input, v[0], v[1], v[2] - v[0], v[3] - v[1])
     }
 }
