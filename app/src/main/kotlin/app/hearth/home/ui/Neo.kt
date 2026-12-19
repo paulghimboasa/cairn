@@ -20,10 +20,10 @@ val LocalSurfaceBase = staticCompositionLocalOf<Color?> { null }
 
 /** The two shadow colours of a raised or sunken shape on [base]: one dark (bottom right), one light (top left). */
 internal fun neoDarkOf(base: Color, dark: Boolean): Color =
-    androidx.compose.ui.graphics.lerp(base, Color.Black, if (dark) 0.5f else 0.14f)
+    androidx.compose.ui.graphics.lerp(base, Color.Black, if (dark) 0.55f else 0.17f)
 
 internal fun neoLightOf(base: Color, dark: Boolean): Color =
-    androidx.compose.ui.graphics.lerp(base, Color.White, if (dark) 0.035f else 0.7f)
+    androidx.compose.ui.graphics.lerp(base, Color.White, if (dark) 0.07f else 0.9f)
 
 private fun DrawScope.corner(shape: Shape): Float {
     val r = (shape as? CornerBasedShape)?.topStart?.toPx(Size(size.width, size.height), this) ?: 0f
