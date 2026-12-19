@@ -998,13 +998,19 @@ fun FirstRunScreen(vm: AppViewModel) {
     LaunchedEffect(step) {
         while (steps[step] == "files") { access = vm.hasStorageAccess(); delay(800) }
     }
-    Frame("Welcome", if (step > 0) listOf("A" to "Select", "B" to "Back") else listOf("A" to "Select")) {
-        Column(Modifier.fillMaxSize().padding(horizontal = if (LocalCompact.current) 24.dp else 56.dp), verticalArrangement = Arrangement.Center) {
-            Label("Step " + (step + 1) + " of " + steps.size, size = 14, color = LocalPal.current.sub)
+    val compactScreen = LocalCompact.current
+    val pal = LocalPal.current
+    val stepLabels = steps.map { when (it) { "welcome" -> "Welcome"; "files" -> "Files"; "games" -> "Games"; "import" -> "Import"; "art" -> "Artwork"; "root" -> "Root"; else -> "Look" } }
+    Column(Modifier.fillMaxSize()) {
+      Row(Modifier.weight(1f).fillMaxWidth()) {
+        // the arch on the left: its flame grows with every step that is done
+        if (!compactScreen) SetupSide(stepLabels, step)
+        Column(Modifier.weight(1f).fillMaxHeight().padding(start = if (compactScreen) 24.dp else 12.dp, end = if (compactScreen) 24.dp else 48.dp), verticalArrangement = Arrangement.Center) {
+            Label(if (step == 0) "WELCOME" else "STEP " + (step + 1) + " OF " + steps.size, size = 12, color = pal.accent, weight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             when (steps[step]) {
                 "welcome" -> {
-                    Mark(64.dp)
+                    if (compactScreen) Mark(64.dp)
                     Label("Hearth", size = 34, weight = FontWeight.SemiBold)
                     SubLabel("Your retro games, gathered in one warm place. Hearth starts your emulators, keeps your library tidy and fetches artwork. Everything stays on your device.", Modifier.padding(vertical = 8.dp), 17, 4)
                     CButton("Start", { next() }, Modifier.focusRequester(fr), primary = true)
@@ -1096,12 +1102,33 @@ fun FirstRunScreen(vm: AppViewModel) {
                             }
                         }
                         // the logo stands on its own, without a backdrop
-                        if (!LocalCompact.current) {
-                            Spacer(Modifier.width(24.dp))
-                            Mark(190.dp)
-                            Spacer(Modifier.width(12.dp))
-                        }
                     }
+                }
+            }
+        }
+      }
+      HintBar(if (step > 0) listOf("A" to "Select", "B" to "Back") else listOf("A" to "Select"))
+    }
+}
+
+/** The left side of the setup: the tiled arch with a flame that grows with each step, and the list of steps. */
+@Composable
+private fun SetupSide(labels: List<String>, step: Int) {
+    val p = LocalPal.current
+    val last = (labels.size - 1).coerceAtLeast(1)
+    val flame by androidx.compose.animation.core.animateFloatAsState(0.32f + 0.68f * step / last, androidx.compose.animation.core.tween(500), label = "setupFlame")
+    Column(
+        Modifier.width(300.dp).fillMaxHeight().background(Brush.radialGradient(listOf(p.accent.copy(alpha = (0.10f + 0.015f * step).coerceAtMost(0.26f)), Color.Transparent))),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Mark(150.dp, flame)
+        Spacer(Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            labels.forEachIndexed { j, name ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (j <= step) p.accent else p.sub.copy(alpha = 0.25f)))
+                    Spacer(Modifier.width(10.dp))
+                    Label(name, size = 14, color = if (j == step) p.text else if (j < step) p.sub else p.sub.copy(alpha = 0.6f), weight = if (j == step) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
         }
