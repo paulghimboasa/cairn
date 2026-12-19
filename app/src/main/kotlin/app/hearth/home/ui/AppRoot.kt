@@ -94,6 +94,7 @@ private fun ScreenSwitch(vm: AppViewModel, s: Screen) {
 
 @Composable
 private fun Backdrop(d: AppData) {
+    if (d.settings.gameStyle != 0) return // Showcase draws its own backgrounds
     val img = d.settings.bgImage?.let { File(it) }?.takeIf { it.exists() } ?: return
     val p = LocalPal.current
     Box(Modifier.fillMaxSize()) {

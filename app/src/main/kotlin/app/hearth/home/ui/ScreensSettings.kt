@@ -223,15 +223,19 @@ private fun AppearancePage(vm: AppViewModel) {
             }
         }
         item { SubLabel(accentNames[d.settings.accent.coerceIn(0, accentNames.size - 1)], Modifier.padding(horizontal = 14.dp, vertical = 6.dp), 15) }
-        item { SectionTitle("Background image") }
-        item {
-            SettingRow("Choose an image", if (d.settings.bgImage == null) "Using the plain theme background" else "Custom image in use") {
-                vm.pickImage?.invoke { uri -> vm.setBackground(uri) }
+        val classic = d.settings.gameStyle == 0
+        // a custom background image exists only in the Classic design; Showcase draws each game's own background
+        item { SectionTitle(if (classic) "Background image" else "Background") }
+        if (classic) {
+            item {
+                SettingRow("Choose an image", if (d.settings.bgImage == null) "Using the plain theme background" else "Custom image in use") {
+                    vm.pickImage?.invoke { uri -> vm.setBackground(uri) }
+                }
             }
+            if (d.settings.bgImage != null) item { SettingRow("Remove image") { vm.setBackground(null) } }
         }
-        if (d.settings.bgImage != null) item { SettingRow("Remove image") { vm.setBackground(null) } }
         item {
-            SettingRow("Background blur", "Softens your custom background and the Showcase and game page backgrounds", if (d.settings.bgBlur == 0) "Off" else d.settings.bgBlur.toString()) {
+            SettingRow("Background blur", if (classic) "Softens your custom background image" else "Softens the Showcase and game page backgrounds", if (d.settings.bgBlur == 0) "Off" else d.settings.bgBlur.toString()) {
                 vm.dialog = Dlg.Slider("Background blur", 0, 30, d.settings.bgBlur, "") { v -> vm.set { x -> x.copy(bgBlur = v) } }
             }
         }
