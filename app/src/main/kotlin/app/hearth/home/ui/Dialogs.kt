@@ -83,7 +83,7 @@ fun DialogHost(vm: AppViewModel) {
         kotlinx.coroutines.delay(60)
         while (tries < 30) {
             if (!hasFocus) {
-                if (tries % 3 == 1) runCatching { fm.clearFocus(true) }
+                runCatching { fm.clearFocus(true) }
                 runCatching { dialogFr.requestFocus() }
             }
             tries++
