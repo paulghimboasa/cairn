@@ -58,6 +58,29 @@ object Catalog {
 
     private fun x(k: String, v: String, t: String = "s") = Extra(k, v, t)
 
+    /** One plain sentence for each built-in emulator, shown when it is opened in Settings. */
+    val descriptions: Map<String, String> = mapOf(
+        "retroarch" to "One app that plays many classic systems through add-on cores, from the NES to the PlayStation.",
+        "melonds" to "Nintendo DS emulator with save states and touch-screen layouts.",
+        "azahar" to "Nintendo 3DS emulator, the actively developed successor of Citra.",
+        "azaharplus" to "A fork of Azahar with extra features and tweaks.",
+        "azaharrf" to "An experimental personal fork of Azahar. Expect rough edges.",
+        "eden" to "Nintendo Switch emulator for Android, in the style of Yuzu.",
+        "peanuts" to "Switch emulator for Android that runs the games natively on the phone.",
+        "dolphin" to "GameCube and Wii emulator with high-resolution rendering.",
+        "ppsspp" to "PlayStation Portable emulator that upscales games to your screen.",
+        "nethersx2" to "PlayStation 2 emulator, a continuation of AetherSX2.",
+        "flycast" to "Sega Dreamcast and Naomi arcade emulator.",
+        "duckstation" to "PlayStation 1 emulator with accurate timing and upscaling.",
+        "gamenative" to "Runs your Steam PC games on Android. Hearth lists the games you export from it.",
+        "droiddeck" to "Runs PC games on Android through a compatibility layer.",
+        "winlator" to "Runs Windows PC games on Android through Wine.",
+        "armsx2" to "PlayStation 2 emulator for ARM phones.",
+        "citron" to "Nintendo Switch emulator for Android. It is not on GitHub or Google Play, so it has to be installed by hand.",
+        "redream" to "Sega Dreamcast emulator for Android.",
+        "lemuroid" to "Easy all-in-one emulator for many classic systems, with a simple library of its own.",
+    )
+
     val emulators: List<EmulatorDef> by lazy {
         val raSystems = systems.filter { it.core != null }.map { it.id }
         listOf(

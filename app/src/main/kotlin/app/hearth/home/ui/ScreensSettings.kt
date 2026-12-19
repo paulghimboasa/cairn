@@ -368,7 +368,9 @@ private fun EmulatorsPage(vm: AppViewModel) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SettingRow(e.name, (if (installed) "Installed" else "Not installed") + "  ·  " + how + if (e.verified) "" else "  ·  not verified", modifier = Modifier.weight(1f)) {
-                        vm.dialog = Dlg.Info(e.name, e.note.ifBlank { "No notes." } + if (e.spec != null) "\n\n" + app.hearth.home.LaunchEngine.specToCommand(e.spec!!) else "")
+                        val about = if (e.custom) "A custom emulator you added yourself." else app.hearth.home.Catalog.descriptions[e.id] ?: "An emulator."
+                        val plays = e.systems.mapNotNull { vm.systemCfg(it)?.name }.take(8)
+                        vm.dialog = Dlg.Info(e.name, about + if (plays.isNotEmpty() && !e.id.startsWith("retroarch")) "\n\nPlays: " + plays.joinToString(", ") else "")
                     }
                     if (!installed) {
                         Spacer(Modifier.width(8.dp))
