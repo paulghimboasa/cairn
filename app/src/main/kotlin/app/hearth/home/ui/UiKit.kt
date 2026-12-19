@@ -379,7 +379,7 @@ fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) 
     val p = LocalPal.current
     val compact = LocalCompact.current
     if (compact) return  // a phone held upright is used by touch: the hint keys would only take space
-    Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
         HintItems(hints, inert)
     }
 }
