@@ -451,8 +451,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun saveAppIcon(g: GameEntry): String? = runCatching {
         val f = File(coversDir, "app_" + g.id + ".png")
-        val bmp = ctx.packageManager.getApplicationIcon(g.extra!!).toBitmap(256, 256)
-        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        // the icon sits in the middle of a 2:3 card, so it is not cropped in the cover shape
+        val icon = ctx.packageManager.getApplicationIcon(g.extra!!).toBitmap(256, 256)
+        val card = android.graphics.Bitmap.createBitmap(400, 600, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(card)
+        c.drawColor(0xFF1D2026.toInt())
+        c.drawBitmap(icon, 72f, 172f, null)
+        f.outputStream().use { card.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         f.path
     }.getOrNull()
 

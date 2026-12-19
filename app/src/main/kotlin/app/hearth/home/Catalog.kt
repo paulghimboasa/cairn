@@ -43,7 +43,7 @@ object Catalog {
         SystemDef("ws", "WonderSwan", listOf("wonderswan", "ws"), listOf("ws", "wsc", "zip"), "retroarch", "3:4", "mednafen_wswan_libretro_android.so"),
         SystemDef("pc", "PC", listOf("pc", "windows"), listOf("steam", "epic", "gog", "amazon", "custom", "pcgame"), "gamenative", "16:9"),
         // apps you pick from the installed ones: no folder, no emulator
-        SystemDef("android", "Android", listOf("android"), emptyList(), "android", "1:1"),
+        SystemDef("android", "Android", listOf("android"), emptyList(), "android", "2:3"),
     )
 
     fun system(id: String?): SystemDef? = systems.find { it.id == id }
