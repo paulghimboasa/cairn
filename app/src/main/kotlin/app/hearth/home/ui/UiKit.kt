@@ -169,7 +169,8 @@ fun FocusBox(
                 focused = it.isFocused
                 if (it.isFocused) { LastFocus.current = own; LongPress.current = onLongClick; app.hearth.home.Sounds.move(); onFocus?.invoke() } else if (LongPress.current === onLongClick) LongPress.current = null
             }
-            .combinedClickable(onClick = { app.hearth.home.Sounds.select(); onClick() }, onLongClick = onLongClick),
+            // no indication: FocusBox draws its own focus, and the default one laid a dark rectangle over the whole focused row
+            .combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = { app.hearth.home.Sounds.select(); onClick() }, onLongClick = onLongClick),
         content = content,
     )
 }
