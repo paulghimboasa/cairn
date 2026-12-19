@@ -394,7 +394,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                         // the title only shows on the selected cover, so the grid stays calm
                         Box(Modifier.padding(4.dp).clip(RoundedCornerShape(10.dp))) {
                             CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.fillMaxWidth(), uniform = special)
-                            if (m?.favorite == true) Label("★", Modifier.align(Alignment.TopEnd).padding(8.dp), 16, Color(0xFFF2D14B))
+                            if (m?.favorite == true) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp), 18.dp)
                             if (fi == i) {
                                 Box(
                                     Modifier.align(Alignment.BottomStart).fillMaxWidth()
@@ -422,7 +422,10 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                                     Spacer(Modifier.width(12.dp))
                                 }
                                 Column(Modifier.weight(1f)) {
-                                    Label((if (m?.favorite == true) "★ " else "") + g.title, size = 18)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (m?.favorite == true) { FavStar(size = 18.dp); Spacer(Modifier.width(6.dp)) }
+                                        Label(g.title, Modifier.weight(1f, fill = false), size = 18)
+                                    }
                                     val details = listOfNotNull(
                                         m?.released?.let { Icons.calendar to it }, m?.genre?.let { Icons.tag to it },
                                         m?.developer?.let { Icons.developer to it }, m?.publisher?.let { Icons.publisher to it },
@@ -569,7 +572,7 @@ private fun GameCards(
             // Play exists only here: a phone held upright has no controller
             Row(Modifier.padding(top = 14.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 HButton({ vm.play(g) }, Modifier.weight(1f), label = "Play", kind = BtnKind.Primary, size = 48.dp)
-                HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, size = 48.dp)
+                HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, iconColor = if (fav) favColor() else null, size = 48.dp)
                 HButton({ vm.dialog = Dlg.GameMenu(g) }, icon = Icons.more, size = 48.dp)
             }
         }

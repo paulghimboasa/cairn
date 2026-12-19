@@ -69,7 +69,6 @@ import java.io.File
 
 private fun fileOf(path: String?): File? = path?.let { File(it) }?.takeIf { it.exists() }
 
-private val Star = Color(0xFFF2D14B)
 
 /** The picture behind a screen: a hero (or the cover when there is no hero), blurred or sharp, with a scrim so text stays readable. */
 @Composable
@@ -79,14 +78,13 @@ private fun Backdrop(hero: File?, blur: Int) {
     Box(Modifier.fillMaxSize().background(p.bg)) {
         // Always the background picture, softened by the Background blur setting. Without one the screen stays plain until the player picks one by hand.
         if (hero != null) {
-            // The softness comes from shrinking the picture and stretching it back smoothly (a Transformation), not from a blur effect:
-            // blur effects left dark bands and edges on some devices. Being a transformation, the result is cached on its own,
-            // so a sharp copy of the same picture decoded elsewhere is never reused here.
-            val req = coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false)
-            val model = if (blur <= 0) req.build() else req.size(coil.size.Size(640, 360)).scale(coil.size.Scale.FILL).transformations(SoftTransformation(blur)).build()
+            // The picture keeps its own resolution (no shrinking to a small size). The blur setting softens it with a real blur
+            // done in a Transformation, not a blur effect: blur effects left dark bands and edges on some devices.
+            val req = coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(coil.size.Size.ORIGINAL)
+            val model = if (blur <= 0) req.build() else req.transformations(BlurTransformation(blur)).build()
             AsyncImage(
                 model = model, contentDescription = null, contentScale = ContentScale.Crop,
-                filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -170,7 +168,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
             fun Actions() {
                 Row(Modifier.onSizeChanged { actionsPx = it.width }, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     HButton({ vm.play(g) }, Modifier.focusRequester(fr), label = "▶  Play", kind = BtnKind.Primary, size = 52.dp)
-                    HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, size = 52.dp)
+                    HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, iconColor = if (fav) favColor() else null, size = 52.dp)
                     HButton({ vm.dialog = Dlg.GameMenu(g) }, icon = Icons.more, size = 52.dp)
                 }
             }
@@ -425,12 +423,12 @@ private fun ShowcaseLandscape(
                                     else -> Label(x.title, Modifier.align(Alignment.Center).padding(16.dp), 20, p.sub, maxLines = 3)
                                 }
                                 LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(10.dp))
-                                if (xm?.favorite == true) Label("★", Modifier.align(Alignment.TopEnd).padding(10.dp), 18, Star)
+                                if (xm?.favorite == true) FavStar(Modifier.align(Alignment.TopEnd).padding(10.dp), 20.dp)
                             }
                         } else {
                             Box(Modifier.height(rowH).then(ring.clip(shape)).then(tap)) {
                                 CoverArt(remember(x.id, xm?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.fillMaxHeight(), uniform = special)
-                                if (xm?.favorite == true) Label("★", Modifier.align(Alignment.TopEnd).padding(8.dp), 16, Star)
+                                if (xm?.favorite == true) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp), 18.dp)
                             }
                         }
                     }
@@ -513,7 +511,7 @@ private fun ShowcasePortrait(
                 if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = 10.dp), 15, p.text.copy(alpha = 0.88f), maxLines = 3)
                 Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     HButton({ vm.play(g) }, Modifier.weight(1f), label = "Play", kind = BtnKind.Primary, size = 50.dp)
-                    HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, size = 50.dp)
+                    HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, iconColor = if (fav) favColor() else null, size = 50.dp)
                     HButton({ vm.dialog = Dlg.GameMenu(g) }, icon = Icons.more, size = 50.dp)
                 }
             }
@@ -530,18 +528,61 @@ private fun FlowRowChips(items: List<String>) {
 }
 
 
-/** Softens a picture: shrinks it in halving steps, then stretches it back smoothly. More [level] means a smaller middle step. */
-private class SoftTransformation(private val level: Int) : coil.transform.Transformation {
-    override val cacheKey: String = "soft-v2-$level"
+/**
+ * A real blur at the picture's own size: the picture is shrunk a little, blurred with three box passes (close to a Gaussian)
+ * and stretched back to its original width and height. Because the blur itself is smooth, the stretch shows no blocks,
+ * and the edges are clamped, so there are no dark bands. [level] is the Background blur setting.
+ */
+private class BlurTransformation(private val level: Int) : coil.transform.Transformation {
+    override val cacheKey: String = "blur-v1-$level"
     override suspend fun transform(input: android.graphics.Bitmap, size: coil.size.Size): android.graphics.Bitmap {
-        val targetW = (220f / (1f + level * 0.12f)).toInt().coerceAtLeast(40)
-        var bmp = input
-        while (bmp.width / 2 >= targetW) bmp = android.graphics.Bitmap.createScaledBitmap(bmp, bmp.width / 2, (bmp.height / 2).coerceAtLeast(1), true)
-        val small = android.graphics.Bitmap.createScaledBitmap(bmp, targetW, (targetW.toLong() * input.height / input.width).toInt().coerceAtLeast(1), true)
-        // back up in doubling steps, so the stretch stays smooth instead of showing blocks
-        var up = small
-        while (up.width < 640) up = android.graphics.Bitmap.createScaledBitmap(up, up.width * 2, up.height * 2, true)
-        return up
+        val w = input.width; val h = input.height
+        // the spread in pixels of the full-size picture: about 2% of its width at the default setting of 12
+        val sigma = level * w / 600f
+        val f = if (sigma >= 16f) 4 else if (sigma >= 6f) 2 else 1
+        var small = input
+        // shrink in halving steps so no detail is skipped, then to the exact working size
+        while (small.width / 2 >= w / f && f > 1) small = android.graphics.Bitmap.createScaledBitmap(small, small.width / 2, (small.height / 2).coerceAtLeast(1), true)
+        val sw = (w / f).coerceAtLeast(1); val sh = (h / f).coerceAtLeast(1)
+        if (small.width != sw || small.height != sh) small = android.graphics.Bitmap.createScaledBitmap(small, sw, sh, true)
+        val px = IntArray(sw * sh)
+        small.getPixels(px, 0, sw, 0, 0, sw, sh)
+        val r = Math.round(sigma / f).coerceAtLeast(1)
+        repeat(3) { boxBlur(px, sw, sh, r) }
+        val blurred = android.graphics.Bitmap.createBitmap(sw, sh, android.graphics.Bitmap.Config.ARGB_8888)
+        blurred.setPixels(px, 0, sw, 0, 0, sw, sh)
+        return if (f == 1) blurred else android.graphics.Bitmap.createScaledBitmap(blurred, w, h, true)
+    }
+}
+
+/** One box blur of radius [r] over ARGB pixels: along each row, then down each column, with the edge pixels repeated. */
+private fun boxBlur(px: IntArray, w: Int, h: Int, r: Int) {
+    val tmp = IntArray(px.size)
+    boxPass(px, tmp, w, h, r, true)
+    boxPass(tmp, px, w, h, r, false)
+}
+
+private fun boxPass(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {
+    val lines = if (horizontal) h else w
+    val len = if (horizontal) w else h
+    val step = if (horizontal) 1 else w
+    val div = 2 * r + 1
+    for (l in 0 until lines) {
+        val base = if (horizontal) l * w else l
+        var a = 0; var rr = 0; var g = 0; var b = 0
+        for (i in -r..r) {
+            val c = src[base + step * i.coerceIn(0, len - 1)]
+            a += c ushr 24; rr += (c shr 16) and 255; g += (c shr 8) and 255; b += c and 255
+        }
+        for (i in 0 until len) {
+            dst[base + step * i] = ((a / div) shl 24) or ((rr / div) shl 16) or ((g / div) shl 8) or (b / div)
+            val add = src[base + step * (i + r + 1).coerceAtMost(len - 1)]
+            val rem = src[base + step * (i - r).coerceAtLeast(0)]
+            a += (add ushr 24) - (rem ushr 24)
+            rr += ((add shr 16) and 255) - ((rem shr 16) and 255)
+            g += ((add shr 8) and 255) - ((rem shr 8) and 255)
+            b += (add and 255) - (rem and 255)
+        }
     }
 }
 

@@ -198,6 +198,8 @@ fun HButton(
     glyph: String? = null,
     /** Fills the icon (the favorite star when it is on). */
     iconFilled: Boolean = false,
+    /** Colour of the icon, when it should not follow the button text (the favorite star). */
+    iconColor: Color? = null,
     onFocus: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     enabled: Boolean = true,
@@ -229,7 +231,7 @@ fun HButton(
                 Modifier.align(Alignment.Center).padding(horizontal = if (iconOnly) 0.dp else 18.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (icon != null) SvgIcon(icon, color = fg, filled = iconFilled)
+                if (icon != null) SvgIcon(icon, color = iconColor ?: fg, filled = iconFilled)
                 if (glyph != null) Label(glyph, size = 20, color = fg)
                 if (label != null) Label(label, size = 15, color = fg, weight = FontWeight.Medium)
             }
@@ -466,3 +468,13 @@ fun Frame(
 /** Side margin of a screen: tighter on a narrow phone. */
 @Composable
 fun sidePad(): androidx.compose.ui.unit.Dp = if (LocalCompact.current) 16.dp else 28.dp
+
+/** The one colour of a favorite star everywhere: warm yellow on dark themes, a deeper amber on the light one. */
+@Composable
+fun favColor(): Color = if (LocalPal.current.dark) Color(0xFFF2D14B) else Color(0xFFD99A00)
+
+/** The star that marks a favorite on covers and in lists: the same shape as the star on the favorite button. */
+@Composable
+fun FavStar(modifier: Modifier = Modifier, size: Dp = 18.dp) {
+    SvgIcon(Icons.star, modifier, size, favColor(), stroke = 1.2f, filled = true)
+}
