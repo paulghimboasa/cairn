@@ -991,8 +991,7 @@ fun FirstRunScreen(vm: AppViewModel) {
     val step = d.settings.firstRunStep.coerceIn(0, steps.lastIndex)
     val setStep = { n: Int -> vm.firstRunStep = n.coerceIn(0, steps.lastIndex) }
     val next = { setStep(step + 1) }
-    // B goes one step back
-    androidx.activity.compose.BackHandler(enabled = step > 0 && vm.dialog == null) { setStep(step - 1) }
+    // B (controller or system back) goes one step back through AppViewModel.back()
     var access by remember { mutableStateOf(vm.hasStorageAccess()) }
     val fr = rememberAutoFocus(step)
     LaunchedEffect(step) {

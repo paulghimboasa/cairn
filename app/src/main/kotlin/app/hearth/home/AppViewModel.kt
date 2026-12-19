@@ -224,12 +224,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (dlg is Dlg.SetupSystem) { cancelSetup(dlg.systemId); return true }
         if (dlg != null) { dialog = null; return true }
         if (settingsDetail && current is Screen.Settings) { settingsDetail = false; return true }
+        // in the first-run setup B goes one step back (the controller calls this directly, not Android's back handler)
+        if (current is Screen.FirstRun && firstRunStep > 0) { firstRunStep -= 1; return true }
         if (stack.size > 1) { stack = stack.dropLast(1); return true }
         // on the platform chooser B opens the game launcher
         if (current is Screen.Platforms) return openLauncher()
         return false
     }
-    fun canBack() = dialog != null || reorderMode || stack.size > 1 || settingsDetail || (current is Screen.Platforms && launcherSystem() != null)
+    fun canBack() = dialog != null || reorderMode || (current is Screen.FirstRun && firstRunStep > 0) || stack.size > 1 || settingsDetail || (current is Screen.Platforms && launcherSystem() != null)
 
     fun say(msg: String) {
         toast = msg
