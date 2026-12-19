@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -128,11 +129,23 @@ fun EmptyState(title: String, body: String, content: @Composable () -> Unit = {}
     }
 }
 
+/** The Hearth mark: a fireplace arch made of tiles with a flame. [flame] scales the flame from 0 (cold) to 1 (full). */
 @Composable
-fun Mark(size: Dp) {
-    androidx.compose.foundation.Image(
-        androidx.compose.ui.res.painterResource(app.hearth.home.R.drawable.ic_mark),
-        contentDescription = "Hearth",
-        modifier = Modifier.size(size),
-    )
+fun Mark(size: Dp, flame: Float = 1f) {
+    Box(Modifier.size(size)) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(app.hearth.home.R.drawable.ic_mark_arch),
+            contentDescription = "Hearth",
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (flame > 0f) androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(app.hearth.home.R.drawable.ic_mark_flame),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                scaleX = flame; scaleY = flame
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 37f / 48f)
+                alpha = (0.55f + 0.45f * flame).coerceIn(0f, 1f)
+            },
+        )
+    }
 }
