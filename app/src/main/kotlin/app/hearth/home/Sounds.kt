@@ -22,7 +22,7 @@ object Sounds {
     private var last = 0L
 
     /** 0 = Ember wood (soft knocks with a faint crackle), 1 = Hearth glow (warm rounded tones), 2 = Chime (airy bell tones). */
-    @Volatile var style = 2
+    @Volatile var style = 0
 
     private const val RATE = 44100
     private fun key(style: Int, name: String) = "$style/$name"
