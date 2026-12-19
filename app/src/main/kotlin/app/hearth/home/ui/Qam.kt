@@ -179,6 +179,14 @@ fun QamPanel(vm: AppViewModel) {
             if (!hasFocus && vm.dialog == null) runCatching { fr.requestFocus() }
         }
     }
+    // When the focused row disappears (an app closed, a notification or the activity log cleared) the focus must stay in the menu
+    // and not fall through to the screen below, so it is taken back as soon as it is lost.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60)
+            if (!hasFocus && vm.dialog == null) runCatching { fr.requestFocus() }
+        }
+    }
     LaunchedEffect(tab) { if (tab == "apps") vm.loadRunning() }
     LaunchedEffect(tab) {
         while (tab == "notifications") {

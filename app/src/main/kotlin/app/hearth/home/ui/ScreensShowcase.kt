@@ -388,8 +388,9 @@ private fun ShowcaseLandscape(
                         val right = e.key == Key.DirectionRight
                         if (!left && !right) return@onPreviewKeyEvent false
                         if (e.type == KeyEventType.KeyDown) {
-                            if (right && at < games.lastIndex) onAt(at + 1)
-                            if (left && at > 0) onAt(at - 1)
+                            // the row is one focus target, so the move sound is played here
+                            if (right && at < games.lastIndex) { onAt(at + 1); app.hearth.home.Sounds.move() }
+                            if (left && at > 0) { onAt(at - 1); app.hearth.home.Sounds.move() }
                         }
                         true
                     },
@@ -464,8 +465,8 @@ private fun ShowcasePortrait(
                     val right = e.key == Key.DirectionRight
                     if (!left && !right) return@onPreviewKeyEvent false
                     if (e.type == KeyEventType.KeyDown) {
-                        if (right && at < games.lastIndex) onAt(at + 1)
-                        if (left && at > 0) onAt(at - 1)
+                        if (right && at < games.lastIndex) { onAt(at + 1); app.hearth.home.Sounds.move() }
+                        if (left && at > 0) { onAt(at - 1); app.hearth.home.Sounds.move() }
                     }
                     true
                 },
