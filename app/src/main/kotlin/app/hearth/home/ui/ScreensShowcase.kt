@@ -71,15 +71,19 @@ private val Star = Color(0xFFF2D14B)
 
 /** The picture behind a screen: a hero (or the cover when there is no hero), blurred or sharp, with a scrim so text stays readable. */
 @Composable
-private fun Backdrop(hero: File?, cover: File?, blurred: Boolean) {
+private fun Backdrop(hero: File?, blur: Int) {
     val p = LocalPal.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Box(Modifier.fillMaxSize().background(p.bg)) {
-        // Always the blurred background picture. Without one the screen stays plain until the player picks one by hand.
+        // Always the background picture, softened by the Background blur setting. Without one the screen stays plain until the player picks one by hand.
         if (hero != null) {
-            // The soft look comes from decoding the picture very small and stretching it smoothly, not from a blur effect:
-            // blur effects left dark bands and edges on some devices.
-            val model = coil.request.ImageRequest.Builder(ctx).data(hero).size(coil.size.Size(96, 54)).scale(coil.size.Scale.FILL).build()
+            // The softness comes from decoding the picture small and stretching it smoothly, not from a blur effect:
+            // blur effects left dark bands and edges on some devices. More blur means a smaller decode.
+            val req = coil.request.ImageRequest.Builder(ctx).data(hero)
+            val model = if (blur <= 0) req.build() else {
+                val w = (480f / (1f + blur * 0.3f)).toInt().coerceAtLeast(32)
+                req.size(coil.size.Size(w, w * 9 / 16)).scale(coil.size.Scale.FILL).build()
+            }
             AsyncImage(
                 model = model, contentDescription = null, contentScale = ContentScale.Crop,
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
@@ -132,7 +136,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
     val last = m?.lastPlayed?.takeIf { it > 0 }?.let { agoText(it) }
 
     Box(Modifier.fillMaxSize()) {
-        Backdrop(hero, cover, blurred = false)
+        Backdrop(hero, d.settings.bgBlur)
         Frame(
             "", listOf("A" to "Play", "Y" to (if (m?.favorite == true) "~Favorite" else "Favorite"), "B" to "Back"),
             headerCenter = { }, status = !compact, hasTrailing = false,
@@ -291,7 +295,7 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
         Crossfade(bgGame?.id, label = "showcaseBg") { gid ->
             val gm = gid?.let { d.meta[it] }
             val gg = games.find { it.id == gid }
-            Backdrop(fileOf(gm?.hero), gg?.let { vm.coverOf(it) }, blurred = true)
+            Backdrop(fileOf(gm?.hero), d.settings.bgBlur)
         }
         Frame(
             title, hints,

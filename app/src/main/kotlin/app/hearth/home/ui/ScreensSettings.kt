@@ -231,7 +231,7 @@ private fun AppearancePage(vm: AppViewModel) {
         }
         if (d.settings.bgImage != null) item { SettingRow("Remove image") { vm.setBackground(null) } }
         item {
-            SettingRow("Blur", "Softer backgrounds keep text readable", if (d.settings.bgBlur == 0) "Off" else d.settings.bgBlur.toString()) {
+            SettingRow("Background blur", "Softens your custom background and the Showcase and game page backgrounds", if (d.settings.bgBlur == 0) "Off" else d.settings.bgBlur.toString()) {
                 vm.dialog = Dlg.Slider("Background blur", 0, 30, d.settings.bgBlur, "") { v -> vm.set { x -> x.copy(bgBlur = v) } }
             }
         }
@@ -315,11 +315,6 @@ private fun ArtworkPage(vm: AppViewModel) {
         item { DropRow(vm, "Preferred source", "Tried first for covers", names, s.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } } }
         item { ToggleRow("Try the other sources too", "If the preferred one finds nothing or fails, the next one is tried, and so on", s.scraperFallback) { v -> vm.set { x -> x.copy(scraperFallback = v) } } }
         item { ToggleRow("Pick covers automatically", "Fill in missing covers without asking", s.autoCover) { v -> vm.set { x -> x.copy(autoCover = v) } } }
-        item {
-            SettingRow("Background blur", "Softer backgrounds keep text readable", if (s.bgBlur == 0) "Off" else s.bgBlur.toString()) {
-                vm.dialog = Dlg.Slider("Background blur", 0, 30, s.bgBlur, "") { v -> vm.set { x -> x.copy(bgBlur = v) } }
-            }
-        }
         item { SettingRow("Fetch artwork for all platforms", "Finds the covers and wide pictures that are missing") { vm.fetchAllArtwork() } }
         item { SubLabel("Box art shape and \"Find missing covers\" are in each platform's settings.", Modifier.padding(horizontal = 14.dp), 14, 3) }
         item { SectionTitle("Metadata") }
