@@ -632,7 +632,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedSimple(
 ) {
     list.forEachIndexed { i, s ->
         item(key = s.id) {
-            SettingRow(s.name, s.exts.take(5).joinToString(" ") { "." + it }, modifier = if (i == 0) Modifier.focusRequester(fr) else Modifier) { onPick(s) }
+            SettingRow(s.name, if (s.id == "android") "Installed apps you pick, no folder needed" else s.exts.take(5).joinToString(" ") { "." + it }, modifier = if (i == 0) Modifier.focusRequester(fr) else Modifier) { onPick(s) }
         }
     }
 }
