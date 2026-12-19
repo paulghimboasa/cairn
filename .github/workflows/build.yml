@@ -39,6 +39,39 @@ jobs:
             app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
+      # One time only: the rolling latest-debug release is replaced below, so first keep the 0.1.0 build that is still on it as its own release.
+      - name: Keep the previous build as release 0.1.0
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh api "repos/$REPO/releases/tags/v0.1.0" > /dev/null 2>&1; then echo "v0.1.0 already exists"; exit 0; fi
+          if ! gh api "repos/$REPO/releases/tags/latest-debug" > /dev/null 2>&1; then echo "no previous build to keep"; exit 0; fi
+          sha=$(gh api "repos/$REPO/releases/tags/latest-debug" --jq .target_commitish)
+          mkdir old
+          gh release download latest-debug -p Hearth.apk -D old
+          mv old/Hearth.apk old/Hearth-0.1.0.apk
+          (cd old && sha256sum Hearth-0.1.0.apk > Hearth-0.1.0.apk.sha256)
+          gh release create v0.1.0 old/Hearth-0.1.0.apk old/Hearth-0.1.0.apk.sha256 --target "$sha" --prerelease --title "Hearth 0.1.0" \
+            --notes "The first Hearth build, kept as its own release. Built from commit ${sha::7}. Not signed with a release key, so uninstall other builds before installing."
+
+      # A permanent release for every version number. An existing one is never touched, so older versions stay available.
+      - name: Create the release for this version
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          VERSION=$(grep -oP 'versionName = System.getenv\("VERSION_NAME"\) \?: "\K[^"]+' app/build.gradle.kts)
+          echo "version $VERSION"
+          if gh api "repos/$REPO/releases/tags/v$VERSION" > /dev/null 2>&1; then echo "v$VERSION already exists, left as it is"; exit 0; fi
+          mkdir rel
+          cp app/build/outputs/apk/release/*.apk "rel/Hearth-$VERSION.apk"
+          (cd rel && sha256sum "Hearth-$VERSION.apk" > "Hearth-$VERSION.apk.sha256")
+          gh release create "v$VERSION" "rel/Hearth-$VERSION.apk" "rel/Hearth-$VERSION.apk.sha256" --target "$GITHUB_SHA" --latest --title "Hearth $VERSION" \
+            --notes "Hearth $VERSION, built from commit ${GITHUB_SHA::7}. Not signed with a release key, so uninstall the previous build before installing."
+
       # A normal download link, so the APK does not have to be fetched from the Actions page.
       - name: Put the debug APK on a release
         if: github.event_name != 'pull_request'
