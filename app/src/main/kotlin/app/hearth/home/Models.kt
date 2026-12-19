@@ -115,6 +115,8 @@ data class Settings(
     val accent: Int = 0,
     val bgImage: String? = null,
     val bgBlur: Int = 12,
+    /** A dark fade at the top and bottom edge of every screen, so the clock, buttons and key hints stay readable over a picture. */
+    val edgeFade: Boolean = true,
     val platformGrid: Boolean = false,
     val gameGrid: Boolean = false,
     /** The swipeable card view of a platform. Wins over [gameGrid] when on. */

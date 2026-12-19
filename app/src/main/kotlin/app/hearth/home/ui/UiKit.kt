@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.unit.Dp
@@ -88,6 +89,7 @@ val LocalAnim = staticCompositionLocalOf { true }
 
 /** True on narrow screens (a phone held upright). Layouts stack instead of sitting side by side. */
 val LocalCompact = staticCompositionLocalOf { false }
+val LocalEdgeFade = staticCompositionLocalOf { true }
 
 /** Lets any screen show an on-screen back button for touch use. Null when there is nothing to go back to. */
 val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -432,6 +434,8 @@ fun Frame(
     val p = LocalPal.current
     val compact = LocalCompact.current
     val side = if (compact) 16.dp else 28.dp
+    Box(Modifier.fillMaxSize()) {
+    EdgeFade()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
@@ -459,6 +463,30 @@ fun Frame(
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         if (bar != null) bar() else HintBar(hints, inert)
     }
+    }
+}
+
+/**
+ * A fade in the background colour at the top and bottom screen edge, over the picture and under the screen's content.
+ * Strongest at the very edge (the bars sit on the dense part), clear after about 88 dp at the top and 110 dp at the bottom.
+ */
+@Composable
+fun EdgeFade() {
+    if (!LocalEdgeFade.current) return
+    val c = LocalPal.current.bg
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().drawBehind {
+        val a = 0.85f
+        val th = 88.dp.toPx()
+        val bh = 110.dp.toPx()
+        drawRect(
+            androidx.compose.ui.graphics.Brush.verticalGradient(0f to c.copy(a), 0.45f to c.copy(a * 0.75f), 0.75f to c.copy(a * 0.25f), 1f to c.copy(0f), startY = 0f, endY = th),
+            size = androidx.compose.ui.geometry.Size(size.width, th),
+        )
+        drawRect(
+            androidx.compose.ui.graphics.Brush.verticalGradient(0f to c.copy(0f), 0.25f to c.copy(a * 0.25f), 0.55f to c.copy(a * 0.75f), 1f to c.copy(a), startY = size.height - bh, endY = size.height),
+            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - bh), size = androidx.compose.ui.geometry.Size(size.width, bh),
+        )
+    })
 }
 
 /** Side margin of a screen: tighter on a narrow phone. */

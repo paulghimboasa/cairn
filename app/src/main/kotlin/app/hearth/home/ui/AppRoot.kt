@@ -92,7 +92,7 @@ fun AppRoot(vm: AppViewModel) {
                 }
             }
             CompositionLocalProvider(
-                LocalDensity provides scaled, LocalCompact provides compact, LocalQamOpen provides qamOpen,
+                LocalDensity provides scaled, LocalCompact provides compact, LocalQamOpen provides qamOpen, LocalEdgeFade provides d.settings.edgeFade,
                 androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides airSpec,
             ) {
                 val canBack = (vm.stack.size > 1 || vm.settingsDetail) && vm.dialog == null
