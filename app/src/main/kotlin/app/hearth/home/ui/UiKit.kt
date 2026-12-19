@@ -473,9 +473,11 @@ fun Frame(
 @Composable
 fun EdgeFade() {
     if (!LocalEdgeFade.current) return
-    // a darker overlay, not the background colour, so the edges also get darker on a plain background; softer on a light theme
-    val c = Color.Black
-    val a = if (LocalPal.current.dark) 0.6f else 0.2f
+    // dark theme: a black overlay, so the edges also get darker on a plain background.
+    // light theme: the light background colour, because black would grey out the dark-grey labels on the bars
+    val pal = LocalPal.current
+    val c = if (pal.dark) Color.Black else pal.bg
+    val a = if (pal.dark) 0.6f else 0.8f
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().drawBehind {
         val th = 88.dp.toPx()
         val bh = 110.dp.toPx()
