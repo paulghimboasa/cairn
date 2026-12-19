@@ -149,17 +149,15 @@ private fun PlatformsNormal(vm: AppViewModel) {
 
     PadEffect(vm) {
         when (it) {
-            Pad.L1 -> if (d.settings.rootGranted) vm.openSwitcher()
             Pad.Y -> vm.open(Screen.Search)
-            Pad.START -> vm.open(Screen.Settings)
+            Pad.START -> openMenu(vm, if (grid) Icons.apps else Icons.list) { vm.set { s -> s.copy(platformGrid = !s.platformGrid) } }
             else -> {}
         }
     }
 
     val hints = buildList {
         add("A" to "Open"); add("B" to "Library"); add("Y" to "Search")
-        if (d.settings.rootGranted) add("L1" to "Switch")
-        add("Start" to "Settings")
+        add("Start" to "Menu")
     }
     Frame(
         "Hearth",
@@ -317,7 +315,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             Pad.Y -> {
                 if (g != null) vm.toggleFavorite(g)
             }
-            Pad.START -> vm.open(Screen.Settings)
+            Pad.START -> openMenu(vm, if (cards) Icons.cards else if (grid) Icons.apps else Icons.list) { vm.cycleGameView() }
             Pad.SELECT -> {}
             Pad.L1, Pad.R1 -> {
                 if (!s.hidden) {
@@ -336,8 +334,13 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
         if (isPc) add(BarAction("Add game", Icons.plus) { vm.dialog = Dlg.AddPcGame })
         if (!special && !s.hidden) add(BarAction("Platform", Icons.platform) { vm.open(Screen.SystemEdit(s.systemId)) })
     }
-    val hints = if (isPc) listOf("A" to "Play", "X" to "Options") else buildList {
-        add("A" to "Play"); add("X" to "Options"); add("Y" to "Favorite")
+    // Y only shows while a game is focused, and is struck through when that game is a favorite already
+    val focusedGame = games.getOrNull(fi)
+    val focusedFav = focusedGame != null && d.meta[focusedGame.id]?.favorite == true
+    val hints = if (isPc) listOf("A" to "Play", "X" to "Options", "Start" to "Menu") else buildList {
+        add("A" to "Play"); add("X" to "Options")
+        if (focusedGame != null) add("Y" to (if (focusedFav) "~Favorite" else "Favorite"))
+        add("Start" to "Menu")
     }
 
     Frame(
@@ -633,19 +636,19 @@ fun AppsScreen(vm: AppViewModel) {
     PadEffect(vm) {
         when (it) {
             Pad.Y -> vm.open(Screen.Search)
-            Pad.START -> vm.open(Screen.Settings)
+            Pad.START -> openMenu(vm, if (grid) Icons.apps else Icons.list) { vm.set { x -> x.copy(appsGrid = !x.appsGrid) } }
             else -> {}
         }
     }
 
     Frame(
-        "Apps", listOf("A" to "Open", "B" to "Back"),
+        "Apps", listOf("A" to "Open", "B" to "Back", "Start" to "Menu"),
         hasTrailing = false,
         status = true,
         onSearch = { vm.open(Screen.Search) },
         bar = {
             MainBar(
-                vm, listOf("A" to "Open", "B" to "Back"), emptySet(),
+                vm, listOf("A" to "Open", "B" to "Back", "Start" to "Menu"), emptySet(),
                 if (grid) Icons.apps else Icons.list, { vm.set { x -> x.copy(appsGrid = !x.appsGrid) } }, showApps = false,
             )
         },
@@ -983,34 +986,39 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
 @Composable
 fun FirstRunScreen(vm: AppViewModel) {
     val d by vm.data.collectAsState()
-    val step = d.settings.firstRunStep
-    val setStep = { n: Int -> vm.firstRunStep = n }
+    // the steps in order: the root step only exists when the device can offer it
+    val steps = remember(vm.rootAvailable) { buildList { add("welcome"); add("files"); add("games"); add("import"); add("art"); if (vm.rootAvailable) add("root"); add("look") } }
+    val step = d.settings.firstRunStep.coerceIn(0, steps.lastIndex)
+    val setStep = { n: Int -> vm.firstRunStep = n.coerceIn(0, steps.lastIndex) }
+    val next = { setStep(step + 1) }
+    // B goes one step back
+    androidx.activity.compose.BackHandler(enabled = step > 0 && vm.dialog == null) { setStep(step - 1) }
     var access by remember { mutableStateOf(vm.hasStorageAccess()) }
     val fr = rememberAutoFocus(step)
     LaunchedEffect(step) {
-        while (step == 1) { access = vm.hasStorageAccess(); delay(800) }
+        while (steps[step] == "files") { access = vm.hasStorageAccess(); delay(800) }
     }
-    Frame("Welcome", listOf("A" to "Select")) {
+    Frame("Welcome", if (step > 0) listOf("A" to "Select", "B" to "Back") else listOf("A" to "Select")) {
         Column(Modifier.fillMaxSize().padding(horizontal = if (LocalCompact.current) 24.dp else 56.dp), verticalArrangement = Arrangement.Center) {
-            Label("Step " + (if (step == 5 && !vm.rootAvailable) 5 else step + 1) + " of " + (if (vm.rootAvailable) 6 else 5), size = 14, color = LocalPal.current.sub)
+            Label("Step " + (step + 1) + " of " + steps.size, size = 14, color = LocalPal.current.sub)
             Spacer(Modifier.height(8.dp))
-            when (step) {
-                0 -> {
+            when (steps[step]) {
+                "welcome" -> {
                     Mark(64.dp)
                     Label("Hearth", size = 34, weight = FontWeight.SemiBold)
                     SubLabel("Your retro games, gathered in one warm place. Hearth starts your emulators, keeps your library tidy and fetches artwork. Everything stays on your device.", Modifier.padding(vertical = 8.dp), 17, 4)
-                    CButton("Start", { setStep(1) }, Modifier.focusRequester(fr), primary = true)
+                    CButton("Start", { next() }, Modifier.focusRequester(fr), primary = true)
                 }
-                1 -> {
+                "files" -> {
                     Label("Allow access to your files", size = 26, weight = FontWeight.SemiBold)
                     SubLabel("Hearth needs the \"All files\" permission to read your ROM folders. Nothing is uploaded.", Modifier.padding(vertical = 8.dp), 17, 3)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!access) CButton("Open the permission screen", { vm.requestStorageAccess() }, Modifier.focusRequester(fr), primary = true)
-                        else { Pill("Allowed", true); CButton("Next", { setStep(2) }, Modifier.focusRequester(fr), primary = true) }
-                        if (!access) CButton("Skip for now", { setStep(2) })
+                        else { Pill("Allowed", true); CButton("Next", { next() }, Modifier.focusRequester(fr), primary = true) }
+                        if (!access) CButton("Skip for now", { next() })
                     }
                 }
-                2 -> {
+                "games" -> {
                     Label("Where are your games?", size = 26, weight = FontWeight.SemiBold)
                     SubLabel("Pick the folder that holds one folder per platform, for example Roms/snes. Hearth adds a platform when its folder holds games. You can change everything later. No folder yet? Hearth can create one for you.", Modifier.padding(vertical = 8.dp), 16, 4)
                     if (d.settings.romRoot.isNotBlank()) {
@@ -1019,18 +1027,43 @@ fun FirstRunScreen(vm: AppViewModel) {
                             Modifier.padding(bottom = 8.dp), 15, 2,
                         )
                     }
+                    // a Hearth folder from an earlier install or an earlier try is offered, so it is not created twice
+                    val found = remember(d.settings.romRoot, access) { vm.storageChoices().filter { java.io.File(it.second).isDirectory && it.second != d.settings.romRoot } }
+                    found.forEach { (label, path) ->
+                        SubLabel("Found an existing Hearth folder on $label: $path", Modifier.padding(bottom = 6.dp), 15, 2)
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        found.forEachIndexed { i, (label, path) ->
+                            CButton("Use the folder on $label", { vm.set { it.copy(romRoot = path) }; vm.rescan() }, if (i == 0) Modifier.focusRequester(fr) else Modifier, primary = d.settings.romRoot.isBlank())
+                        }
                         CButton(if (d.settings.romRoot.isBlank()) "Choose a folder" else "Choose another", {
                             vm.pickFolder?.invoke { path ->
                                 vm.set { it.copy(romRoot = path) }
                                 vm.rescan()
                             }
-                        }, Modifier.focusRequester(fr), primary = d.settings.romRoot.isBlank())
-                        CButton("Create a Hearth folder", { vm.dialog = Dlg.CreateFolder })
-                        CButton("Next", { setStep(3) }, primary = d.settings.romRoot.isNotBlank())
+                        }, if (found.isEmpty()) Modifier.focusRequester(fr) else Modifier, primary = d.settings.romRoot.isBlank() && found.isEmpty())
+                        if (found.isEmpty()) CButton("Create a Hearth folder", { vm.dialog = Dlg.CreateFolder })
+                        CButton("Next", { next() }, primary = d.settings.romRoot.isNotBlank())
                     }
                 }
-                3 -> {
+                "import" -> {
+                    Label("Bring something over? (optional)", size = 26, weight = FontWeight.SemiBold)
+                    SubLabel("Favorites, covers and launch commands can come from another frontend, or you can restore a Hearth backup. Platforms are scanned first, so Hearth knows your games. You can do this later under Settings, Backup and import.", Modifier.padding(vertical = 8.dp), 16, 4)
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                        SettingRow("ES-DE", "Pick the ES-DE folder. Favorites and covers come over", null, Modifier.focusRequester(fr)) { vm.pickFolder?.invoke { vm.importFrom("esde", it) } }
+                        SettingRow("Pegasus", "Pick the folder with metadata.pegasus.txt. Launch commands come over") { vm.pickFolder?.invoke { vm.importFrom("pegasus", it) } }
+                        SettingRow("Folder of images", "Pictures named like the games become covers") { vm.pickFolder?.invoke { vm.importFrom("media", it) } }
+                        val backups = remember { Backup.list() }
+                        backups.take(3).forEach { f ->
+                            SettingRow("Restore " + f.name.removePrefix("hearth-backup-").removeSuffix(".json"), "Your current platforms, favorites and settings are replaced", "Restore") {
+                                vm.dialog = Dlg.Confirm("Restore this backup?", "Your current platforms, favorites and settings are replaced.", danger = true) { vm.restore(f) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    CButton("Next", { next() }, primary = true)
+                }
+                "art" -> {
                     val names = app.hearth.home.Scrapers.all.map { it.name }
                     Label("Where should artwork come from?", size = 26, weight = FontWeight.SemiBold)
                     SubLabel("Libretro works without an account. The others need a free key. If the preferred source finds nothing, Hearth tries the next one. You can change this later under Settings, Artwork & Metadata.", Modifier.padding(vertical = 8.dp), 16, 4)
@@ -1039,15 +1072,15 @@ fun FirstRunScreen(vm: AppViewModel) {
                         app.hearth.home.ui.keyRows(vm, d.settings).forEach { r -> SettingRow(r.title, r.sub, r.state) { r.edit() } }
                     }
                     Spacer(Modifier.height(8.dp))
-                    CButton("Next", { setStep(if (vm.rootAvailable) 4 else 5) }, Modifier.focusRequester(fr), primary = true)
+                    CButton("Next", { next() }, Modifier.focusRequester(fr), primary = true)
                 }
-                4 -> {
+                "root" -> {
                     Label("Root access (optional)", size = 26, weight = FontWeight.SemiBold)
                     SubLabel("Hearth can list your running apps and close them from a Switch button, which helps with a controller. This needs root. Hearth asks only when you press the button below, and uses root for nothing else.", Modifier.padding(vertical = 8.dp), 17, 5)
                     if (d.settings.rootGranted) Pill("Granted. The Switch button is on.", true)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!d.settings.rootGranted) CButton("Grant root", { vm.requestRoot { setStep(5) } }, Modifier.focusRequester(fr), primary = true)
-                        CButton(if (d.settings.rootGranted) "Next" else "Skip", { setStep(5) }, if (d.settings.rootGranted) Modifier.focusRequester(fr) else Modifier, primary = d.settings.rootGranted)
+                        if (!d.settings.rootGranted) CButton("Grant root", { vm.requestRoot { next() } }, Modifier.focusRequester(fr), primary = true)
+                        CButton(if (d.settings.rootGranted) "Next" else "Skip", { next() }, if (d.settings.rootGranted) Modifier.focusRequester(fr) else Modifier, primary = d.settings.rootGranted)
                     }
                 }
                 else -> {

@@ -215,6 +215,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun back(): Boolean {
         jumpToLast = false
+        Sounds.back()
         if (stoppable) { stopFetch(); return true }
         if (reorderMode) { reorderMode = false; return true }
         val dlg = dialog
@@ -873,7 +874,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 for (s in data.value.systems.map { it.id }) {
                     covers += coversPass(s, true)
-                    if (data.value.settings.gameStyle == 1) artPass(s, true, false)
+                    artPass(s, true, false)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { say("Stopped. Found $covers covers"); throw e }
             say("Found $covers covers")
@@ -1043,18 +1044,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private val artBusy = HashSet<String>()
+    private val artLooked = HashSet<String>()
 
     /** Showcase and the game page call this for the game on screen: it looks once, in the background. */
     fun ensureArt(g: GameEntry) {
         val m = data.value.meta[g.id]
-        if (m?.artTried == true || m?.hero != null || g.id in artBusy || !canFetchArt()) return
+        // looks once per game and session whenever there is no background yet, however the game got its other pictures
+        if (m?.hero != null || g.id in artBusy || g.id in artLooked || !canFetchArt()) return
+        artLooked.add(g.id)
         artBusy.add(g.id)
         viewModelScope.launch { try { fetchArt(g) } finally { artBusy.remove(g.id) } }
     }
 
     private suspend fun artPass(systemId: String, quiet: Boolean, force: Boolean): Int {
         if (!canFetchArt()) return 0
-        val list = data.value.games[systemId].orEmpty().filter { g -> force || data.value.meta[g.id]?.artTried != true }
+        val list = data.value.games[systemId].orEmpty().filter { g -> force || data.value.meta[g.id]?.hero == null }
         if (list.isEmpty()) return 0
         var done = 0
         val name = systemCfg(systemId)?.name ?: ""
@@ -1083,6 +1087,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var details = 0
             if (mode != 1) { covers = coversPass(systemId, true, force = true); arts = artPass(systemId, true, true) }
             if (mode != 0) details = detailsPass(systemId, true, force = true).coerceAtLeast(0)
+            // backgrounds are filled in whatever was resynced, so the Showcase never falls back to a zoomed cover
+            if (mode == 1) arts = artPass(systemId, true, false)
             say("Resync done: " + listOfNotNull(
                 if (mode != 1) "$covers covers" else null, if (mode != 1) "$arts background pictures" else null, if (mode != 0) "details for $details games" else null,
             ).joinToString(", "))
@@ -1098,6 +1104,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var detailsOk = false
             try {
                 if (mode != 1) { coverOk = findAndSave(named).source != null; artOk = fetchArt(g) }
+                else if (data.value.meta[g.id]?.hero == null) artOk = fetchArt(g)
                 if (mode != 0) {
                     val sources = detailSources()
                     if (sources.isEmpty()) say("Game details need a key. Enter one under Artwork & Metadata first.")

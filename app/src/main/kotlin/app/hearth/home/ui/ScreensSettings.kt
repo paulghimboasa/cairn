@@ -173,7 +173,6 @@ private fun LayoutPage(vm: AppViewModel) {
             item { ToggleRow("Open game page first", "A on a game opens its page. Turn off to start the game directly. Hold A for the game menu. Classic always starts the game", s.gamePageFirst) { v -> vm.set { x -> x.copy(gamePageFirst = v) } } }
         }
         item { SectionTitle("Size and order") }
-        item { ChoiceRow("Interface size", "Scales everything together", listOf("Small", "Default", "Large"), s.uiSize) { i -> vm.set { x -> x.copy(uiSize = i) } } }
         item { ChoiceRow("Sort games by", null, listOf("Name", "Last played", "Most played"), s.sort) { i -> vm.set { x -> x.copy(sort = i) } } }
         item { ToggleRow("Clean up game names", "Hides tags such as (USA) and [!]", s.cleanNames) { v -> vm.set { x -> x.copy(cleanNames = v) }; vm.rescan() } }
         item { SectionTitle("Platform list") }
@@ -192,6 +191,8 @@ private fun LayoutPage(vm: AppViewModel) {
         item { ToggleRow("Return to the last game", "Pressing Home takes you back to the game you played last. Everywhere else the list keeps the game you had selected", s.returnToGame) { v -> vm.set { x -> x.copy(returnToGame = v) } } }
         item { SectionTitle("Motion") }
         item { ToggleRow("Animations", "Short and simple. Turn off for instant changes", s.animations) { v -> vm.set { x -> x.copy(animations = v) } } }
+        item { SectionTitle("Sound") }
+        item { ToggleRow("Interface sounds", "Soft ticks when you move, select or go back. They follow your system volume", s.uiSounds) { v -> vm.set { x -> x.copy(uiSounds = v) } } }
     }
 }
 

@@ -167,6 +167,30 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
     }
 }
 
+/** The menu behind the Start button: Settings, Switch apps (with root), Change view and Add platform. */
+fun openMenu(vm: AppViewModel, viewIcon: List<String>?, onView: (() -> Unit)?) {
+    val rootNow = vm.data.value.settings.rootGranted
+    val items = buildList {
+        add("Settings"); if (rootNow) add("Switch apps"); if (onView != null) add("Change view"); add("Add platform")
+    }
+    val icons = items.map { n ->
+        when (n) {
+            "Settings" -> Icons.settings
+            "Switch apps" -> Icons.layers
+            "Change view" -> viewIcon ?: Icons.apps
+            else -> Icons.addPlatform
+        }
+    }
+    vm.dialog = Dlg.Pick("Menu", items, -1, icons) { i ->
+        when (items[i]) {
+            "Settings" -> vm.open(Screen.Settings)
+            "Switch apps" -> vm.openSwitcher()
+            "Change view" -> onView?.invoke()
+            else -> vm.dialog = Dlg.AddSystem
+        }
+    }
+}
+
 class BarAction(val label: String, val icon: List<String>, val onClick: () -> Unit)
 
 /**
@@ -182,29 +206,8 @@ fun MainBar(
 ) {
     val compact = LocalCompact.current
     val apps = BarAction("Apps", Icons.appsStack) { vm.open(Screen.Apps) }
-    val rootNow = vm.data.collectAsState().value.settings.rootGranted
-    // Settings, the app switcher, the view and Add platform live behind one button. The same on every screen.
-    val more = BarAction("More", Icons.more) {
-        val items = buildList {
-            add("Settings"); if (rootNow) add("Switch apps"); if (onView != null) add("Change view"); add("Add platform")
-        }
-        val icons = items.map { n ->
-            when (n) {
-                "Settings" -> Icons.settings
-                "Switch apps" -> Icons.layers
-                "Change view" -> viewIcon ?: Icons.apps
-                else -> Icons.addPlatform
-            }
-        }
-        vm.dialog = Dlg.Pick("More", items, -1, icons) { i ->
-            when (items[i]) {
-                "Settings" -> vm.open(Screen.Settings)
-                "Switch apps" -> vm.openSwitcher()
-                "Change view" -> onView?.invoke()
-                else -> vm.dialog = Dlg.AddSystem
-            }
-        }
-    }
+    // Settings, the app switcher, the view and Add platform live behind one menu: the Start button, or this button on a narrow screen.
+    val more = BarAction("Menu", Icons.more) { openMenu(vm, viewIcon, onView) }
     val view = if (viewIcon != null && onView != null) BarAction("View", viewIcon, onView) else null
     val search = BarAction("Search", Icons.search) { vm.open(Screen.Search) }
     if (compact) {
@@ -218,7 +221,6 @@ fun MainBar(
             if (showApps) HButton(apps.onClick, icon = apps.icon, label = apps.label)
             if (view != null) HButton(view.onClick, icon = view.icon)
             extras.forEach { HButton(it.onClick, icon = it.icon, label = it.label) }
-            HButton(more.onClick, icon = more.icon)
             Spacer(Modifier.weight(1f))
             HintItems(hints, inert)
         }

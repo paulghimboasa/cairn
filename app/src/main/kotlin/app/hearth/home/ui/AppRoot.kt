@@ -46,7 +46,10 @@ fun AppRoot(vm: AppViewModel) {
             val base = LocalDensity.current
             val heightPx = with(base) { maxHeight.toPx() }
             val widthPx = with(base) { maxWidth.toPx() }
-            val factor = listOf(0.9f, 1f, 1.12f)[d.settings.uiSize.coerceIn(0, 2)]
+            val ctxSnd = androidx.compose.ui.platform.LocalContext.current
+            androidx.compose.runtime.LaunchedEffect(Unit) { Sounds.init(ctxSnd.applicationContext) }
+            Sounds.enabled = d.settings.uiSounds
+            val factor = 0.9f // the former "Small"; the other sizes do not scale properly yet
             // One layout unit is a fixed share of the SHORT side (about 1/420), so text and buttons keep the same
             // physical size in portrait and landscape. The result stays close to the device's own density.
             val shortDp = minOf(widthPx, heightPx) / base.density

@@ -75,12 +75,11 @@ private fun Backdrop(hero: File?, cover: File?, blurred: Boolean) {
     val p = LocalPal.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Box(Modifier.fillMaxSize().background(p.bg)) {
-        val src = hero ?: cover
-        if (src != null) {
-            val soft = blurred || hero == null
+        // Always the blurred background picture. Without one the screen stays plain until the player picks one by hand.
+        if (hero != null) {
             // The soft look comes from decoding the picture very small and stretching it smoothly, not from a blur effect:
             // blur effects left dark bands and edges on some devices.
-            val model = if (soft) coil.request.ImageRequest.Builder(ctx).data(src).size(coil.size.Size(96, 54)).scale(coil.size.Scale.FILL).build() else src
+            val model = coil.request.ImageRequest.Builder(ctx).data(hero).size(coil.size.Size(96, 54)).scale(coil.size.Scale.FILL).build()
             AsyncImage(
                 model = model, contentDescription = null, contentScale = ContentScale.Crop,
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
@@ -135,13 +134,24 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
     Box(Modifier.fillMaxSize()) {
         Backdrop(hero, cover, blurred = false)
         Frame(
-            "", listOf("A" to "Play", "Y" to "Favorite", "B" to "Back"),
+            "", listOf("A" to "Play", "Y" to (if (m?.favorite == true) "~Favorite" else "Favorite"), "B" to "Back"),
             headerCenter = { }, status = !compact, hasTrailing = false,
         ) {
             val fav = m?.favorite == true
             @Composable
             fun Title() {
-                if (logo != null) AsyncImage(logo, g.title, Modifier.heightIn(max = if (compact) 70.dp else 96.dp).widthIn(max = 420.dp), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart)
+                if (logo != null) {
+                    // logos come in every shape: size them by area, so a wide wordmark and a tall emblem look about equally big
+                    val ratio = remember(logo) {
+                        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        runCatching { android.graphics.BitmapFactory.decodeFile(logo.path, o) }
+                        if (o.outHeight > 0 && o.outWidth > 0) o.outWidth.toFloat() / o.outHeight else 3f
+                    }.coerceIn(0.4f, 8f)
+                    val k = if (compact) 0.75f else 1f
+                    val h = (kotlin.math.sqrt(26000f / ratio) * k).coerceIn(36f * k, 110f * k)
+                    val w = (h * ratio).coerceAtMost(420f * k)
+                    AsyncImage(logo, g.title, Modifier.height((w / ratio).dp).width(w.dp), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart)
+                }
                 else Label(g.title, size = if (compact) 26 else 34, weight = FontWeight.SemiBold, maxLines = 2)
             }
 
@@ -256,7 +266,7 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
         when (pad) {
             Pad.X -> if (g != null) vm.dialog = Dlg.GameMenu(g)
             Pad.Y -> if (g != null) vm.toggleFavorite(g)
-            Pad.START -> vm.open(Screen.Settings)
+            Pad.START -> openMenu(vm, null, null)
             Pad.L1, Pad.R1 -> {
                 val ids = vm.cycleIds()
                 val i = ids.indexOf(s.systemId)
@@ -266,7 +276,12 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
         }
     }
 
-    val hints = listOf("A" to (if (d.settings.gamePageFirst) "Open" else "Play"), "X" to "Options", "Y" to "Favorite", "B" to "Systems")
+    val showFav = g != null && d.meta[g.id]?.favorite == true
+    val hints = buildList {
+        add("A" to (if (d.settings.gamePageFirst) "Open" else "Play")); add("X" to "Options")
+        if (g != null) add("Y" to (if (showFav) "~Favorite" else "Favorite"))
+        add("B" to "Systems"); add("Start" to "Menu")
+    }
     val noArt = !vm.canFetchArt() && d.meta.values.none { it.hero != null }
     val extras = buildList {
         if (!special) add(BarAction("Platform", Icons.platform) { vm.open(Screen.SystemEdit(s.systemId)) })

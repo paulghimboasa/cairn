@@ -167,9 +167,9 @@ fun FocusBox(
             .focusRequester(own)
             .onFocusChanged {
                 focused = it.isFocused
-                if (it.isFocused) { LastFocus.current = own; LongPress.current = onLongClick; onFocus?.invoke() } else if (LongPress.current === onLongClick) LongPress.current = null
+                if (it.isFocused) { LastFocus.current = own; LongPress.current = onLongClick; if (!plain) app.hearth.home.Sounds.move(); onFocus?.invoke() } else if (LongPress.current === onLongClick) LongPress.current = null
             }
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(onClick = { app.hearth.home.Sounds.select(); onClick() }, onLongClick = onLongClick),
         content = content,
     )
 }
@@ -393,8 +393,10 @@ fun HintItems(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()
                 if (n > 0) Spacer(Modifier.width(4.dp))
                 HintKey(part, part in inert)
             }
+            // a label starting with ~ is shown struck through
             androidx.compose.material3.Text(
-                v, Modifier.padding(start = 6.dp, end = 16.dp), color = p.sub, fontSize = 14.sp, maxLines = 1,
+                v.removePrefix("~"), Modifier.padding(start = 6.dp, end = 16.dp), color = p.sub, fontSize = 14.sp, maxLines = 1,
+                textDecoration = if (v.startsWith("~")) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
                 style = androidx.compose.ui.text.TextStyle(
                     platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
                     lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
