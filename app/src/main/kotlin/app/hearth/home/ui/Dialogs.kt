@@ -149,6 +149,9 @@ private fun GameMenu(vm: AppViewModel, g: GameEntry) {
     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SettingRow("Play", modifier = Modifier.focusRequester(fr)) { vm.dialog = null; vm.play(g) }
         val isApp = g.systemId == "android"
+        // the "More" link on the game page can only be tapped, so the controller gets the same text here
+        val about = m?.summary
+        if (!about.isNullOrBlank()) SettingRow("Read the description", "The full text of the summary") { vm.dialog = Dlg.Info(g.title, about) }
         SettingRow("Resync artwork", "Fetch cover, background art or details again") {
             vm.dialog = Dlg.Pick("Resync " + g.title, listOf("Covers only", "Details only", "Covers and details"), -1) { i -> vm.resyncGame(g, if (i == 0) 0 else if (i == 1) 1 else 2) }
         }
