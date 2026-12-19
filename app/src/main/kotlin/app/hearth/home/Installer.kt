@@ -27,6 +27,13 @@ object Installer {
     val sources: Map<String, EmuSource> = mapOf(
         "azahar" to EmuSource(repo = "azahar-emu/azahar", play = "org.azahar_emu.azahar"),
         "eden" to EmuSource(repo = "eden-emulator/Releases"),
+        // Added after checking each project's own pages and release listings (Dec 2026). Package names for Google Play are left out where unconfirmed.
+        "azaharplus" to EmuSource(repo = "AzaharPlus/AzaharPlus"),
+        "azaharrf" to EmuSource(repo = "rfandango/azahar-rf"),
+        "armsx2" to EmuSource(repo = "ARMSX2/ARMSX2"),
+        "winlator" to EmuSource(repo = "brunodev85/winlator"),
+        "gamenative" to EmuSource(repo = "utkarshdalal/GameNative"),
+        "peanuts" to EmuSource(repo = "igawa6/peanuts-native"),
         "flycast" to EmuSource(repo = "flyinghead/flycast", play = "com.flycast.emulator"),
         "retroarch" to EmuSource(play = "com.retroarch.aarch64"),
         "melonds" to EmuSource(play = "me.magnum.melonds"),
