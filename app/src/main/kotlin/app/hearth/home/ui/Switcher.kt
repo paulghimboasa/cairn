@@ -76,7 +76,7 @@ fun SwitcherScreen(vm: AppViewModel) {
         status = true,
         hasTrailing = false,
         bar = {
-            Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = if (compact) 16.dp else 28.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = if (compact) 16.dp else 28.dp), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
                 HButton({ vm.confirmCloseAll() }, label = "Close all", kind = BtnKind.Danger, onFocus = { kind = 2 })
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { if (!compact) HintItems(hints) }

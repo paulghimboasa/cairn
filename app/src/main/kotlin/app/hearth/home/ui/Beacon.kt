@@ -217,7 +217,7 @@ fun MainBar(
             }
         }
     } else {
-        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showApps) HButton(apps.onClick, icon = apps.icon, label = apps.label)
             if (view != null) HButton(view.onClick, icon = view.icon)
             extras.forEach { HButton(it.onClick, icon = it.icon, label = it.label) }
