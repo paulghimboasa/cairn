@@ -41,6 +41,11 @@ import app.hearth.home.Dlg
 import app.hearth.home.Sounds
 import app.hearth.home.EmulatorDef
 import app.hearth.home.LaunchKind
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import app.hearth.home.Pad
 import app.hearth.home.Screen
 import app.hearth.home.ThemeMode
@@ -146,7 +151,18 @@ fun SettingsScreen(vm: AppViewModel) {
 
 @Composable
 private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp), content = content)
+    // the list fades out at its top and bottom edge, so rows do not end in a hard cut
+    LazyColumn(
+        Modifier.fillMaxSize()
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val f = 28.dp.toPx().coerceAtMost(size.height / 4)
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, f), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - f, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            },
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp), content = content,
+    )
 }
 
 
@@ -363,30 +379,34 @@ private fun EmulatorsPage(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     Page {
         item { ToggleRow("Choose emulator per game", "Adds an emulator option to each game's menu", d.settings.perGameEmulator) { v -> vm.set { x -> x.copy(perGameEmulator = v) } } }
-        item { SectionTitle("Emulators") }
         item { SubLabel("Install emulators separately. Pick which one a platform uses in its settings, or per game from the game menu.", Modifier.padding(horizontal = 14.dp), 14, 3) }
-        Catalog.all(d).forEach { e ->
-            item {
-                val installed = vm.isInstalled(e)
-                val how = when (e.kind) {
-                    LaunchKind.DIRECT -> if (e.spec == null) "Opens the app" else "Starts the game"
-                    LaunchKind.SHORTCUT -> "Shortcuts"
-                    LaunchKind.LEARNED -> "Shortcuts"
-                    LaunchKind.OPEN_ONLY -> "Opens the app"
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SettingRow(e.name, (if (installed) "Installed" else "Not installed") + "  ·  " + how + if (e.verified) "" else "  ·  not verified", modifier = Modifier.weight(1f)) {
-                        val about = if (e.custom) "A custom emulator you added yourself." else app.hearth.home.Catalog.descriptions[e.id] ?: "An emulator."
-                        val plays = e.systems.mapNotNull { vm.systemCfg(it)?.name }.take(8)
-                        vm.dialog = Dlg.Info(e.name, about + if (plays.isNotEmpty() && !e.id.startsWith("retroarch")) "\n\nPlays: " + plays.joinToString(", ") else "")
+        val all = Catalog.all(d)
+        val have = all.filter { vm.isInstalled(it) }
+        val missing = all.filter { !vm.isInstalled(it) }
+        fun LazyListScope.emuRows(list: List<EmulatorDef>, installed: Boolean) {
+            list.forEach { e ->
+                item(key = e.id) {
+                    val how = when (e.kind) {
+                        LaunchKind.DIRECT -> if (e.spec == null) "Opens the app" else "Starts the game"
+                        LaunchKind.SHORTCUT -> "Shortcuts"
+                        LaunchKind.LEARNED -> "Shortcuts"
+                        LaunchKind.OPEN_ONLY -> "Opens the app"
                     }
-                    if (!installed) {
-                        Spacer(Modifier.width(8.dp))
-                        EmuGetAction(vm, e)
+                    val from = if (installed) null else (app.hearth.home.ui.emuSourceText(e.id) ?: "not on GitHub or Google Play")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SettingRow(e.name, how + if (from != null) "  ·  " + from else "", if (installed) "›" else null, modifier = Modifier.weight(1f)) {
+                            vm.dialog = Dlg.EmuDetail(e.id)
+                        }
+                        if (!installed) {
+                            Spacer(Modifier.width(8.dp))
+                            EmuGetAction(vm, e)
+                        }
                     }
                 }
             }
         }
+        if (have.isNotEmpty()) { item { SectionTitle("Installed") }; emuRows(have, true) }
+        if (missing.isNotEmpty()) { item { SectionTitle("Not installed") }; emuRows(missing, false) }
         item { SectionTitle("More") }
         item {
             SettingRow("Add your own emulator", "Name and package, then set a launch command per platform") {

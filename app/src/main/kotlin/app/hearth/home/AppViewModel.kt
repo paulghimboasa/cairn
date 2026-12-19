@@ -53,6 +53,8 @@ sealed class Dlg {
     data class SetupSystem(val systemId: String) : Dlg()
     data class Text(val title: String, val initial: String, val secret: Boolean = false, val onOk: (String) -> Unit) : Dlg()
     data class Info(val title: String, val body: String) : Dlg()
+    /** An emulator in Settings: what it is, where it comes from, and the launch command on request. */
+    data class EmuDetail(val emulatorId: String) : Dlg()
     object AddPcGame : Dlg()
     /** Pick how Hearth starts a game with its emulator. [game] null means the whole platform. */
     data class LaunchMethod(val game: GameEntry?, val systemId: String) : Dlg()

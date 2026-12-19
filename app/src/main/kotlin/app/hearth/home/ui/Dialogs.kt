@@ -89,7 +89,7 @@ fun DialogHost(vm: AppViewModel) {
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.fillMaxWidth(0.94f).widthIn(max = if (dlg is Dlg.Cover) 720.dp else 520.dp)
+            Modifier.fillMaxWidth(0.94f).widthIn(max = if (dlg is Dlg.Cover) 720.dp else 440.dp)
                 .lift(24.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(p.surface).padding(20.dp)
                 .pointerInput(Unit) { detectTapGestures { } }
                 // keeps the controller inside the dialog
@@ -112,6 +112,7 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.SetupSystem -> SetupSystemDialog(vm, dlg.systemId)
                 is Dlg.Text -> TextDialog(vm, dlg.title, dlg.initial, dlg.secret, false) { dlg.onOk(it) }
                 is Dlg.Info -> InfoDialog(vm, dlg)
+                is Dlg.EmuDetail -> EmuDetailDialog(vm, dlg.emulatorId)
                 is Dlg.LaunchMethod -> LaunchMethodDialog(vm, dlg)
                 is Dlg.LaunchHelp -> LaunchHelpDialog(vm, dlg)
                 is Dlg.Pick -> PickDialog(vm, dlg)
@@ -310,6 +311,50 @@ fun EmuGetAction(vm: AppViewModel, emu: EmulatorDef) {
         src?.repo != null -> HButton({ vm.dialog = Dlg.InstallEmulator(emu.id) }, label = "Install", size = 40.dp)
         src?.play != null -> HButton({ vm.openPlay(src.play) }, label = "Google Play", size = 40.dp)
         else -> Pill("Must be manually installed")
+    }
+}
+
+/** Where an emulator can be had, in a few words, for its row and its details. */
+internal fun emuSourceText(id: String): String? {
+    val src = app.hearth.home.Installer.sources[id]
+    return when {
+        src?.repo != null && src.play != null -> "GitHub or Google Play"
+        src?.repo != null -> "GitHub"
+        src?.play != null -> "Google Play"
+        else -> null
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EmuDetailDialog(vm: AppViewModel, id: String) {
+    val d by vm.data.collectAsState()
+    val e = vm.allEmulators().find { it.id == id }
+    if (e == null) { vm.dialog = null; return }
+    val installed = vm.isInstalled(e)
+    val fr = rememberAutoFocus()
+    var showCmd by remember { mutableStateOf(false) }
+    DTitle(e.name)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Pill(if (installed) "Installed" else "Not installed", installed)
+        if (!e.verified && e.spec != null) Pill("Launch command unverified")
+    }
+    Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(top = 10.dp)) {
+        val about = if (e.custom) "A custom emulator you added yourself." else app.hearth.home.Catalog.descriptions[e.id] ?: "An emulator."
+        SubLabel(about, size = 15, maxLines = 8)
+        val plays = e.systems.mapNotNull { vm.systemCfg(it)?.name }.take(8)
+        if (plays.isNotEmpty() && !e.id.startsWith("retroarch")) SubLabel("Plays: " + plays.joinToString(", "), Modifier.padding(top = 8.dp), 15, 4)
+        val from = emuSourceText(e.id)
+        if (!installed && from != null) SubLabel("Get it from: $from", Modifier.padding(top = 8.dp), 15, 2)
+        if (e.spec != null) {
+            SettingRow("Launch command", null, if (showCmd) "Hide" else "Show", Modifier.padding(top = 10.dp)) { showCmd = !showCmd }
+            if (showCmd) SubLabel(app.hearth.home.LaunchEngine.specToCommand(e.spec!!), Modifier.padding(top = 6.dp, start = 4.dp), 13, 12)
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        CButton("Close", { vm.dialog = null }, Modifier.focusRequester(fr), primary = installed)
+        if (!installed) EmuGetAction(vm, e)
     }
 }
 
