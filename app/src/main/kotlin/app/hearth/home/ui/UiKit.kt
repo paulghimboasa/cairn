@@ -394,8 +394,8 @@ fun HintItems(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()
                 HintKey(part, part in inert)
             }
             // a label starting with ~ is shown struck through
-            androidx.compose.material3.Text(
-                v.removePrefix("~"), Modifier.padding(start = 6.dp, end = 16.dp), color = p.sub, fontSize = 14.sp, maxLines = 1,
+            if (v.isEmpty()) Spacer(Modifier.width(10.dp)) else androidx.compose.material3.Text(
+                v.removePrefix("~"), Modifier.padding(start = 6.dp, end = 12.dp), color = p.sub, fontSize = 14.sp, maxLines = 1,
                 textDecoration = if (v.startsWith("~")) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
                 style = androidx.compose.ui.text.TextStyle(
                     platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),

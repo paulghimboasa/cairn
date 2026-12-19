@@ -89,7 +89,7 @@ private fun ReorderScreen(vm: AppViewModel) {
     var cur by remember { mutableStateOf<String?>(null) }
     PadEffect(vm) { if (it == Pad.X) held = if (held == null) cur else null }
     Frame(
-        "Order of platforms", listOf("X" to "Pick up", "A" to "Drop", "B" to "Done"),
+        "Order of platforms", listOf("A" to "Drop", "X" to "Pick up", "B" to "Done"),
         trailing = { CButton("Done", { vm.reorderMode = false }, primary = true) },
     ) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -156,8 +156,8 @@ private fun PlatformsNormal(vm: AppViewModel) {
     }
 
     val hints = buildList {
-        add("A" to "Open"); add("B" to "Library"); add("Y" to "Search")
-        add("Start" to "Menu")
+        add("A" to "Open"); add("Y" to "Search"); add("B" to "Library")
+        add("Start" to "")
     }
     Frame(
         "Hearth",
@@ -337,10 +337,10 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
     // Y only shows while a game is focused, and is struck through when that game is a favorite already
     val focusedGame = games.getOrNull(fi)
     val focusedFav = focusedGame != null && d.meta[focusedGame.id]?.favorite == true
-    val hints = if (isPc) listOf("A" to "Play", "X" to "Options", "Start" to "Menu") else buildList {
+    val hints = if (isPc) listOf("A" to "Play", "X" to "Options", "Start" to "") else buildList {
         add("A" to "Play"); add("X" to "Options")
         if (focusedGame != null) add("Y" to (if (focusedFav) "~Favorite" else "Favorite"))
-        add("Start" to "Menu")
+        add("Start" to "")
     }
 
     Frame(
@@ -642,13 +642,13 @@ fun AppsScreen(vm: AppViewModel) {
     }
 
     Frame(
-        "Apps", listOf("A" to "Open", "B" to "Back", "Start" to "Menu"),
+        "Apps", listOf("A" to "Open", "B" to "Back", "Start" to ""),
         hasTrailing = false,
         status = true,
         onSearch = { vm.open(Screen.Search) },
         bar = {
             MainBar(
-                vm, listOf("A" to "Open", "B" to "Back", "Start" to "Menu"), emptySet(),
+                vm, listOf("A" to "Open", "B" to "Back", "Start" to ""), emptySet(),
                 if (grid) Icons.apps else Icons.list, { vm.set { x -> x.copy(appsGrid = !x.appsGrid) } }, showApps = false,
             )
         },
@@ -743,7 +743,7 @@ fun SearchScreen(vm: AppViewModel) {
         }
     }
 
-    Frame("Search", if (compact) listOf("A" to "Play", "B" to "Back") else listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "L1" to "Shift", "Select" to "Clear", "B" to "Back")) {
+    Frame("Search", if (compact) listOf("A" to "Play", "B" to "Back") else listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "B" to "Back", "L1" to "Shift", "Select" to "Clear")) {
         if (compact) {
             // on a phone the system keyboard is the better tool
             LaunchedEffect(Unit) { delay(150); runCatching { field.requestFocus() } }

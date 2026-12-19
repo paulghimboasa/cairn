@@ -77,13 +77,11 @@ private fun Backdrop(hero: File?, blur: Int) {
     Box(Modifier.fillMaxSize().background(p.bg)) {
         // Always the background picture, softened by the Background blur setting. Without one the screen stays plain until the player picks one by hand.
         if (hero != null) {
-            // The softness comes from decoding the picture small and stretching it smoothly, not from a blur effect:
-            // blur effects left dark bands and edges on some devices. More blur means a smaller decode.
-            val req = coil.request.ImageRequest.Builder(ctx).data(hero)
-            val model = if (blur <= 0) req.build() else {
-                val w = (480f / (1f + blur * 0.3f)).toInt().coerceAtLeast(32)
-                req.size(coil.size.Size(w, w * 9 / 16)).scale(coil.size.Scale.FILL).build()
-            }
+            // The softness comes from shrinking the picture and stretching it back smoothly (a Transformation), not from a blur effect:
+            // blur effects left dark bands and edges on some devices. Being a transformation, the result is cached on its own,
+            // so a sharp copy of the same picture decoded elsewhere is never reused here.
+            val req = coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false)
+            val model = if (blur <= 0) req.build() else req.size(coil.size.Size(640, 360)).scale(coil.size.Scale.FILL).transformations(SoftTransformation(blur)).build()
             AsyncImage(
                 model = model, contentDescription = null, contentScale = ContentScale.Crop,
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
@@ -284,7 +282,7 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
     val hints = buildList {
         add("A" to (if (d.settings.gamePageFirst) "Open" else "Play")); add("X" to "Options")
         if (g != null) add("Y" to (if (showFav) "~Favorite" else "Favorite"))
-        add("B" to "Systems"); add("Start" to "Menu")
+        add("B" to "Systems"); add("Start" to "")
     }
     val noArt = !vm.canFetchArt() && d.meta.values.none { it.hero != null }
     val extras = buildList {
@@ -515,5 +513,21 @@ private fun ShowcasePortrait(
 private fun FlowRowChips(items: List<String>) {
     androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items.forEach { Pill(it) }
+    }
+}
+
+
+/** Softens a picture: shrinks it in halving steps, then stretches it back smoothly. More [level] means a smaller middle step. */
+private class SoftTransformation(private val level: Int) : coil.transform.Transformation {
+    override val cacheKey: String = "soft-v2-$level"
+    override suspend fun transform(input: android.graphics.Bitmap, size: coil.size.Size): android.graphics.Bitmap {
+        val targetW = (220f / (1f + level * 0.12f)).toInt().coerceAtLeast(40)
+        var bmp = input
+        while (bmp.width / 2 >= targetW) bmp = android.graphics.Bitmap.createScaledBitmap(bmp, bmp.width / 2, (bmp.height / 2).coerceAtLeast(1), true)
+        val small = android.graphics.Bitmap.createScaledBitmap(bmp, targetW, (targetW.toLong() * input.height / input.width).toInt().coerceAtLeast(1), true)
+        // back up in doubling steps, so the stretch stays smooth instead of showing blocks
+        var up = small
+        while (up.width < 640) up = android.graphics.Bitmap.createScaledBitmap(up, up.width * 2, up.height * 2, true)
+        return up
     }
 }
