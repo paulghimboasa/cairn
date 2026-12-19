@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,6 +54,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -113,6 +115,9 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
     val cover = remember(m?.cover) { vm.coverOf(g) }
     val sys = vm.systemCfg(g.systemId)
     val fr = rememberAutoFocus()
+    // width of the Play / favorite / more row: the logo may be about as wide as that row, so it never sticks out far past the buttons
+    var actionsPx by remember { mutableStateOf(0) }
+    val actionsDp = with(androidx.compose.ui.platform.LocalDensity.current) { if (actionsPx > 0) actionsPx.toDp().value else 258f }
 
     PadEffect(vm) {
         when (it) {
@@ -150,10 +155,12 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
                     // compact emblems get 30000 units of area; the wider the logo, the less it gets, because a long wordmark looks bigger than its area says
                     val area = 30000f * (if (ratio > 1.5f) Math.pow((1.5f / ratio).toDouble(), 0.4).toFloat() else 1f)
                     val h = (kotlin.math.sqrt(area / ratio) * k).coerceIn(36f * k, 150f * k)
-                    val w = (h * ratio).coerceAtMost(420f * k)
+                    // the widest it may be: from 7 units before Play to 7 units after the "..." button
+                    val edge = 7f
+                    val w = (h * ratio).coerceAtMost(actionsDp + 2 * edge)
                     AsyncImage(
                         coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(logo).transformations(TrimTransformation).build(),
-                        g.title, Modifier.height((w / ratio).dp).width(w.dp), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
+                        g.title, Modifier.offset(x = (-edge).dp).height((w / ratio).dp).width(w.dp), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
                     )
                 }
                 else Label(g.title, size = if (compact) 26 else 34, weight = FontWeight.SemiBold, maxLines = 2)
@@ -161,7 +168,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
 
             @Composable
             fun Actions() {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.onSizeChanged { actionsPx = it.width }, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     HButton({ vm.play(g) }, Modifier.focusRequester(fr), label = "▶  Play", kind = BtnKind.Primary, size = 52.dp)
                     HButton({ vm.toggleFavorite(g) }, glyph = if (fav) "★" else "☆", size = 52.dp)
                     HButton({ vm.dialog = Dlg.GameMenu(g) }, icon = Icons.more, size = 52.dp)
