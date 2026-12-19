@@ -569,7 +569,7 @@ private fun GameCards(
             // Play exists only here: a phone held upright has no controller
             Row(Modifier.padding(top = 14.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 HButton({ vm.play(g) }, Modifier.weight(1f), label = "Play", kind = BtnKind.Primary, size = 48.dp)
-                HButton({ vm.toggleFavorite(g) }, glyph = if (fav) "★" else "☆", size = 48.dp)
+                HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, size = 48.dp)
                 HButton({ vm.dialog = Dlg.GameMenu(g) }, icon = Icons.more, size = 48.dp)
             }
         }

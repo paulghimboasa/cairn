@@ -198,6 +198,8 @@ fun HButton(
     /** Icon above a small label, for the narrow bottom bar. */
     stacked: Boolean = false,
     glyph: String? = null,
+    /** Fills the icon (the favorite star when it is on). */
+    iconFilled: Boolean = false,
     onFocus: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     enabled: Boolean = true,
@@ -229,7 +231,7 @@ fun HButton(
                 Modifier.align(Alignment.Center).padding(horizontal = if (iconOnly) 0.dp else 18.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (icon != null) SvgIcon(icon, color = fg)
+                if (icon != null) SvgIcon(icon, color = fg, filled = iconFilled)
                 if (glyph != null) Label(glyph, size = 20, color = fg)
                 if (label != null) Label(label, size = 15, color = fg, weight = FontWeight.Medium)
             }

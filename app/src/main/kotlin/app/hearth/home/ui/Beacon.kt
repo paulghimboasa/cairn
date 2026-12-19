@@ -71,6 +71,8 @@ object Icons {
     val plus = listOf("M12 5v14M5 12h14")
     /** A console with a plus: Add platform. */
     val addPlatform = listOf("M5 12h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z", "M12 3v6M9 6h6")
+    /** A star, centred on the grid so it sits in the middle of a round button (the text characters sit low). */
+    val star = listOf("M12 3.2l2.6 5.500 6 .8-4.400 4.200 1.100 6-5.300-2.900-5.300 2.900 1.100-6L3.400 9.500l6-.8z")
     val more = listOf("M5 12h.01M12 12h.01M19 12h.01")
     val layers = listOf("M12 4l8 4.5-8 4.5-8-4.5z", "M4 12.5l8 4.5 8-4.5", "M4 16.5l8 4.5 8-4.5")
     val close = listOf("M6 6l12 12M18 6L6 18")
@@ -81,12 +83,15 @@ object Icons {
 }
 
 @Composable
-fun SvgIcon(paths: List<String>, modifier: Modifier = Modifier, size: Dp = 20.dp, color: Color = LocalPal.current.text, stroke: Float = 1.8f) {
+fun SvgIcon(paths: List<String>, modifier: Modifier = Modifier, size: Dp = 20.dp, color: Color = LocalPal.current.text, stroke: Float = 1.8f, filled: Boolean = false) {
     val parsed = remember(paths) { paths.map { PathParser().parsePathString(it).toPath() } }
     Canvas(modifier.size(size)) {
         val k = this.size.minDimension / 24f
         scale(k, k, pivot = Offset.Zero) {
-            parsed.forEach { drawPath(it, color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+            parsed.forEach {
+                if (filled) drawPath(it, color)
+                drawPath(it, color, style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
         }
     }
 }

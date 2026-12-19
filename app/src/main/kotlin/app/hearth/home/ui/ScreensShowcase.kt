@@ -170,7 +170,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
             fun Actions() {
                 Row(Modifier.onSizeChanged { actionsPx = it.width }, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     HButton({ vm.play(g) }, Modifier.focusRequester(fr), label = "▶  Play", kind = BtnKind.Primary, size = 52.dp)
-                    HButton({ vm.toggleFavorite(g) }, glyph = if (fav) "★" else "☆", size = 52.dp)
+                    HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, size = 52.dp)
                     HButton({ vm.dialog = Dlg.GameMenu(g) }, icon = Icons.more, size = 52.dp)
                 }
             }
@@ -513,7 +513,7 @@ private fun ShowcasePortrait(
                 if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = 10.dp), 15, p.text.copy(alpha = 0.88f), maxLines = 3)
                 Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     HButton({ vm.play(g) }, Modifier.weight(1f), label = "Play", kind = BtnKind.Primary, size = 50.dp)
-                    HButton({ vm.toggleFavorite(g) }, glyph = if (fav) "★" else "☆", size = 50.dp)
+                    HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, size = 50.dp)
                     HButton({ vm.dialog = Dlg.GameMenu(g) }, icon = Icons.more, size = 50.dp)
                 }
             }
