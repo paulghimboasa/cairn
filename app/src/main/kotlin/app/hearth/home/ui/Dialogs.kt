@@ -293,17 +293,23 @@ private fun EmulatorDialog(vm: AppViewModel, e: Dlg.Emulator) {
 @Composable
 private fun EmuRow(vm: AppViewModel, emu: EmulatorDef, current: String?, onPick: () -> Unit) {
     val installed = vm.isInstalled(emu)
-    val src = app.hearth.home.Installer.sources[emu.id]
     Row(verticalAlignment = Alignment.CenterVertically) {
         SettingRow(emu.name, if (installed) "Installed" else "Not installed", if (current == emu.id) "Selected" else null, Modifier.weight(1f), onClick = onPick)
         if (!installed) {
             Spacer(Modifier.width(8.dp))
-            when {
-                src?.repo != null -> HButton({ vm.dialog = Dlg.InstallEmulator(emu.id) }, label = "Install", size = 38.dp)
-                src?.play != null -> HButton({ vm.openPlay(src.play) }, label = "Google Play", size = 38.dp)
-                else -> Pill("Must be manually installed")
-            }
+            EmuGetAction(vm, emu)
         }
+    }
+}
+
+/** How to get an emulator that is not installed: its official GitHub release first, else Google Play, else a note that it is manual. */
+@Composable
+fun EmuGetAction(vm: AppViewModel, emu: EmulatorDef) {
+    val src = app.hearth.home.Installer.sources[emu.id]
+    when {
+        src?.repo != null -> HButton({ vm.dialog = Dlg.InstallEmulator(emu.id) }, label = "Install", size = 40.dp)
+        src?.play != null -> HButton({ vm.openPlay(src.play) }, label = "Google Play", size = 40.dp)
+        else -> Pill("Must be manually installed")
     }
 }
 
@@ -324,7 +330,16 @@ private fun InstallEmulatorDialog(vm: AppViewModel, id: String) {
     val r = state
     when {
         r == null -> SubLabel("Looking for the latest release…", size = 15)
-        r.isFailure -> SubLabel(r.exceptionOrNull()?.message ?: "Could not reach GitHub", size = 15, maxLines = 3)
+        r.isFailure -> {
+            SubLabel(r.exceptionOrNull()?.message ?: "Could not reach GitHub", size = 15, maxLines = 3)
+            val play = app.hearth.home.Installer.sources[id]?.play
+            if (play != null) {
+                Spacer(Modifier.height(6.dp))
+                SubLabel("Google Play can install it instead.", size = 14)
+                Spacer(Modifier.height(6.dp))
+                CButton("Open Google Play", { vm.dialog = null; vm.openPlay(play) }, Modifier.focusRequester(fr))
+            }
+        }
         else -> {
             val rel = r.getOrNull()!!
             SubLabel("Latest release: " + rel.tag, size = 14)

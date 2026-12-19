@@ -366,8 +366,14 @@ private fun EmulatorsPage(vm: AppViewModel) {
                     LaunchKind.LEARNED -> "Shortcuts"
                     LaunchKind.OPEN_ONLY -> "Opens the app"
                 }
-                SettingRow(e.name, (if (installed) "Installed" else "Not installed") + "  ·  " + how + if (e.verified) "" else "  ·  not verified") {
-                    vm.dialog = Dlg.Info(e.name, e.note.ifBlank { "No notes." } + if (e.spec != null) "\n\n" + app.hearth.home.LaunchEngine.specToCommand(e.spec!!) else "")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SettingRow(e.name, (if (installed) "Installed" else "Not installed") + "  ·  " + how + if (e.verified) "" else "  ·  not verified", modifier = Modifier.weight(1f)) {
+                        vm.dialog = Dlg.Info(e.name, e.note.ifBlank { "No notes." } + if (e.spec != null) "\n\n" + app.hearth.home.LaunchEngine.specToCommand(e.spec!!) else "")
+                    }
+                    if (!installed) {
+                        Spacer(Modifier.width(8.dp))
+                        EmuGetAction(vm, e)
+                    }
                 }
             }
         }
