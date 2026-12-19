@@ -142,6 +142,8 @@ fun FocusBox(
     edge: Color? = null,
     /** Takes focus and clicks but draws nothing: the content shows its own focus. */
     plain: Boolean = false,
+    /** Where content shorter than the box sits. Rows with a minimum height pass CenterStart, so their text is centred vertically. */
+    contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val p = LocalPal.current
@@ -171,6 +173,7 @@ fun FocusBox(
             }
             // no indication: FocusBox draws its own focus, and the default one laid a dark rectangle over the whole focused row
             .combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = { app.hearth.home.Sounds.select(); onClick() }, onLongClick = onLongClick),
+        contentAlignment = contentAlignment,
         content = content,
     )
 }
@@ -243,7 +246,7 @@ fun SettingRow(
     title: String, sub: String? = null, value: String? = null, modifier: Modifier = Modifier,
     onFocus: (() -> Unit)? = null, icon: List<String>? = null, onClick: () -> Unit,
 ) {
-    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = onFocus) {
+    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = onFocus, contentAlignment = Alignment.CenterStart) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { SvgIcon(icon, size = 22.dp, color = LocalPal.current.accent); Spacer(Modifier.width(14.dp)) }
             Column(Modifier.weight(1f)) {
@@ -261,7 +264,7 @@ fun SettingRow(
 @Composable
 fun ToggleRow(title: String, sub: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPal.current
-    FocusBox({ onChange(!checked) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+    FocusBox({ onChange(!checked) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), contentAlignment = Alignment.CenterStart) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Label(title, size = 17)

@@ -39,6 +39,8 @@ sealed class Screen {
 sealed class Dlg {
     data class GameMenu(val game: GameEntry) : Dlg()
     data class Cover(val game: GameEntry) : Dlg()
+    /** Options of an installed app on the Apps screen: open, uninstall, app info. */
+    data class AppMenu(val app: AppInfo) : Dlg()
     data class Confirm(val title: String, val message: String, val danger: Boolean = true, val action: () -> Unit) : Dlg()
     data class Emulator(val systemId: String, val gameId: String?) : Dlg()
     object AddSystem : Dlg()
@@ -664,6 +666,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Asks Android to uninstall an app. Android shows its own confirmation; the list refreshes when Hearth is shown again. */
+    fun uninstallApp(pkg: String) {
+        runCatching { ctx.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { say("Could not start the uninstall") }
+    }
+
+    fun openAppInfo(pkg: String) {
+        runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
     fun openHomeSettings() {
         runCatching { ctx.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
@@ -1078,38 +1090,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return got
     }
 
-    suspend fun fetchArtCandidates(g: GameEntry, s: Scraper, wide: Boolean): Result<List<CoverCandidate>> = withContext(Dispatchers.IO) {
-        runCatching { s.artCandidates(named(g), systemCfg(g.systemId)?.catalogId ?: g.systemId, keyFor(s), wide) }
+    /** [kind] is "wide", "hero" or "logo". */
+    suspend fun fetchArtCandidates(g: GameEntry, s: Scraper, kind: String): Result<List<CoverCandidate>> = withContext(Dispatchers.IO) {
+        runCatching { s.artCandidates(named(g), systemCfg(g.systemId)?.catalogId ?: g.systemId, keyFor(s), kind) }
     }
-
-    /** Sets the wide capsule ([wide] true) or the background of a game from a picture on the web. */
-    fun setArtFromUrl(g: GameEntry, url: String, wide: Boolean) {
+    private fun artOf(m: GameMeta?, kind: String): String? = when (kind) { "wide" -> m?.wide; "logo" -> m?.logo; else -> m?.hero }
+    private fun GameMeta.withArt(kind: String, path: String?, picked: Boolean): GameMeta {
+        val c = when (kind) { "wide" -> copy(wide = path); "logo" -> copy(logo = path); else -> copy(hero = path) }
+        return if (picked) c.copy(artTried = true, userPicked = true) else c
+    }
+    fun setArtFromUrl(g: GameEntry, url: String, kind: String) {
         viewModelScope.launch {
             busy = "Saving picture"
             val m = data.value.meta[g.id]
-            val path = saveArt(url, g, if (wide) "wide" else "hero", if (wide) m?.wide else m?.hero)
-            editMeta(g.id) { if (wide) it.copy(wide = path, artTried = true, userPicked = true) else it.copy(hero = path, artTried = true, userPicked = true) }
+            val path = saveArt(url, g, kind, artOf(m, kind))
+            editMeta(g.id) { it.withArt(kind, path, true) }
             busy = null
         }
     }
-
-    fun setArtFromUri(g: GameEntry, uri: Uri, wide: Boolean) {
+    fun setArtFromUri(g: GameEntry, uri: Uri, kind: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            val dest = newArtFile(g, if (wide) "wide" else "hero")
+            val dest = newArtFile(g, kind)
             val ok = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } } }.isSuccess
             withContext(Dispatchers.Main) {
                 if (!ok) { dest.delete(); say("Could not read that image"); return@withContext }
-                val m = data.value.meta[g.id]
-                (if (wide) m?.wide else m?.hero)?.let { File(it).delete() }
-                editMeta(g.id) { if (wide) it.copy(wide = dest.path, artTried = true, userPicked = true) else it.copy(hero = dest.path, artTried = true, userPicked = true) }
+                artOf(data.value.meta[g.id], kind)?.let { File(it).delete() }
+                editMeta(g.id) { it.withArt(kind, dest.path, true) }
             }
         }
     }
-
-    fun clearArt(g: GameEntry, wide: Boolean) {
-        val m = data.value.meta[g.id]
-        (if (wide) m?.wide else m?.hero)?.let { File(it).delete() }
-        editMeta(g.id) { if (wide) it.copy(wide = null) else it.copy(hero = null) }
+    fun clearArt(g: GameEntry, kind: String) {
+        artOf(data.value.meta[g.id], kind)?.let { File(it).delete() }
+        editMeta(g.id) { it.withArt(kind, null, false) }
     }
 
     // ---------- emulator install ----------

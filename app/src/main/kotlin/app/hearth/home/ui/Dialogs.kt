@@ -58,6 +58,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.hearth.home.AppInfo
 import app.hearth.home.AppViewModel
 import app.hearth.home.CoverCandidate
 import app.hearth.home.Dlg
@@ -108,6 +109,7 @@ fun DialogHost(vm: AppViewModel) {
             when (dlg) {
                 is Dlg.GameMenu -> GameMenu(vm, dlg.game)
                 is Dlg.Cover -> CoverDialog(vm, dlg.game)
+                is Dlg.AppMenu -> AppMenuDialog(vm, dlg.app)
                 is Dlg.Confirm -> ConfirmDialog(vm, dlg)
                 is Dlg.Emulator -> EmulatorDialog(vm, dlg)
                 is Dlg.AddSystem -> AddSystemDialog(vm)
@@ -137,6 +139,20 @@ fun DialogHost(vm: AppViewModel) {
 @Composable
 private fun DTitle(text: String) {
     Label(text, Modifier.padding(bottom = 10.dp), 22, weight = FontWeight.SemiBold, maxLines = 2)
+}
+
+@Composable
+private fun AppMenuDialog(vm: AppViewModel, a: AppInfo) {
+    val fr = rememberAutoFocus()
+    DTitle(a.label)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SettingRow("Open", modifier = Modifier.focusRequester(fr)) { vm.dialog = null; vm.openApp(a.pkg) }
+        SettingRow("Uninstall", "Android asks once more before it removes the app") {
+            vm.dialog = Dlg.Confirm("Uninstall " + a.label + "?", "The app and its data are removed from this device.") { vm.uninstallApp(a.pkg) }
+        }
+        SettingRow("App info", "Permissions, storage and defaults in Android settings") { vm.dialog = null; vm.openAppInfo(a.pkg) }
+        SettingRow("Close") { vm.dialog = null }
+    }
 }
 
 @Composable
@@ -502,7 +518,7 @@ private fun SliderDialog(vm: AppViewModel, d: Dlg.Slider) {
             if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) v = (v + if (right) 1 else -1).coerceIn(d.min, d.max)
             true
         },
-        RoundedCornerShape(50),
+        RoundedCornerShape(50), contentAlignment = Alignment.CenterStart,
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             val frac = (v - d.min).toFloat() / (d.max - d.min).coerceAtLeast(1)
@@ -666,34 +682,37 @@ private fun CoverDialog(vm: AppViewModel, g: GameEntry) {
     val p = LocalPal.current
     val scrapers = Scrapers.all
     var tab by remember { mutableStateOf(d.settings.scraper.coerceIn(0, scrapers.size - 1)) }
-    // 0 cover, 1 wide capsule, 2 background
+    // 0 cover, 1 wide capsule, 2 background, 3 logo
     var kind by remember { mutableStateOf(0) }
     var results by remember { mutableStateOf<Map<Int, Result<List<CoverCandidate>>>>(emptyMap()) }
     var shown by remember(tab, kind) { mutableStateOf(10) }
     val fr = rememberAutoFocus()
+    val artKind = when (kind) { 1 -> "wide"; 3 -> "logo"; else -> "hero" }
+    // the picture that was picked last gets the focus when more are loaded, so the controller keeps its place
+    var focusIdx by remember(tab, kind) { mutableStateOf(-1) }
     val ratio = if (kind == 0) (vm.systemCfg(g.systemId)?.artRatio ?: "3:4") else "16:9"
-    val key = tab * 3 + kind
+    val key = tab * 4 + kind
 
     LaunchedEffect(key) {
         if (!results.containsKey(key)) {
-            val r = if (kind == 0) vm.fetchCovers(g, scrapers[tab]) else vm.fetchArtCandidates(g, scrapers[tab], kind == 1)
+            val r = if (kind == 0) vm.fetchCovers(g, scrapers[tab]) else vm.fetchArtCandidates(g, scrapers[tab], artKind)
             results = results + (key to r)
         }
     }
 
     DTitle("Pictures for " + g.title)
-    Segmented(listOf("Cover", "Wide capsule", "Background"), kind, { kind = it }, focus = fr)
+    Segmented(listOf("Cover", "Wide capsule", "Background", "Logo"), kind, { kind = it }, focus = fr)
     Spacer(Modifier.height(6.dp))
     Segmented(scrapers.map { it.name }, tab, { tab = it })
     Spacer(Modifier.height(8.dp))
     val m = d.meta[g.id]
-    val hasCurrent = when (kind) { 0 -> vm.coverOf(g) != null; 1 -> m?.wide != null; else -> m?.hero != null }
+    val hasCurrent = when (kind) { 0 -> vm.coverOf(g) != null; 1 -> m?.wide != null; 3 -> m?.logo != null; else -> m?.hero != null }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CButton("Upload my own", {
             vm.dialog = null
-            vm.pickImage?.invoke { uri -> if (kind == 0) vm.setCoverFromUri(g, uri) else vm.setArtFromUri(g, uri, kind == 1) }
+            vm.pickImage?.invoke { uri -> if (kind == 0) vm.setCoverFromUri(g, uri) else vm.setArtFromUri(g, uri, artKind) }
         })
-        if (hasCurrent) CButton("Remove", { if (kind == 0) vm.clearCover(g) else vm.clearArt(g, kind == 1); vm.dialog = null }, danger = true)
+        if (hasCurrent) CButton("Remove", { if (kind == 0) vm.clearCover(g) else vm.clearArt(g, artKind); vm.dialog = null }, danger = true)
         CButton("Close", { vm.dialog = null })
     }
     Spacer(Modifier.height(10.dp))
@@ -707,27 +726,35 @@ private fun CoverDialog(vm: AppViewModel, g: GameEntry) {
         else -> {
             val all = r.getOrNull().orEmpty()
             if (all.isEmpty()) {
-                SubLabel(if (kind == 0) "No covers found for this title." else "Nothing found here. SteamGridDB has the most wide pictures.", size = 16)
+                SubLabel(if (kind == 0) "No covers found for this title." else "Nothing found here. SteamGridDB has the most wide pictures and logos.", size = 16)
             } else {
                 val visible = all.take(shown)
+                val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                // the new pictures start below the old ones, out of view: scroll to the first one so it is built and can take the focus
+                androidx.compose.runtime.LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx) } }
                 LazyVerticalGrid(
-                    GridCells.Adaptive(if (ratio == "16:9") 200.dp else 110.dp), Modifier.heightIn(max = 260.dp),
+                    GridCells.Adaptive(if (ratio == "16:9") 200.dp else 110.dp), Modifier.heightIn(max = 260.dp), state = gridState,
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    itemsIndexed(visible) { i, c ->
+                    itemsIndexed(visible, key = { i, c -> i.toString() + c.url }) { i, c ->
+                        val itemFr = remember { FocusRequester() }
+                        if (i == focusIdx) androidx.compose.runtime.LaunchedEffect(focusIdx, shown) {
+                            kotlinx.coroutines.delay(60)
+                            if (runCatching { itemFr.requestFocus() }.isSuccess) focusIdx = -1
+                        }
                         FocusBox({
-                            if (kind == 0) vm.setCoverFromUrl(g, c.url) else vm.setArtFromUrl(g, c.url, kind == 1)
+                            if (kind == 0) vm.setCoverFromUrl(g, c.url) else vm.setArtFromUrl(g, c.url, artKind)
                             vm.dialog = null
-                        }, Modifier, RoundedCornerShape(10.dp)) {
+                        }, Modifier.focusRequester(itemFr), RoundedCornerShape(10.dp)) {
                             Box(Modifier.padding(4.dp)) {
                                 AsyncImage(
-                                    model = c.thumb, contentDescription = "Picture " + (i + 1), contentScale = ContentScale.Crop,
+                                    model = c.thumb, contentDescription = "Picture " + (i + 1), contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop,
                                     modifier = Modifier.fillMaxWidth().aspectRatioFor(ratio).clip(RoundedCornerShape(8.dp)).background(p.surface2),
                                 )
                             }
                         }
                     }
-                    if (shown < all.size) item { CButton("Load more", { shown += 10 }) }
+                    if (shown < all.size) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { CButton("Load more", { focusIdx = shown; shown += 10 }) }
                 }
             }
         }

@@ -93,6 +93,7 @@ fun SettingsScreen(vm: AppViewModel) {
                             { vm.settingsPage = idx; if (compact) vm.settingsDetail = true else focus.moveFocus(FocusDirection.Right) },
                             (if (idx == page) Modifier.focusRequester(fr) else Modifier).fillMaxWidth().heightIn(min = 48.dp),
                             selected = !compact && idx == page,
+                            contentAlignment = Alignment.CenterStart,
                             onFocus = {
                                 val now = System.currentTimeMillis()
                                 // a dialog (drop-down, slider...) that just closed hands the focus back: it must not switch the page

@@ -58,6 +58,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.hearth.home.AppInfo
 import app.hearth.home.AppViewModel
 import app.hearth.home.Catalog
 import app.hearth.home.Dlg
@@ -634,23 +635,25 @@ fun AppsScreen(vm: AppViewModel) {
     val p = LocalPal.current
     val fr = rememberAutoFocus()
     val grid = d.settings.appsGrid
+    var focusedApp by remember { mutableStateOf<AppInfo?>(null) }
 
     PadEffect(vm) {
         when (it) {
             Pad.Y -> vm.open(Screen.Search)
+            Pad.X -> focusedApp?.let { vm.dialog = Dlg.AppMenu(it) }
             Pad.START -> openMenu(vm, if (grid) Icons.apps else Icons.list, { vm.set { x -> x.copy(appsGrid = !x.appsGrid) } })
             else -> {}
         }
     }
 
     Frame(
-        "Apps", listOf("A" to "Open", "B" to "Back", "Start" to "Menu"),
+        "Apps", listOf("A" to "Open", "X" to "Options", "B" to "Back", "Start" to "Menu"),
         hasTrailing = false,
         status = true,
         onSearch = { vm.open(Screen.Search) },
         bar = {
             MainBar(
-                vm, listOf("A" to "Open", "B" to "Back", "Start" to "Menu"), emptySet(),
+                vm, listOf("A" to "Open", "X" to "Options", "B" to "Back", "Start" to "Menu"), emptySet(),
                 if (grid) Icons.apps else Icons.list, { vm.set { x -> x.copy(appsGrid = !x.appsGrid) } }, showApps = false,
             )
         },
@@ -662,7 +665,7 @@ fun AppsScreen(vm: AppViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 itemsIndexed(vm.apps, key = { _, a -> a.pkg }) { i, a ->
-                    FocusBox({ vm.openApp(a.pkg) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), RoundedCornerShape(14.dp)) {
+                    FocusBox({ vm.openApp(a.pkg) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), RoundedCornerShape(14.dp), onFocus = { focusedApp = a }, onLongClick = { vm.dialog = Dlg.AppMenu(a) }) {
                         Column(Modifier.padding(10.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                             AppIcon(a.pkg, 52.dp)
                             Spacer(Modifier.height(6.dp))
@@ -674,7 +677,7 @@ fun AppsScreen(vm: AppViewModel) {
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 itemsIndexed(vm.apps, key = { _, a -> a.pkg }) { i, a ->
-                    FocusBox({ vm.openApp(a.pkg) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth()) {
+                    FocusBox({ vm.openApp(a.pkg) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), onFocus = { focusedApp = a }, onLongClick = { vm.dialog = Dlg.AppMenu(a) }) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             AppIcon(a.pkg, 32.dp)
                             Spacer(Modifier.width(12.dp))
@@ -730,7 +733,7 @@ fun SearchScreen(vm: AppViewModel) {
                 groups.forEach { (sid, list) ->
                     item(key = "h-$sid") { SectionTitle((d.systems.find { it.id == sid }?.name ?: sid) + "  ·  " + list.size) }
                     itemsIndexed(list, key = { _, g -> g.id }) { _, g ->
-                        FocusBox({ vm.openGame(g) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { focused = g }, onLongClick = { vm.dialog = Dlg.GameMenu(g) }) {
+                        FocusBox({ vm.openGame(g) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { focused = g }, onLongClick = { vm.dialog = Dlg.GameMenu(g) }, contentAlignment = Alignment.CenterStart) {
                             Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (compact) {
                                     CoverArt(remember(d.meta[g.id]?.cover) { vm.coverOf(g) }, g.title, d.systems.find { it.id == g.systemId }?.artRatio ?: "3:4", Modifier.height(40.dp))

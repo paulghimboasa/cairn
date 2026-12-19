@@ -369,6 +369,7 @@ private fun QRow(
     FocusBox(
         onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), RoundedCornerShape(14.dp),
         background = if (danger) Color(0xFFD93B3B) else p.btn, onFocus = onFocus,
+        contentAlignment = Alignment.CenterStart,
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
@@ -522,7 +523,7 @@ private fun SliderRow(vm: AppViewModel, title: String, icon: List<String>, value
                 if (editing) stop()
                 else { start = now; editing = true; vm.qamCancel = { change(start); stop() } }
             },
-            Modifier.fillMaxWidth().heightIn(min = 60.dp), RoundedCornerShape(14.dp), background = p.btn,
+            Modifier.fillMaxWidth().heightIn(min = 60.dp), RoundedCornerShape(14.dp), background = p.btn, contentAlignment = Alignment.CenterStart,
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SvgIcon(icon, size = 22.dp, color = if (editing) p.accent else p.text)
@@ -747,7 +748,7 @@ private fun LazyListScope.appsTab(vm: AppViewModel, close: () -> Unit) {
                 item(key = a.pkg) {
                     val p = LocalPal.current
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FocusBox({ close(); vm.openApp(a.pkg) }, Modifier.weight(1f).heightIn(min = 52.dp), RoundedCornerShape(14.dp), background = p.btn) {
+                        FocusBox({ close(); vm.openApp(a.pkg) }, Modifier.weight(1f).heightIn(min = 52.dp), RoundedCornerShape(14.dp), background = p.btn, contentAlignment = Alignment.CenterStart) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 AppIcon(a.pkg, 36.dp)
                                 Column(Modifier.weight(1f)) {
@@ -857,7 +858,7 @@ private fun NotifRow(n: NItem, close: () -> Unit, onItem: (String, String?) -> U
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FocusBox(
             { close(); Notifs.open(n) }, Modifier.weight(1f).heightIn(min = 56.dp), RoundedCornerShape(14.dp),
-            background = p.btn, onFocus = { onItem("row", n.key) },
+            background = p.btn, onFocus = { onItem("row", n.key) }, contentAlignment = Alignment.CenterStart,
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppIcon(n.pkg, 32.dp)
