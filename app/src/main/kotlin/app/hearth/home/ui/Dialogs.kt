@@ -531,7 +531,7 @@ private fun AddSystemDialog(vm: AppViewModel) {
     DTitle("Add a platform")
     if (free.isEmpty()) SubLabel("Every platform is already added.")
     // grouped by maker (A to Z, "Other" last), platforms A to Z inside each group
-    val groups = free.groupBy { Catalog.maker(it) }.toSortedMap(compareBy({ it == "Other" }, { it }))
+    val groups = free.groupBy { Catalog.maker(it) }.toSortedMap(compareBy<String>({ it == "Other" }, { it }))
     LazyColumn(Modifier.heightIn(max = 340.dp)) {
         var first = true
         groups.forEach { (maker, list) ->
