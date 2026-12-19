@@ -303,7 +303,6 @@ private fun AppearancePage(vm: AppViewModel) {
                 vm.dialog = Dlg.Slider("Background blur", 0, 30, d.settings.bgBlur, "") { v -> vm.set { x -> x.copy(bgBlur = v) } }
             }
         }
-        item { ToggleRow("Edge fade", "Darkens the top and bottom edge of every screen so the clock, buttons and key hints stay readable over a picture", d.settings.edgeFade) { v -> vm.set { x -> x.copy(edgeFade = v) } } }
     }
 }
 
