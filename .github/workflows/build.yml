@@ -53,8 +53,8 @@ jobs:
           gh release download latest-debug -p Hearth.apk -D old
           mv old/Hearth.apk old/Hearth-0.1.0.apk
           (cd old && sha256sum Hearth-0.1.0.apk > Hearth-0.1.0.apk.sha256)
-          gh release create v0.1.0 old/Hearth-0.1.0.apk old/Hearth-0.1.0.apk.sha256 --target "$sha" --prerelease --title "Hearth 0.1.0" \
-            --notes "The first Hearth build, kept as its own release. Built from commit ${sha::7}. Not signed with a release key, so uninstall other builds before installing."
+          gh release create v0.1.0 old/Hearth-0.1.0.apk old/Hearth-0.1.0.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "Hearth 0.1.0" \
+            --notes "The first Hearth build, kept as its own release. The APK was built from commit ${sha::7}. Not signed with a release key, so uninstall other builds before installing."
 
       # A permanent release for every version number. An existing one is never touched, so older versions stay available.
       - name: Create the release for this version
