@@ -161,7 +161,7 @@ fun FocusBox(
     val ownFill = background != null && background != Color.Transparent && background != p.btn && background != p.surface && background != p.surface2 && background != p.bg
     val neoFill = when {
         ownFill -> background!!
-        focused -> androidx.compose.ui.graphics.lerp(base, p.accent, 0.14f)
+        focused -> androidx.compose.ui.graphics.lerp(base, p.accent, 0.10f)
         selected -> androidx.compose.ui.graphics.lerp(base, p.accent, 0.10f)
         else -> base
     }
@@ -177,10 +177,10 @@ fun FocusBox(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .lift(elev, shape, if (focused && elevate) p.accent.copy(alpha = 0.45f) else Color.Black)
-            .then(if (lifted) Modifier.neoRaised(shape, neoFill, neoDarkOf(base, p.dark), neoLightOf(base, p.dark), if (big) 16.dp else 10.dp, if (big) 8.dp else 5.dp) else Modifier)
+            .then(if (lifted) Modifier.neoRaised(shape, neoFill, neoDarkOf(base, p.dark), neoLightOf(base, p.dark), if (big) 8.dp else 4.dp, if (big) 3.dp else 1.5.dp) else Modifier)
             .clip(shape)
             .background(if (plain) Color.Transparent else if (neo) neoFill else if (focused && !keepFill) p.surface2 else rest, shape)
-            .then(if (sunk) Modifier.neoInset(shape, neoFill, neoDarkOf(base, p.dark), neoLightOf(base, p.dark), 8.dp, 4.dp) else Modifier)
+            .then(if (sunk) Modifier.neoInset(shape, neoFill, neoDarkOf(base, p.dark), neoLightOf(base, p.dark), 5.dp, 2.dp) else Modifier)
             .then(if (plain || neo) Modifier else if (focused) Modifier.border(2.dp, if (keepFill) p.text else p.accent, shape) else if (edge != null) Modifier.border(1.dp, edge, shape) else Modifier)
             .focusRequester(own)
             .onFocusChanged {
