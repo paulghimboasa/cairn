@@ -72,6 +72,9 @@ data class GameEntry(
 data class GameMeta(
     val favorite: Boolean = false,
     val hidden: Boolean = false,
+    /** When the favorite and hidden settings last changed (ms), for sharing them with Cauldron. 0: from before Hearth kept the time. */
+    val favoriteAt: Long = 0,
+    val hiddenAt: Long = 0,
     val emulatorId: String? = null,
     val lastPlayed: Long = 0,
     val plays: Int = 0,

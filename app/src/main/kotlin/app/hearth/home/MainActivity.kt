@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         vm.refreshApps()
         vm.resumeScan()
+        vm.syncShared()
     }
 
     override fun onNewIntent(intent: Intent) {

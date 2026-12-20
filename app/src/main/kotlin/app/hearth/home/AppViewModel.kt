@@ -409,6 +409,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val f = File(base, def.folders.first())
             if (!f.exists()) { if (f.mkdirs()) made++ }
         }
+        // BIOS files for the emulators that need them (Cauldron looks here); the scanner skips this folder
+        File(base, "bios").mkdirs()
         set { it.copy(romRoot = root) }
         made
     }
@@ -424,6 +426,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         busy = null
         if (!silent) say("Scan finished")
+        syncShared()
     }
 
     fun rescan() { viewModelScope.launch { scanAll() } }
@@ -488,8 +491,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return allVisible().filter { it.title.lowercase().contains(t) }.sortedBy { it.title.lowercase() }.take(80)
     }
 
-    fun toggleFavorite(g: GameEntry) = editMeta(g.id) { it.copy(favorite = !it.favorite) }
-    fun setHidden(g: GameEntry, hidden: Boolean) = editMeta(g.id) { it.copy(hidden = hidden) }
+    fun toggleFavorite(g: GameEntry) { editMeta(g.id) { it.copy(favorite = !it.favorite, favoriteAt = System.currentTimeMillis()) }; syncShared() }
+    fun setHidden(g: GameEntry, hidden: Boolean) { editMeta(g.id) { it.copy(hidden = hidden, hiddenAt = System.currentTimeMillis()) }; syncShared() }
+
+    /**
+     * Shares favorites and hidden games with Cauldron through two small files in Documents/Hearth (see [SharedGames]): takes over what the
+     * other app changed more recently and writes Hearth's own file. Runs when Hearth opens or comes back, after a scan and after each change.
+     */
+    fun syncShared() {
+        viewModelScope.launch {
+            val changed = withContext(Dispatchers.IO) { runCatching { SharedGames.sync(Backup.dir(), data.value) }.getOrDefault(emptyMap()) }
+            if (changed.isNotEmpty()) store.update { d ->
+                // only the shared settings are taken over, so nothing else that changed meanwhile is overwritten
+                d.copy(meta = d.meta + changed.mapValues { (id, n) -> (d.meta[id] ?: GameMeta()).copy(favorite = n.favorite, favoriteAt = n.favoriteAt, hidden = n.hidden, hiddenAt = n.hiddenAt) })
+            }
+        }
+    }
     fun setGameEmulator(g: GameEntry, emuId: String?) = editMeta(g.id) { it.copy(emulatorId = emuId) }
 
     fun editMeta(id: String, f: (GameMeta) -> GameMeta) =
