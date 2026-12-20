@@ -42,6 +42,13 @@ object LaunchEngine {
         return list.find { it.id == id } ?: list.first()
     }
 
+    /**
+     * Hearth's colours as they are right now (background, text, accent, dark or light), as text. They are sent along with a game start,
+     * so an app that continues Hearth's Starting screen (Cauldron) can paint it in Hearth's colours whatever its own theme is.
+     * Set by the app before each start; empty until then.
+     */
+    @Volatile var themeVars: Map<String, String> = emptyMap()
+
     fun launch(ctx: Context, g: GameEntry, sys: SystemCfg, def: SystemDef?, emu: EmulatorDef?, meta: GameMeta?, variantId: String? = null): LaunchResult {
         val r = launchInner(ctx, g, sys, def, emu, meta, variantId)
         val label = if (sys.customLaunch != null) "Custom command" else variantFor(emu, sys, meta, variantId).label
@@ -74,6 +81,7 @@ object LaunchEngine {
             else -> null
         } ?: return LaunchResult(false, "The emulator is not installed.", "")
         vars["pkg"] = pkg
+        vars.putAll(themeVars)
 
         val usesId = spec?.extras?.any { it.value.contains("{game.id}") } == true
         if (usesId && vars["game.id"].isNullOrBlank()) {

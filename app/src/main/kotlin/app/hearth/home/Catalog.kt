@@ -207,7 +207,12 @@ object Catalog {
                 id = "cauldron", name = "Cauldron", packages = listOf("app.hearth.cauldron"), labels = listOf("Cauldron"),
                 spec = LaunchSpec(
                     activity = "com.swordfish.lemuroid.app.shared.game.ExternalGameLauncherActivity",
-                    action = "app.hearth.cauldron.PLAY", extras = listOf(x("path", "{file.path}")),
+                    // the colours are Hearth's current ones: Cauldron paints its Starting screen with them, whatever its own theme is
+                    action = "app.hearth.cauldron.PLAY",
+                    extras = listOf(
+                        x("path", "{file.path}"), x("hearthBg", "{hearth.bg}"), x("hearthText", "{hearth.text}"), x("hearthSub", "{hearth.sub}"),
+                        x("hearthAccent", "{hearth.accent}"), x("hearthDark", "{hearth.dark}"),
+                    ),
                 ),
                 systems = listOf("nes", "snes", "n64", "gb", "gbc", "gba", "nds", "psx", "psp", "md", "sms", "gg", "saturn", "dc", "pce", "a2600", "lynx", "ngp", "ws", "arcade"),
                 note = "Hearth's own emulator (the new name of Flint). Starts the game straight away and carries Hearth's Starting screen over. Cauldron must have scanned the same ROM folder first (Hearth/Roms), so open Cauldron once and let it scan.",

@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.core.graphics.drawable.toBitmap
@@ -580,6 +581,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val sys = d.systems.find { it.id == g.systemId } ?: return
         val emu = emulatorFor(g)
         hostStopped = false
+        // Hearth's colours go along with the start (see LaunchEngine.themeVars)
+        run {
+            val night = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            val pal = app.hearth.home.ui.palette(d.settings.theme, d.settings.accent, night)
+            fun hex(c: androidx.compose.ui.graphics.Color) = String.format("#%08X", c.toArgb())
+            LaunchEngine.themeVars = mapOf(
+                "hearth.bg" to hex(pal.bg), "hearth.text" to hex(pal.text), "hearth.sub" to hex(pal.sub),
+                "hearth.accent" to hex(pal.accent), "hearth.dark" to pal.dark.toString(),
+            )
+        }
         launching = g.title
         launchedSystem = g.systemId
         viewModelScope.launch {
