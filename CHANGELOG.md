@@ -6,6 +6,7 @@
 - Settings, Emulators: the list is grouped by maker (Nintendo, Sony, Sega and so on), with "PC" and "Several makers" as their own groups. Installed emulators come first in each group, and each row says whether it is installed.
 - Light theme: app icons that are white outlines, as in some icon packs, are drawn dark so they stay visible in Apps, the app switcher and the Quick Access Menu. Turn it off under Appearance, "Darken light icons".
 - PC games from GameNative no longer show a meaningless file name and size.
+- No grey box flashing behind an app, a settings row or a list entry when the focus moves away from it.
 - Showcase: the platform screen shows the background of the focused entry's last-played game, softened by "Background blur" like the game screens.
 - Quick Access Menu edition: the clock and battery are display only and no longer a stop for the D-pad. A swipe in from the middle of the right edge now reliably opens the menu; the rest of the edge still goes back. A new five-card tour explains the menu. It appears once when the menu is on, and can be replayed in Settings, Controls.
 

@@ -192,7 +192,10 @@ fun FocusBox(
     val rest = background ?: if (selected) p.accent.copy(alpha = 0.16f) else Color.Transparent
     // buttons and tiles with a fill rest on a small shadow; whatever has focus lifts higher
     val raised = elevate && background != null && background != Color.Transparent
-    val elev by animateDpAsState(if (!elevate || plain) 0.dp else if (focused) 4.dp else if (raised) 3.dp else 0.dp, tween(if (anim) 120 else 0), label = "focusLift")
+    val lifted by animateDpAsState(if (!elevate || plain) 0.dp else if (focused) 4.dp else if (raised) 3.dp else 0.dp, tween(if (anim) 120 else 0), label = "focusLift")
+    // without a fill of its own the item loses its focus fill at once, so its shadow has to go at once too:
+    // fading out, it showed through as a grey box behind the item
+    val elev = if (!focused && !raised) 0.dp else lifted
     // the held A button runs the long-press action of the item that has focus
     androidx.compose.runtime.SideEffect { if (focused) LongPress.current = onLongClick }
     Box(
