@@ -59,6 +59,34 @@ object Catalog {
 
     fun system(id: String?): SystemDef? = systems.find { it.id == id }
 
+    /**
+     * The heading an emulator is listed under in Settings, Emulators: the maker of its platforms, "PC", "Several makers"
+     * for emulators of many systems, or "Your own" for one the player added.
+     */
+    fun emulatorGroup(e: EmulatorDef): String {
+        if (e.custom && e.systems.isEmpty()) return "Your own"
+        if (e.id == "retroarch") return "Several makers" // runs almost everything; its definition only names the systems that need extra steps
+        if (e.systems.isNotEmpty() && e.systems.all { it == "pc" }) return "PC"
+        val found = e.systems.map { s -> system(s)?.let { maker(it) } ?: "Other" }.toSet()
+        return when {
+            found.size == 1 -> found.first()
+            found.size > 1 -> "Several makers"
+            else -> "Other"
+        }
+    }
+
+    /** The order of those headings: the big three first, then the other makers, then the groups that are not one maker. */
+    fun emulatorGroupOrder(group: String): Pair<Int, String> = when (group) {
+        "Nintendo" -> 0 to ""
+        "Sony" -> 1 to ""
+        "Sega" -> 2 to ""
+        "PC" -> 4 to ""
+        "Several makers" -> 5 to ""
+        "Your own" -> 6 to ""
+        "Other" -> 7 to ""
+        else -> 3 to group
+    }
+
     private val shortNames = mapOf(
         "nes" to "NES", "snes" to "SNES", "n64" to "N64", "gb" to "GB", "gbc" to "GBC", "gba" to "GBA", "nds" to "NDS", "n3ds" to "3DS",
         "switch" to "Switch", "gc" to "GC", "wii" to "Wii", "psx" to "PSX", "ps2" to "PS2", "psp" to "PSP", "md" to "MD", "sms" to "SMS",

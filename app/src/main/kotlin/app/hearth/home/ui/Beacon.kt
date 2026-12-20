@@ -110,9 +110,8 @@ fun StatusBar() {
             delay(30_000)
         }
     }
-    val open = LocalQamOpen.current
+    // display only: Select and the swipe from the right edge open the Quick Access Menu
     Row(
-        (if (open != null) Modifier.clip(RoundedCornerShape(10.dp)).clickable { open() }.padding(horizontal = 6.dp, vertical = 4.dp) else Modifier),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Label(time, size = 15)

@@ -73,6 +73,8 @@ sealed class Dlg {
     data class Pick(val title: String, val options: List<String>, val selected: Int, val icons: List<List<String>>? = null, val onPick: (Int) -> Unit) : Dlg()
     /** The first-start tour. The step is [AppViewModel.tourStep]. */
     object Tour : Dlg()
+    /** The tour of the Quick Access Menu. */
+    object QamTour : Dlg()
     /** A one-time tip. kind 0: no artwork yet. kind 1: no emulator for [systemId]. */
     data class Tip(val kind: Int, val systemId: String = "") : Dlg()
     /** Shown when a start did not work: says what was tried and offers the next method. */
@@ -292,6 +294,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val dlg = dialog
         if (dlg is Dlg.SetupSystem) { cancelSetup(dlg.systemId); return true }
         if (dlg is Dlg.Tour) { if (tourStep > 0) tourGo(tourStep - 1) else endTour(); return true }
+        if (dlg is Dlg.QamTour) { if (qamTourStep > 0) qamTourGo(qamTourStep - 1) else endQamTour(); return true }
         if (dlg is Dlg.Tip) { closeTip(dlg); return true }
         if (dlg != null) { dialog = null; return true }
         if (qam) {
@@ -839,7 +842,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- quick access menu ----------
 
-    /** Select (or the clock, or the edge swipe): opens or closes the menu. Does nothing while it is switched off or during setup. */
+    /** Select or the edge swipe: opens or closes the menu. Does nothing while it is switched off or during setup. */
     fun toggleQam() {
         if (!BuildConfig.QAM || !data.value.settings.qam || current is Screen.FirstRun || setupSplash) return
         if (qam) { qam = false; return }
@@ -1647,6 +1650,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (current !is Screen.Platforms) stack = listOf(Screen.Platforms)
     }
 
+    var qamTourStep by mutableStateOf(0)
+
+    /** The tour of the Quick Access Menu is due: the menu is on, it was never shown, and the first tour is over. */
+    fun qamTourDue(): Boolean {
+        val s = data.value.settings
+        return BuildConfig.QAM && s.qam && !s.qamTourDone && s.firstRunDone && s.tourDone && !tourPending
+    }
+
+    fun startQamTour() {
+        set { it.copy(qamTourDone = true) }
+        dialog = Dlg.QamTour
+        qamTourGo(0)
+    }
+
+    /** Shows a step and opens the menu on the tab that step explains. The first and last steps show the screen without the menu. */
+    fun qamTourGo(step: Int) {
+        qamTourStep = step.coerceIn(0, QAM_TOUR_STEPS - 1)
+        when (qamTourStep) {
+            0, QAM_TOUR_STEPS - 1 -> qam = false
+            1, 2 -> { qamTab = "quick"; qam = true }
+            3 -> { qamTab = "game"; qam = true }
+        }
+    }
+
+    fun endQamTour() {
+        qam = false
+        dialog = null
+    }
+
     fun endTour() {
         dialog = null
         stack = homeStack()
@@ -1656,7 +1688,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun nextTip(artWaited: Boolean): Dlg.Tip? {
         val d = data.value
         val s = d.settings
-        val idle = s.firstRunDone && s.tourDone && !tourPending && !setupSplash && !splash && dialog == null && !qam && busy == null && launching == null &&
+        val idle = s.firstRunDone && s.tourDone && !tourPending && !qamTourDue() && !setupSplash && !splash && dialog == null && !qam && busy == null && launching == null &&
             (current is Screen.Platforms || current is Screen.Games)
         if (!idle || libraryEmpty()) return null
         val noKey = s.steamGridKey.isBlank() && s.gamesDbKey.isBlank() && s.igdbId.isBlank() && s.ssUser.isBlank() && s.scraper != 3
@@ -1695,5 +1727,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+
+/** Cards in the tour of the Quick Access Menu. */
+const val QAM_TOUR_STEPS = 5
 
 typealias Settings0 = app.hearth.home.Settings

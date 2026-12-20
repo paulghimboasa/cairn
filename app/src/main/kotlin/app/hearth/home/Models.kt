@@ -125,7 +125,7 @@ data class Settings(
     val appsGrid: Boolean = true,
     /** Package of the icon pack used for the apps list, "" for the icons Android gives each app. */
     val iconPack: String = "",
-    /** The Quick Access Menu (Select, the clock, or a swipe from the right edge). Off until the player turns it on. */
+    /** The Quick Access Menu (Select, or a swipe in from the middle of the right edge). Off until the player turns it on. */
     val qam: Boolean = false,
     /** Keeps the screen on while Hearth is open. Set from the Quick Access Menu. */
     val keepAwake: Boolean = false,
@@ -185,6 +185,10 @@ data class Settings(
     val firstRunDone: Boolean = false,
     /** True once the first-start tour was shown (it starts once, after the setup; Settings can replay it). */
     val tourDone: Boolean = false,
+    /** The tour of the Quick Access Menu was shown. False for everyone at first, so people who already use the menu see it once too. */
+    val qamTourDone: Boolean = false,
+    /** In the light theme, icons that are white outlines (some icon packs) are drawn in the text colour. */
+    val darkenIcons: Boolean = true,
     /** The one-time tips: no artwork yet, no emulator for a platform. */
     val tipArtDone: Boolean = false,
     val tipEmuDone: Boolean = false,

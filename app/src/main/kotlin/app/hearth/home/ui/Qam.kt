@@ -78,7 +78,7 @@ import app.hearth.home.ThemeMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Opens the Quick Access Menu, or null while it is switched off. The clock and battery use it. */
+/** Opens the Quick Access Menu, or null while it is switched off. */
 val LocalQamOpen = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** The tabs in order. "Running apps" only exists when root was granted. */
@@ -264,23 +264,23 @@ fun QamPanel(vm: AppViewModel) {
         ) {
             if (compact) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).tourTarget(vm, "qam-rail").onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     tabs.forEach { (id, _) -> RailButton(vm, id, id == tab, reqs[id]!!, dots[id] == true) }
                 }
                 QamHeader(title, sub, Modifier.padding(horizontal = 18.dp))
-                QamContent(vm, d, tab, Modifier.weight(1f), close, nAccess, onItem)
+                QamContent(vm, d, tab, Modifier.weight(1f).tourTarget(vm, "qam-content"), close, nAccess, onItem)
             } else {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp), horizontalArrangement = Arrangement.End) { StatusBar() }
                         QamHeader(title, sub, Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
-                        QamContent(vm, d, tab, Modifier.weight(1f), close, nAccess, onItem)
+                        QamContent(vm, d, tab, Modifier.weight(1f).tourTarget(vm, "qam-content"), close, nAccess, onItem)
                         HintBar(hints)
                     }
                     Column(
-                        Modifier.width(64.dp).fillMaxHeight().padding(top = 16.dp).onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
+                        Modifier.width(64.dp).fillMaxHeight().padding(top = 16.dp).tourTarget(vm, "qam-rail").onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         tabs.forEach { (id, _) -> RailButton(vm, id, id == tab, reqs[id]!!, dots[id] == true) }

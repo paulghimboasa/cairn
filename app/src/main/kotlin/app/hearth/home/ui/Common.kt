@@ -95,7 +95,35 @@ fun CoverArt(file: File?, title: String, ratio: String, modifier: Modifier = Mod
     }
 }
 
-private val iconCache = android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(150)
+/** An app icon, and whether it is a light outline (almost all of it white or very light grey, with a see-through background). */
+private class LoadedIcon(val image: androidx.compose.ui.graphics.ImageBitmap, val lightOutline: Boolean)
+
+private val iconCache = android.util.LruCache<String, LoadedIcon>(150)
+
+/**
+ * True for icons such as the white line icons of some icon packs: at least a fifth of the icon is see-through and nine in ten of
+ * the visible pixels are white or very light grey. Coloured icons and icons on a white tile never count.
+ */
+internal fun isLightOutline(bmp: android.graphics.Bitmap): Boolean = runCatching {
+    val b = if (bmp.config == android.graphics.Bitmap.Config.HARDWARE) bmp.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else bmp
+    val w = b.width
+    val h = b.height
+    val px = IntArray(w * h)
+    b.getPixels(px, 0, w, 0, 0, w, h)
+    var clear = 0
+    var seen = 0
+    var light = 0
+    for (c in px) {
+        val a = (c ushr 24) and 255
+        if (a < 40) { clear++; continue }
+        seen++
+        val r = (c shr 16) and 255
+        val g = (c shr 8) and 255
+        val bl = c and 255
+        if (minOf(r, g, bl) >= 200 && maxOf(r, g, bl) - minOf(r, g, bl) <= 30) light++
+    }
+    seen > 0 && clear * 5 >= px.size && light * 10 >= seen * 9
+}.getOrDefault(false)
 
 @Composable
 fun AppIcon(pkg: String, size: Dp) {
@@ -104,19 +132,25 @@ fun AppIcon(pkg: String, size: Dp) {
     // icons load in the background, so scrolling the app list never waits on the package manager
     val pack = app.hearth.home.IconPacks.active
     val key = "$pack|$pkg"
-    val bmp by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(iconCache.get(key), key) {
+    val darken = LocalDarkenIcons.current
+    val bmp by androidx.compose.runtime.produceState<LoadedIcon?>(iconCache.get(key), key) {
         if (value == null) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 // the icon pack's icon when it has one, else the app's own
                 val themed = app.hearth.home.IconPacks.icon(ctx, pkg)
-                runCatching { (themed ?: ctx.packageManager.getApplicationIcon(pkg).toBitmap(128, 128)).asImageBitmap() }.getOrNull()
+                runCatching {
+                    val raw = themed ?: ctx.packageManager.getApplicationIcon(pkg).toBitmap(128, 128)
+                    LoadedIcon(raw.asImageBitmap(), isLightOutline(raw))
+                }.getOrNull()
             }
             value?.let { iconCache.put(key, it) }
         }
     }
     val b = bmp
     if (b != null) {
-        Image(b, contentDescription = null, modifier = Modifier.size(size))
+        // a white outline would vanish on the light background, so it is drawn in the text colour there
+        val tint = if (!p.dark && darken && b.lightOutline) androidx.compose.ui.graphics.ColorFilter.tint(p.text) else null
+        Image(b.image, contentDescription = null, modifier = Modifier.size(size), colorFilter = tint)
     } else {
         Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(p.surface2))
     }

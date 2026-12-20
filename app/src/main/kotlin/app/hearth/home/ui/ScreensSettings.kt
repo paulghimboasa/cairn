@@ -299,6 +299,7 @@ private fun AppearancePage(vm: AppViewModel) {
                 }
             }
         }
+        item { ToggleRow("Darken light icons", "In the light theme, icons that are white outlines are drawn dark so they stay visible", d.settings.darkenIcons) { v -> vm.set { x -> x.copy(darkenIcons = v) } } }
         item {
             SettingRow("Background blur", if (classic) "Softens your custom background image" else "Softens the Showcase and game page backgrounds", if (d.settings.bgBlur == 0) "Off" else d.settings.bgBlur.toString()) {
                 vm.dialog = Dlg.Slider("Background blur", 0, 30, d.settings.bgBlur, "") { v -> vm.set { x -> x.copy(bgBlur = v) } }
@@ -423,11 +424,12 @@ private fun EmulatorsPage(vm: AppViewModel) {
     Page {
         item { ToggleRow("Choose emulator per game", "Adds an emulator option to each game's menu", d.settings.perGameEmulator) { v -> vm.set { x -> x.copy(perGameEmulator = v) } } }
         item { Note("Install emulators separately. Pick which one a platform uses in its settings, or per game from the game menu.") }
-        val all = Catalog.all(d)
-        val have = all.filter { vm.isInstalled(it) }
-        val missing = all.filter { !vm.isInstalled(it) }
-        fun LazyListScope.emuRows(list: List<EmulatorDef>, installed: Boolean) {
-            list.forEach { e ->
+        // one heading per maker; in each group the installed emulators first, then alphabetical
+        val groups = Catalog.all(d).groupBy { Catalog.emulatorGroup(it) }.toList()
+            .sortedWith(compareBy({ Catalog.emulatorGroupOrder(it.first).first }, { Catalog.emulatorGroupOrder(it.first).second }))
+        fun LazyListScope.emuRows(list: List<EmulatorDef>) {
+            list.sortedWith(compareBy({ !vm.isInstalled(it) }, { it.name.lowercase() })).forEach { e ->
+                val installed = vm.isInstalled(e)
                 item(key = e.id) {
                     val how = when (e.kind) {
                         LaunchKind.DIRECT -> if (e.spec == null) "Opens the app" else "Starts the game"
@@ -437,7 +439,7 @@ private fun EmulatorsPage(vm: AppViewModel) {
                     }
                     val from = if (installed) null else (app.hearth.home.ui.emuSourceText(e.id) ?: "not on GitHub or Google Play")
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        SettingRow(e.name, how + if (from != null) "  ·  " + from else "", if (installed) "›" else null, modifier = Modifier.weight(1f)) {
+                        SettingRow(e.name, (if (installed) "Installed  ·  " else "") + how + if (from != null) "  ·  " + from else "", if (installed) "›" else null, modifier = Modifier.weight(1f)) {
                             vm.dialog = Dlg.EmuDetail(e.id)
                         }
                         if (!installed) {
@@ -448,8 +450,7 @@ private fun EmulatorsPage(vm: AppViewModel) {
                 }
             }
         }
-        if (have.isNotEmpty()) { item { SectionTitle("Installed") }; emuRows(have, true) }
-        if (missing.isNotEmpty()) { item { SectionTitle("Not installed") }; emuRows(missing, false) }
+        groups.forEach { (group, list) -> item(key = "group-$group") { SectionTitle(group) }; emuRows(list) }
         item { SectionTitle("More") }
         item {
             SettingRow("Add your own emulator", "Name and package, then set a launch command per platform") {
@@ -485,7 +486,8 @@ private fun ControlsPage(vm: AppViewModel) {
             ) { i -> vm.set { x -> x.copy(nintendoLayout = i == 1) } }
         }
         item { SettingRow("Learn the confirm button", "Press the button that should confirm and Hearth sets the layout", "Start") { vm.askConfirmButton() } }
-        if (BuildConfig.QAM) item { ToggleRow("Quick Access Menu", "Select opens it. On touch, tap the clock or swipe in from the right edge. Works inside Hearth", s.qam) { v -> vm.set { x -> x.copy(qam = v) } } }
+        if (BuildConfig.QAM) item { ToggleRow("Quick Access Menu", "Select opens it. On touch, swipe in from the middle of the right edge. Works inside Hearth", s.qam) { v -> vm.set { x -> x.copy(qam = v) } } }
+        if (BuildConfig.QAM && s.qam) item { SettingRow("Replay the menu tour", "Five cards about the Quick Access Menu") { vm.startQamTour() } }
         item { ToggleRow("Vibration", null, s.haptics) { v -> vm.set { x -> x.copy(haptics = v) } } }
         item {
             SettingRow("Button help", "What every button does") {

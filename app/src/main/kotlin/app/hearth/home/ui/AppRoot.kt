@@ -1,6 +1,7 @@
 package app.hearth.home.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -79,6 +80,15 @@ fun AppRoot(vm: AppViewModel) {
             if (vm.tourPending && vm.dialog == null && !vm.setupSplash) vm.startTour()
         }
     }
+    // the tour of the Quick Access Menu: once, on the home screen, after the first tour
+    val qamTourReady = vm.qamTourDue() && !vm.setupSplash && !vm.splash && vm.dialog == null && !vm.qam && vm.busy == null &&
+        (vm.current is Screen.Platforms || vm.current is Screen.Games)
+    LaunchedEffect(qamTourReady) {
+        if (qamTourReady) {
+            kotlinx.coroutines.delay(700)
+            if (vm.qamTourDue() && vm.dialog == null && !vm.qam) vm.startQamTour()
+        }
+    }
     // one-time tips: no artwork yet (after the covers had time to arrive), no emulator for a platform
     val tipIdle = vm.dialog == null && vm.busy == null && vm.launching == null && !vm.tourPending && !vm.setupSplash && !vm.splash
     LaunchedEffect(tipIdle, vm.emuChecked, vm.current, d.settings.tourDone, d.settings.tipArtDone, d.settings.tipEmuDone, vm.libraryEmpty()) {
@@ -132,6 +142,7 @@ fun AppRoot(vm: AppViewModel) {
             CompositionLocalProvider(
                 LocalDensity provides scaled, LocalCompact provides compact, LocalQamOpen provides qamOpen,
                 LocalUpright provides upright,
+                LocalDarkenIcons provides d.settings.darkenIcons,
                 LocalTourMark provides androidx.compose.runtime.remember(vm) { { key: String -> Modifier.tourTarget(vm, key) } },
                 LocalController provides controller,
                 LocalScreenSize provides androidx.compose.ui.unit.DpSize(unitsW.dp, unitsH.dp),
@@ -147,10 +158,12 @@ fun AppRoot(vm: AppViewModel) {
                         ScreenSwitch(vm, s)
                     }
                     QamPanel(vm)
-                    // a swipe in from the right edge opens the Quick Access Menu
+                    // a swipe in from the middle of the right edge opens the Quick Access Menu. Android uses the same swipe for Back,
+                    // so this part of the edge is excluded from its gesture; Android allows at most 200 units of height per edge
                     if (BuildConfig.QAM && d.settings.qam && !vm.qam && vm.current !is Screen.FirstRun) {
                         Box(
-                            Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(14.dp).pointerInput(Unit) {
+                            Modifier.align(Alignment.CenterEnd).height(200.dp).width(14.dp).tourTarget(vm, "qam-edge")
+                                .systemGestureExclusion().pointerInput(Unit) {
                                 var dx = 0f
                                 detectHorizontalDragGestures(
                                     onDragStart = { dx = 0f }, onDragEnd = { if (dx < -40f) vm.toggleQam() }, onHorizontalDrag = { _: androidx.compose.ui.input.pointer.PointerInputChange, a: Float -> dx += a },

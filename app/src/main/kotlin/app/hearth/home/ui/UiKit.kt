@@ -113,6 +113,8 @@ fun fitHints(hints: List<Pair<String, String>>, room: Float): List<Pair<String, 
     return list
 }
 
+/** "Darken light icons": set from the settings in AppRoot. */
+val LocalDarkenIcons = staticCompositionLocalOf { true }
 /** Marks a button that the tour can ring, for parts that do not know the view model (the hints and the search button). */
 val LocalTourMark = staticCompositionLocalOf<(String) -> Modifier> { { Modifier } }
 /** True when a controller is in use (a gamepad is connected, or a gamepad key was pressed). Decides hints and wording, not the layout. */

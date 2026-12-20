@@ -161,6 +161,26 @@ private fun PlatformsNormal(vm: AppViewModel) {
         add("A" to "Open"); add("Y" to "Search"); add("B" to "Library")
         add("Start" to "Menu")
     }
+    // Showcase: behind the list, the background of the focused entry's last-played game, the same way as on the game screens
+    var focusedTile by remember { mutableStateOf<String?>(null) }
+    val showcase = d.settings.gameStyle == 1
+    val hero = remember(showcase, focusedTile, tiles, d.meta) {
+        if (!showcase) null else {
+            val t = tiles.find { it.id == focusedTile } ?: tiles.firstOrNull()
+            val pool = when {
+                t == null -> emptyList()
+                t.game != null -> listOf(t.game)
+                t.id == "__recent" -> rec
+                t.id == "__fav" -> fav
+                else -> d.games[t.id].orEmpty().filter { d.meta[it.id]?.hidden != true }
+            }
+            // last played first, then the list order, so a platform not played yet uses its first game with a picture
+            pool.withIndex().sortedWith(compareBy({ -(d.meta[it.value.id]?.lastPlayed ?: 0L) }, { it.index }))
+                .firstNotNullOfOrNull { fileOf(d.meta[it.value.id]?.hero) }
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+    if (showcase) Backdrop(hero, d.settings.bgBlur)
     Frame(
         "Hearth",
         hints,
@@ -209,7 +229,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 itemsIndexed(tiles) { i, t ->
-                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr).tourTarget(vm, "tile") else Modifier).fillMaxWidth().height(118.dp), RoundedCornerShape(16.dp), background = p.surface, onLongClick = tileSettings(t)) {
+                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr).tourTarget(vm, "tile") else Modifier).fillMaxWidth().height(118.dp), RoundedCornerShape(16.dp), background = p.surface, onFocus = { focusedTile = t.id }, onLongClick = tileSettings(t)) {
                         Column(Modifier.padding(16.dp)) {
                             Label(t.name, size = 20, weight = FontWeight.SemiBold)
                             Spacer(Modifier.height(4.dp))
@@ -225,7 +245,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
            } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(tiles) { i, t ->
-                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr).tourTarget(vm, "tile") else Modifier).fillMaxWidth(), background = p.surface, onLongClick = tileSettings(t)) {
+                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr).tourTarget(vm, "tile") else Modifier).fillMaxWidth(), background = p.surface, onFocus = { focusedTile = t.id }, onLongClick = tileSettings(t)) {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Label(t.name, size = 19, weight = FontWeight.Medium)
@@ -244,6 +264,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
               if (d.systems.size > 1) HButton({ vm.reorderMode = true }, label = "Reorder")
           }
         }
+    }
     }
 }
 
@@ -526,6 +547,8 @@ private fun GameCards(
                             if (games.size > 1) {
                                 if (right) onFi(if (at < games.lastIndex) at + 1 else 0)
                                 if (left) onFi(if (at > 0) at - 1 else games.lastIndex)
+                                // the deck is one focus target, so the move sound is played here
+                                app.hearth.home.Sounds.move()
                             }
                         }
                         true
@@ -541,7 +564,8 @@ private fun GameCards(
     val details = listOfNotNull(
         emuName?.let { "Emulator" to it },
         regionOf(g.path)?.let { "Region" to it },
-        fileInfo(g.path)?.let { "File" to it },
+        // a PC game from GameNative points at a placeholder file, so its name and size mean nothing
+        fileInfo(g.path)?.takeIf { !isPcGame(vm, g) }?.let { "File" to it },
         if (g.discs > 1) "Discs" to g.discs.toString() else null,
     )
     val fav = m?.favorite == true
@@ -620,6 +644,9 @@ private fun regionOf(path: String): String? {
     val found = Regex("\\(([^)]*)\\)").findAll(name).flatMap { it.groupValues[1].split(',').map { x -> x.trim() } }.filter { it in known }.toList()
     return found.firstOrNull()?.let { if (found.size > 1) found.take(2).joinToString(", ") else it }
 }
+
+/** A game of the PC platform. Its file is only a placeholder for GameNative or another PC launcher. */
+internal fun isPcGame(vm: AppViewModel, g: GameEntry): Boolean = (vm.systemCfg(g.systemId)?.catalogId ?: g.systemId) == "pc"
 
 /** "SFC · 4 MB": the file type and its size. Null for entries that are not a single file. */
 private fun fileInfo(path: String): String? {

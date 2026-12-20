@@ -55,6 +55,7 @@ import app.hearth.home.Dlg
 import app.hearth.home.InputBus
 import app.hearth.home.Installer
 import app.hearth.home.Pad
+import app.hearth.home.QAM_TOUR_STEPS
 
 private const val TOUR_STEPS = 5
 
@@ -129,7 +130,7 @@ private fun TourLibrary(systems: List<TourSystem>, demo: Boolean, sel: Int, show
 
 /** Marks an element that the tour can ring. It only reports its place while the tour is open. */
 fun Modifier.tourTarget(vm: AppViewModel, key: String): Modifier =
-    if (vm.dialog !is Dlg.Tour) this else this.onGloballyPositioned { vm.tourTargets[key] = it.boundsInRoot() }
+    if (vm.dialog !is Dlg.Tour && vm.dialog !is Dlg.QamTour) this else this.onGloballyPositioned { vm.tourTargets[key] = it.boundsInRoot() }
 
 /**
  * The rings around [rects]: [pad] wider on every side, less when two would touch, and never past the screen edge.
@@ -274,6 +275,105 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
                     last -> CButton("Start playing", { vm.endTour() }, Modifier.focusRequester(fr), primary = true)
                     else -> CButton("Next", { vm.tourGo(step + 1) }, Modifier.focusRequester(fr), primary = true)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The tour of the Quick Access Menu, in the style of the first tour: the screen is dimmed and a ring marks what each card explains.
+ * The view model opens the menu on the right tab for each step. Start skips it, B steps back.
+ */
+@Composable
+fun QamTourOverlay(vm: AppViewModel, cardMod: Modifier) {
+    val p = LocalPal.current
+    val fr = rememberAutoFocus(vm.qamTourStep)
+    val step = vm.qamTourStep.coerceIn(0, QAM_TOUR_STEPS - 1)
+    val last = step == QAM_TOUR_STEPS - 1
+    val touch = !LocalController.current
+    val upright = LocalUpright.current
+    LaunchedEffect(Unit) { InputBus.events.collect { pad -> if (pad == Pad.START) vm.endQamTour() } }
+    val key = when (step) { 0 -> "qam-edge"; 1 -> "qam-rail"; 2, 3 -> "qam-content"; else -> null }
+    val dens = LocalDensity.current
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(Unit) { detectTapGestures { } }) {
+        val wPx = with(dens) { maxWidth.toPx() }
+        val hPx = with(dens) { maxHeight.toPx() }
+        // the menu's targets only count while it is open, so a ring never stays on a place that was left
+        val target = key?.let { k -> vm.tourTargets[k]?.takeIf { k == "qam-edge" || vm.qam }?.translate(-origin) }
+        val rings = if (target != null) tourRings(listOf(target), with(dens) { 6.dp.toPx() }, with(dens) { 2.dp.toPx() }, wPx, hPx) else emptyList()
+        Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
+            drawRect(Color.Black.copy(alpha = if (vm.qam) 0.55f else 0.74f))
+            rings.forEach { r ->
+                val radius = CornerRadius(if (key == "qam-content") 14.dp.toPx() else minOf(r.width, r.height) / 2)
+                drawRoundRect(Color.Black, r.topLeft, r.size, radius, blendMode = BlendMode.Clear)
+                drawRoundRect(p.accent, r.topLeft, r.size, radius, style = Stroke(2.dp.toPx()))
+            }
+        }
+        val cardW = minOf(340.dp, maxWidth - 24.dp)
+        val cardWpx = with(dens) { cardW.toPx() }
+        val edge = with(dens) { 12.dp.toPx() }
+        val gap = with(dens) { 18.dp.toPx() }
+        // beside what is marked, on the side with room; held upright the menu fills the lower part, so the card goes to the top
+        val place: Modifier = when {
+            target == null -> Modifier.align(Alignment.Center)
+            upright && vm.qam -> Modifier.align(Alignment.TopCenter).padding(top = 16.dp)
+            else -> {
+                val x = (target.left - gap - cardWpx).coerceIn(edge, maxOf(edge, wPx - cardWpx - edge))
+                Modifier.align(Alignment.CenterStart).offset { IntOffset(x.toInt(), 0) }
+            }
+        }
+        Column(
+            place.width(cardW).lift(24.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(p.surface).padding(16.dp).then(cardMod),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Label("MENU " + (step + 1) + " OF " + QAM_TOUR_STEPS, size = 12, color = p.accent, weight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    repeat(QAM_TOUR_STEPS) { i ->
+                        Box(Modifier.height(6.dp).width(if (i == step) 20.dp else 6.dp).clip(RoundedCornerShape(50)).background(if (i == step) p.accent else p.line))
+                    }
+                }
+            }
+            when (step) {
+                0 -> {
+                    DTitle("The Quick Access Menu")
+                    SubLabel(
+                        if (touch) "Swipe in from the marked part of the right edge to open it. The rest of the edge still goes back."
+                        else "Select opens it on every Hearth screen. By touch, swipe in from the marked part of the right edge.",
+                        size = 15, maxLines = 6,
+                    )
+                }
+                1 -> {
+                    DTitle("The tabs")
+                    SubLabel(
+                        if (touch) "Each round button is a tab. Tap one to switch."
+                        else "Each round button is a tab. Move to them with the D-pad and press A, or B to get back to them from a list.",
+                        size = 15, maxLines = 6,
+                    )
+                }
+                2 -> {
+                    DTitle("Quick settings")
+                    SubLabel("Volume, brightness, Wi-Fi, Bluetooth, rotation lock and the theme, without leaving the screen you are on.", size = 15, maxLines = 6)
+                }
+                3 -> {
+                    DTitle("This game")
+                    SubLabel("Options for the game you have focused. On the platform list this tab has the platform's settings instead.", size = 15, maxLines = 6)
+                }
+                else -> {
+                    DTitle("Closing it")
+                    SubLabel(
+                        (if (touch) "Tap outside the menu to close it." else "B closes it, or Select again.") +
+                            " You can see this tour again in Settings, Controls.",
+                        size = 15, maxLines = 6,
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                if (step == 0) CButton("Skip", { vm.endQamTour() }) else CButton("Back", { vm.qamTourGo(step - 1) })
+                if (last) CButton("Done", { vm.endQamTour() }, Modifier.focusRequester(fr), primary = true)
+                else CButton("Next", { vm.qamTourGo(step + 1) }, Modifier.focusRequester(fr), primary = true)
             }
         }
     }

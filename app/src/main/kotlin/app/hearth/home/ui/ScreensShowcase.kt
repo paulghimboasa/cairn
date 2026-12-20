@@ -67,12 +67,12 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import java.io.File
 
-private fun fileOf(path: String?): File? = path?.let { File(it) }?.takeIf { it.exists() }
+internal fun fileOf(path: String?): File? = path?.let { File(it) }?.takeIf { it.exists() }
 
 
 /** The picture behind a screen: a hero (or the cover when there is no hero), blurred or sharp, with a scrim so text stays readable. */
 @Composable
-private fun Backdrop(hero: File?, blur: Int) {
+internal fun Backdrop(hero: File?, blur: Int) {
     val p = LocalPal.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Box(Modifier.fillMaxSize().background(p.bg)) {
@@ -455,7 +455,7 @@ private fun ShowcasePortrait(
     LaunchedEffect(pager.currentPage) { if (pager.currentPage != at) onAt(pager.currentPage) }
     LaunchedEffect(at) { if (pager.currentPage != at) runCatching { pager.animateScrollToPage(at) } }
     val meta = listOfNotNull(
-        vm.emulatorFor(g)?.name, regionOfPath(g.path), if (g.discs > 1) g.discs.toString() + " discs" else null, fileLine(g.path),
+        vm.emulatorFor(g)?.name, regionOfPath(g.path), if (g.discs > 1) g.discs.toString() + " discs" else null, fileLine(g.path)?.takeIf { !isPcGame(vm, g) },
     )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {

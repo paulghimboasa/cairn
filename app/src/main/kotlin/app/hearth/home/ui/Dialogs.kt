@@ -98,6 +98,7 @@ fun DialogHost(vm: AppViewModel) {
         .onFocusChanged { hasFocus = it.hasFocus }
         .focusGroup()
     if (dlg is Dlg.Tour) { TourOverlay(vm, overlayMod); return }
+    if (dlg is Dlg.QamTour) { QamTourOverlay(vm, overlayMod); return }
     if (dlg is Dlg.Tip) { TipBanner(vm, dlg, overlayMod); return }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
@@ -130,7 +131,7 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.Text -> TextDialog(vm, dlg.title, dlg.initial, dlg.secret, false) { dlg.onOk(it) }
                 is Dlg.Info -> InfoDialog(vm, dlg)
                 is Dlg.Licences -> LicencesDialog(vm)
-                is Dlg.Tour, is Dlg.Tip -> {}
+                is Dlg.Tour, is Dlg.QamTour, is Dlg.Tip -> {}
                 is Dlg.EmuDetail -> EmuDetailDialog(vm, dlg.emulatorId)
                 is Dlg.LaunchMethod -> LaunchMethodDialog(vm, dlg)
                 is Dlg.LaunchHelp -> LaunchHelpDialog(vm, dlg)
