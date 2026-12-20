@@ -91,6 +91,14 @@ fun DialogHost(vm: AppViewModel) {
             kotlinx.coroutines.delay(if (tries < 8) 80 else 200)
         }
     }
+    // The tour and its tips are drawn over the real screen, not in a dialog box
+    val overlayMod = Modifier
+        .focusProperties { exit = { FocusRequester.Cancel } }
+        .focusRequester(dialogFr)
+        .onFocusChanged { hasFocus = it.hasFocus }
+        .focusGroup()
+    if (dlg is Dlg.Tour) { TourOverlay(vm, overlayMod); return }
+    if (dlg is Dlg.Tip) { TipBanner(vm, dlg, overlayMod); return }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (dlg is Dlg.SetupSystem) vm.cancelSetup(dlg.systemId) else if (dlg is Dlg.Tip) vm.closeTip(dlg) else vm.dialog = null },
@@ -121,8 +129,7 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.SetupSystem -> SetupSystemDialog(vm, dlg.systemId)
                 is Dlg.Text -> TextDialog(vm, dlg.title, dlg.initial, dlg.secret, false) { dlg.onOk(it) }
                 is Dlg.Info -> InfoDialog(vm, dlg)
-                is Dlg.Tour -> TourDialog(vm)
-                is Dlg.Tip -> TipDialog(vm, dlg)
+                is Dlg.Tour, is Dlg.Tip -> {}
                 is Dlg.EmuDetail -> EmuDetailDialog(vm, dlg.emulatorId)
                 is Dlg.LaunchMethod -> LaunchMethodDialog(vm, dlg)
                 is Dlg.LaunchHelp -> LaunchHelpDialog(vm, dlg)

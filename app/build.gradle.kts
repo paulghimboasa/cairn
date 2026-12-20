@@ -13,7 +13,7 @@ android {
         applicationId = "app.hearth.home"
         minSdk = 35
         targetSdk = 35
-        versionCode = (System.getenv("VERSION_CODE") ?: "21").toInt()
+        versionCode = (System.getenv("VERSION_CODE") ?: "22").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "0.1.5.12"
         // "owner/repo" of the GitHub repository that hosts the releases. The release workflow sets it.
         buildConfigField("String", "GITHUB_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: "OWNER/REPO"}\"")

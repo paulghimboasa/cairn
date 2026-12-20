@@ -273,7 +273,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (reorderMode) { reorderMode = false; return true }
         val dlg = dialog
         if (dlg is Dlg.SetupSystem) { cancelSetup(dlg.systemId); return true }
-        if (dlg is Dlg.Tour && tourStep > 0) { tourStep -= 1; return true }
+        if (dlg is Dlg.Tour) { if (tourStep > 0) tourGo(tourStep - 1) else endTour(); return true }
         if (dlg is Dlg.Tip) { closeTip(dlg); return true }
         if (dlg != null) { dialog = null; return true }
         if (qam) {
@@ -1515,11 +1515,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** True once the list of installed emulators was worked out, so the emulator tip never fires on an empty list. */
     var emuChecked by mutableStateOf(false)
 
+    /** Where the elements the tour rings sit on screen, by name. The screens fill it in while the tour is open. */
+    val tourTargets = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>()
+
     fun startTour() {
         tourPending = false
-        tourStep = 0
         set { it.copy(tourDone = true) }
         dialog = Dlg.Tour
+        tourGo(0)
+    }
+
+    /** Shows a step of the tour and moves the app to the screen that step explains: the platform list, or the games of the first platform. */
+    fun tourGo(step: Int) {
+        tourStep = step.coerceIn(0, 4)
+        if (tourStep == 3 && !libraryEmpty()) {
+            val d = data.value
+            val sys = d.systems.firstOrNull { d.games[it.id].orEmpty().isNotEmpty() }
+            if (sys != null) { stack = listOf(Screen.Platforms, Screen.Games(sys.id)); return }
+        }
+        if (current !is Screen.Platforms) stack = listOf(Screen.Platforms)
+    }
+
+    fun endTour() {
+        dialog = null
+        stack = homeStack()
     }
 
     /** The one-time tip that is due, or null. Only on the home screens, with nothing else open. [artWaited]: the covers had time to arrive. */

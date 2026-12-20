@@ -188,7 +188,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CButton("Rescan", { vm.rescan() }, Modifier.focusRequester(fr), primary = true)
-                    HButton({ vm.dialog = Dlg.AddSystem }, icon = Icons.addPlatform, label = "Add platform")
+                    HButton({ vm.dialog = Dlg.AddSystem }, Modifier.tourTarget(vm, "add"), icon = Icons.addPlatform, label = "Add platform")
                 }
                 Spacer(Modifier.height(4.dp))
                 CButton("Choose another folder", {
@@ -208,7 +208,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 itemsIndexed(tiles) { i, t ->
-                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth().height(118.dp), RoundedCornerShape(16.dp), background = p.surface, onLongClick = tileSettings(t)) {
+                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr).tourTarget(vm, "tile") else Modifier).fillMaxWidth().height(118.dp), RoundedCornerShape(16.dp), background = p.surface, onLongClick = tileSettings(t)) {
                         Column(Modifier.padding(16.dp)) {
                             Label(t.name, size = 20, weight = FontWeight.SemiBold)
                             Spacer(Modifier.height(4.dp))
@@ -224,7 +224,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
            } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(tiles) { i, t ->
-                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), background = p.surface, onLongClick = tileSettings(t)) {
+                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr).tourTarget(vm, "tile") else Modifier).fillMaxWidth(), background = p.surface, onLongClick = tileSettings(t)) {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Label(t.name, size = 19, weight = FontWeight.Medium)
@@ -238,7 +238,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
            }
           }
           // always the same place: centred, just above the bottom bar
-          Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+          Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp).tourTarget(vm, "add"), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
               HButton({ vm.dialog = Dlg.AddSystem }, icon = Icons.addPlatform, label = "Add platform")
               if (d.systems.size > 1) HButton({ vm.reorderMode = true }, label = "Reorder")
           }
@@ -388,7 +388,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                     val m = d.meta[g.id]
                     val req = reqs.getOrPut(i) { FocusRequester() }
                     FocusBox(
-                        { vm.openGame(g) }, Modifier.fillMaxWidth().focusRequester(req),
+                        { vm.openGame(g) }, Modifier.fillMaxWidth().focusRequester(req).then(if (i == 0) Modifier.tourTarget(vm, "game") else Modifier),
                         RoundedCornerShape(14.dp), onFocus = { fi = i }, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
                     ) {
                         // the title only shows on the selected cover, so the grid stays calm
@@ -413,7 +413,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                         val m = d.meta[g.id]
                         val req = reqs.getOrPut(i) { FocusRequester() }
                         FocusBox(
-                            { vm.openGame(g) }, Modifier.fillMaxWidth().focusRequester(req),
+                            { vm.openGame(g) }, Modifier.fillMaxWidth().focusRequester(req).then(if (i == 0) Modifier.tourTarget(vm, "game") else Modifier),
                             onFocus = { fi = i }, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
                         ) {
                             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -516,7 +516,7 @@ private fun GameCards(
             }
             FocusBox(
                 { vm.openGame(g) },
-                Modifier.align(Alignment.CenterStart).focusRequester(deckReq).height(cardH)
+                Modifier.align(Alignment.CenterStart).focusRequester(deckReq).height(cardH).tourTarget(vm, "game")
                     .onPreviewKeyEvent { e ->
                         val left = e.key == Key.DirectionLeft
                         val right = e.key == Key.DirectionRight

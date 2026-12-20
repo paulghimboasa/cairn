@@ -27,6 +27,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import app.hearth.home.AppViewModel
 import app.hearth.home.BuildConfig
 import app.hearth.home.Catalog
@@ -35,7 +53,7 @@ import app.hearth.home.InputBus
 import app.hearth.home.Installer
 import app.hearth.home.Pad
 
-private const val TOUR_STEPS = 4
+private const val TOUR_STEPS = 5
 
 @Composable
 private fun TourKicker(text: String) {
@@ -106,143 +124,174 @@ private fun TourLibrary(systems: List<TourSystem>, demo: Boolean, sel: Int, show
     }
 }
 
+/** Marks an element that the tour can ring. It only reports its place while the tour is open. */
+fun Modifier.tourTarget(vm: AppViewModel, key: String): Modifier =
+    if (vm.dialog !is Dlg.Tour) this else this.onGloballyPositioned { vm.tourTargets[key] = it.boundsInRoot() }
+
 @Composable
-fun TourDialog(vm: AppViewModel) {
+fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
     val d by vm.data.collectAsState()
+    val p = LocalPal.current
     val fr = rememberAutoFocus(vm.tourStep)
     val step = vm.tourStep.coerceIn(0, TOUR_STEPS - 1)
     val empty = vm.libraryEmpty()
+    val compact = LocalCompact.current
     val last = step == TOUR_STEPS - 1
-    val real = d.systems
-        .filter { sys -> d.games[sys.id].orEmpty().isNotEmpty() }
-        .take(3)
-        .map { sys -> TourSystem(sys.name, d.games[sys.id].orEmpty().size, d.games[sys.id].orEmpty().take(4).map { it.title }) }
-    // With fewer than two platforms there is nothing to switch between, so the tour uses the sample library
-    val useDemo = empty || real.size < 2
-    val tourSystems = if (useDemo) DEMO_SYSTEMS else real
     var demoSel by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         InputBus.events.collect { pad ->
             when (pad) {
-                Pad.START -> vm.dialog = null
-                Pad.R1 -> demoSel = (demoSel + 1) % tourSystems.size
-                Pad.L1 -> demoSel = (demoSel + tourSystems.size - 1) % tourSystems.size
+                Pad.START -> vm.endTour()
+                Pad.R1 -> demoSel = (demoSel + 1) % DEMO_SYSTEMS.size
+                Pad.L1 -> demoSel = (demoSel + DEMO_SYSTEMS.size - 1) % DEMO_SYSTEMS.size
                 else -> {}
             }
         }
     }
-    TourKicker("STEP " + (step + 1) + " OF " + TOUR_STEPS)
-    when (step) {
-        0 -> {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Mark(56.dp)
-                DTitle("Welcome to Hearth")
-            }
-            SubLabel(
-                if (empty) "Your library is empty, so this tour uses sample games. They are not real. Hearth starts your emulators and has no games of its own. Skip any time with Start."
-                else "A quick look at the four things you need. It takes under a minute, and you can skip it any time with Start.",
-                size = 16, maxLines = 6,
-            )
+    val keys = when (step) {
+        1 -> listOf("tile")
+        2 -> listOf("add", "bar")
+        3 -> if (empty) emptyList() else listOf("game", "bar")
+        else -> emptyList()
+    }
+    val rects = keys.mapNotNull { vm.tourTargets[it] }
+    val dens = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
+        val wPx = with(dens) { maxWidth.toPx() }
+        val hPx = with(dens) { maxHeight.toPx() }
+        Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
+            drawRect(Color.Black.copy(alpha = 0.74f))
+            val pad = 6.dp.toPx()
+            val rad = CornerRadius(14.dp.toPx())
+            rects.forEach { r -> drawRoundRect(Color.Black, Offset(r.left - pad, r.top - pad), Size(r.width + 2 * pad, r.height + 2 * pad), rad, blendMode = BlendMode.Clear) }
+            rects.forEach { r -> drawRoundRect(p.accent, Offset(r.left - pad, r.top - pad), Size(r.width + 2 * pad, r.height + 2 * pad), rad, style = Stroke(2.dp.toPx())) }
         }
-        1 -> {
-            DTitle("Pick a platform")
-            SubLabel("This is your platform list. Press A on a platform to open its games, Y to search all your games. Add platform sets up a new one.", size = 16, maxLines = 6)
-            Spacer(Modifier.height(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                tourSystems.take(2).forEach { sys -> TourRow(sys.name, sys.count.toString() + " games" + if (useDemo) " - Demo" else "") }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalPal.current.surface2).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                HintItems(listOf("A" to "Open", "Y" to "Search", "B" to "Library", "Start" to "Menu"), setOf("A", "Y", "B", "Start"))
-            }
+        val cardW = minOf(360.dp, maxWidth - 24.dp)
+        val cardWpx = with(dens) { cardW.toPx() }
+        val edge = with(dens) { 12.dp.toPx() }
+        val gapPx = with(dens) { 18.dp.toPx() }
+        // the card sits next to the smaller of the ringed elements, below it when that is in the upper half
+        val anchor = rects.minByOrNull { it.height }
+        val place: Modifier = if (anchor == null) Modifier.align(Alignment.Center) else {
+            val x = (anchor.center.x - cardWpx / 2).coerceIn(edge, maxOf(edge, wPx - cardWpx - edge))
+            if (anchor.center.y < hPx / 2) Modifier.align(Alignment.TopStart).offset { IntOffset(x.toInt(), (anchor.bottom + gapPx).toInt()) }
+            else Modifier.align(Alignment.BottomStart).offset { IntOffset(x.toInt(), -(hPx - anchor.top + gapPx).toInt()) }
         }
-        2 -> {
-            DTitle("Inside a platform")
-            SubLabel(
-                "After you open a platform: L1 and R1 jump to the next one, A starts a game, Y marks a favorite and X opens the game menu for artwork, rename and emulator. Try L1 and R1 now."
-                    + if (useDemo) " These are sample games." else "",
-                size = 16, maxLines = 7,
-            )
-            Spacer(Modifier.height(10.dp))
-            TourLibrary(tourSystems, useDemo, demoSel.coerceIn(0, tourSystems.size - 1), showGames = true, focusFirst = true)
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalPal.current.surface2).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                HintItems(listOf("A" to "Play", "X" to "Options", "Y" to "Favorite", "L1/R1" to "Platform"), setOf("A", "X", "Y", "L1", "R1"))
+        Column(
+            place.width(cardW).lift(24.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(p.surface).padding(16.dp).then(cardMod),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Label((step + 1).toString() + " OF " + TOUR_STEPS, size = 12, color = p.accent, weight = FontWeight.SemiBold)
+                TourDots(step)
             }
-        }
-        else -> {
-            if (empty) {
-                DTitle("Now add your games")
-                SubLabel(
-                    "Put your ROMs in one folder per platform, for example " + (d.settings.romRoot.ifBlank { "Hearth/Roms" }) + "/SNES. Hearth finds them the next time it opens. Hearth does not include games.",
-                    size = 16, maxLines = 8,
-                )
-            } else {
-                DTitle("You are ready")
-                SubLabel("You can replay this tour any time from Settings, Updates and info.", size = 16, maxLines = 4)
-                Spacer(Modifier.height(10.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TourRow("Settings", "Controls, artwork keys, backups and the Home app option.")
-                    TourRow("A game does not start?", "Settings, Updates and info, Copy launch log.")
-                    if (BuildConfig.QAM) TourRow("Quick Access Menu", "Volume, Wi-Fi and running apps. Turn it on in Settings.")
+            when (step) {
+                0 -> {
+                    Mark(48.dp)
+                    DTitle("Welcome to Hearth")
+                    SubLabel(
+                        if (empty) "Your library is empty, so the games in this tour are samples. They are not real. Hearth starts your emulators and has no games of its own."
+                        else "Five short cards show the buttons that matter. You can see this tour again in Settings, Updates and info.",
+                        size = 15, maxLines = 6,
+                    )
+                }
+                1 -> {
+                    DTitle("Your platforms")
+                    SubLabel(
+                        if (empty || rects.isEmpty()) "Each platform you add is listed on this screen with its game count. Open one to see its games."
+                        else "Each row is a platform with its game count. " + (if (compact) "Tap one" else "Press A on one") + " to open its games.",
+                        size = 15, maxLines = 6,
+                    )
+                }
+                2 -> {
+                    DTitle("Search and menu")
+                    SubLabel(
+                        if (compact) "The buttons at the bottom open your apps, search every platform and the menu with Settings. Add platform sets up a new one."
+                        else "Y searches every platform at once. Start opens the menu with Settings and the app switcher. Add platform sets up a new one.",
+                        size = 15, maxLines = 6,
+                    )
+                }
+                3 -> {
+                    DTitle("A game")
+                    SubLabel(
+                        if (compact) "Tap a game to play it. Hold it for its menu: artwork, rename and emulator."
+                        else "A plays it. X opens its menu: artwork, rename and emulator. Y marks a favorite. L1 and R1 jump to the next platform.",
+                        size = 15, maxLines = 7,
+                    )
+                    if (empty) TourLibrary(DEMO_SYSTEMS, true, demoSel, showGames = true, focusFirst = true)
+                }
+                else -> {
+                    if (empty) {
+                        DTitle("Now add your games")
+                        SubLabel(
+                            "Put your ROMs in one folder per platform, for example " + (d.settings.romRoot.ifBlank { "Hearth/Roms" }) + "/SNES. Hearth finds them the next time it opens. Hearth does not include games.",
+                            size = 15, maxLines = 8,
+                        )
+                    } else {
+                        DTitle("You are set")
+                        SubLabel("Settings has the rest. If a game does not start, Settings, Updates and info has Copy launch log, and the tour can be replayed there.", size = 15, maxLines = 6)
+                        if (BuildConfig.QAM) SubLabel("The Quick Access Menu has volume, Wi-Fi and running apps. Turn it on in Settings.", size = 15, maxLines = 3)
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                if (step == 0) CButton("Skip", { vm.endTour() }) else CButton(if (last && empty) "Later" else "Back", { if (last && empty) vm.endTour() else vm.tourGo(step - 1) })
+                when {
+                    step == 0 -> CButton("Start the tour", { vm.tourGo(1) }, Modifier.focusRequester(fr), primary = true)
+                    last && empty -> CButton("Create folders", { vm.endTour(); vm.dialog = Dlg.CreateFolder }, Modifier.focusRequester(fr), primary = true)
+                    last -> CButton("Start playing", { vm.endTour() }, Modifier.focusRequester(fr), primary = true)
+                    else -> CButton("Next", { vm.tourGo(step + 1) }, Modifier.focusRequester(fr), primary = true)
                 }
             }
         }
     }
-    Spacer(Modifier.height(16.dp))
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        TourDots(step)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (step == 0) CButton("Skip", { vm.dialog = null })
-            if (last && empty) {
-                CButton("Later", { vm.dialog = null })
-                CButton("Create folders", { vm.dialog = Dlg.CreateFolder }, Modifier.focusRequester(fr), primary = true)
-            } else if (last) {
-                CButton("Start playing", { vm.dialog = null }, Modifier.focusRequester(fr), primary = true)
-            } else {
-                CButton("Next", { vm.tourStep = step + 1 }, Modifier.focusRequester(fr), primary = true)
-            }
-        }
-    }
-    if (!LocalCompact.current) {
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            HintItems(listOf("A" to if (last) "Done" else "Next", "B" to if (step > 0) "Back" else "Close", "Start" to "Skip tour"), setOf("A", "B", "Start"))
-        }
-    }
 }
 
+/** A one-time tip: a small banner over the bottom of the screen, like the tour's cards, not a dialog. */
 @Composable
-fun TipDialog(vm: AppViewModel, tip: Dlg.Tip) {
+fun TipBanner(vm: AppViewModel, tip: Dlg.Tip, cardMod: Modifier) {
     val d by vm.data.collectAsState()
+    val p = LocalPal.current
     val fr = rememberAutoFocus()
+    val compact = LocalCompact.current
+    val title: String
+    val body: String
+    val actionLabel: String
+    val action: () -> Unit
     if (tip.kind == 0) {
-        DTitle("No artwork yet")
-        SubLabel("Add a free SteamGridDB or TheGamesDB key and Hearth fills in covers and banners for you. Shown once.", size = 16, maxLines = 6)
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CButton("Later", { vm.closeTip(tip) })
-            CButton("Open Artwork settings", {
-                vm.closeTip(tip)
-                vm.settingsPage = 3 // Artwork & Metadata
-                vm.open(app.hearth.home.Screen.Settings)
-            }, Modifier.focusRequester(fr), primary = true)
+        title = "Better covers and backgrounds"
+        body = "A free SteamGridDB or TheGamesDB key lets Hearth fill in covers and banners for you."
+        actionLabel = "Add a key"
+        action = {
+            vm.closeTip(tip)
+            vm.settingsPage = 3 // Artwork & Metadata
+            vm.open(app.hearth.home.Screen.Settings)
         }
     } else {
         val name = d.systems.find { it.id == tip.systemId }?.name ?: "this platform"
         val cauldron = vm.emulatorsFor(tip.systemId).find { it.id == "cauldron" }
         val canInstall = cauldron != null && !vm.isInstalled(cauldron) && Installer.sources["cauldron"]?.repo != null
-        DTitle("No emulator for $name")
-        SubLabel(
-            if (canInstall) "Hearth found games for $name but no emulator to start them. Cauldron is Hearth's own emulator and installs from its GitHub release. Shown once."
-            else "Hearth found games for $name but no installed emulator to start them. Pick one for this platform. Shown once.",
-            size = 16, maxLines = 6,
-        )
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        title = "No emulator for $name"
+        body = if (canInstall) "Hearth found games for $name but nothing to start them. Cauldron is Hearth's own emulator." else "Hearth found games for $name but no installed emulator to start them."
+        actionLabel = if (canInstall) "Install Cauldron" else "Choose emulator"
+        action = {
+            vm.closeTip(tip)
+            vm.dialog = if (canInstall) Dlg.InstallEmulator("cauldron") else Dlg.Emulator(tip.systemId, null)
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = if (compact) 96.dp else 72.dp).widthIn(max = 640.dp)
+                .lift(16.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(p.surface2).padding(horizontal = 16.dp, vertical = 12.dp).then(cardMod),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Label(title, size = 16, weight = FontWeight.SemiBold)
+                SubLabel(body, size = 14, maxLines = 3)
+            }
             CButton("Later", { vm.closeTip(tip) })
-            if (canInstall) CButton("Install Cauldron", { vm.closeTip(tip); vm.dialog = Dlg.InstallEmulator("cauldron") }, Modifier.focusRequester(fr), primary = true)
-            else CButton("Choose emulator", { vm.closeTip(tip); vm.dialog = Dlg.Emulator(tip.systemId, null) }, Modifier.focusRequester(fr), primary = true)
+            CButton(actionLabel, action, Modifier.focusRequester(fr), primary = true)
         }
     }
 }
