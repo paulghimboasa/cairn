@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.5.11
+- Cauldron is now installed from its new repository, `robsretroroom/cauldron_emulator`.
+
 ## 0.1.5.10
 First build signed with the permanent release key.
 - **Uninstall the old Hearth once before installing** (back up first in Settings). Android refuses to update an app signed with a different key. Updates install normally from here on.
