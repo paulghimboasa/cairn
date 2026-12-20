@@ -58,9 +58,7 @@ When a game does not start: Settings, Updates and info, **Copy launch log**, and
 
 ## Build it yourself
 
-Open the folder in Android Studio, or let the GitHub Actions *Build* workflow do it (Gradle 8.10.2 is installed by the workflow; there is no wrapper). Pushing to `main` builds both editions and updates the `latest-debug` pre-release. A new version number creates a permanent release.
-
-To sign with your own key, add the secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` to the repository. Never commit a keystore.
+Open the folder in Android Studio (Gradle 8.10.2, JDK 17, Android SDK 35). There is no Gradle wrapper.
 
 ```
 app/src/main/kotlin/app/hearth/home/
