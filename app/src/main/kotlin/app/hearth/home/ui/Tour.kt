@@ -1,6 +1,8 @@
 package app.hearth.home.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,21 +61,45 @@ private fun TourRow(title: String, body: String) {
     }
 }
 
-/** A made-up platform bar, so the step works the same on an empty library. It is marked as a demo. */
+private val DEMO_SYSTEMS = listOf(
+    "SNES" to listOf("Sample Quest", "Star Courier", "Moss and Lantern", "Night Drive"),
+    "GBA" to listOf("Tiny Tactics", "Lantern Run"),
+    "PSX" to listOf("Neon Harbor"),
+)
+
+/** A made-up library with three platforms and sample games, so the steps work the same on an empty library. Marked as a demo. */
 @Composable
-private fun DemoPlatforms() {
+private fun DemoLibrary(sel: Int, showGames: Boolean, focusFirst: Boolean) {
     val p = LocalPal.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface2).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface2).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             HintKey("L1", true)
-            listOf("SNES", "GBA", "PSX").forEachIndexed { i, n ->
-                Box(Modifier.clip(RoundedCornerShape(50)).background(if (i == 0) p.line else androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 12.dp, vertical = 7.dp)) {
-                    Label(n, size = 15, color = if (i == 0) p.text else p.sub, weight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal)
+            DEMO_SYSTEMS.forEachIndexed { i, (n, games) ->
+                Box(Modifier.clip(RoundedCornerShape(50)).background(if (i == sel) p.line else androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 12.dp, vertical = 7.dp)) {
+                    Label(n + " (" + games.size + ")", size = 15, color = if (i == sel) p.text else p.sub, weight = if (i == sel) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
             HintKey("R1", true)
+            Spacer(Modifier.weight(1f))
+            Pill("Demo")
         }
-        Pill("Demo")
+        if (showGames) {
+            val games = DEMO_SYSTEMS[sel].second
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(4) { i ->
+                    val g = games.getOrNull(i)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (g != null) {
+                            val ring = if (focusFirst && i == 0) Modifier.border(2.dp, p.accent, RoundedCornerShape(10.dp)) else Modifier
+                            Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(RoundedCornerShape(10.dp)).background(p.surface).then(ring), contentAlignment = Alignment.Center) {
+                                Label(g.take(1), size = 26, color = p.accent, weight = FontWeight.SemiBold)
+                            }
+                            SubLabel(g, size = 11, maxLines = 1)
+                        } else Spacer(Modifier.fillMaxWidth().aspectRatio(0.8f))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -81,8 +110,16 @@ fun TourDialog(vm: AppViewModel) {
     val step = vm.tourStep.coerceIn(0, TOUR_STEPS - 1)
     val empty = vm.libraryEmpty()
     val last = step == TOUR_STEPS - 1
+    var demoSel by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
-        InputBus.events.collect { pad -> if (pad == Pad.START) vm.dialog = null }
+        InputBus.events.collect { pad ->
+            when (pad) {
+                Pad.START -> vm.dialog = null
+                Pad.R1 -> demoSel = (demoSel + 1) % DEMO_SYSTEMS.size
+                Pad.L1 -> demoSel = (demoSel + DEMO_SYSTEMS.size - 1) % DEMO_SYSTEMS.size
+                else -> {}
+            }
+        }
     }
     TourKicker("STEP " + (step + 1) + " OF " + TOUR_STEPS)
     when (step) {
@@ -91,18 +128,30 @@ fun TourDialog(vm: AppViewModel) {
                 Mark(56.dp)
                 DTitle("Welcome to Hearth")
             }
-            SubLabel("A quick look at the four things you need. It takes under a minute, and you can skip it any time with Start.", size = 16, maxLines = 6)
+            SubLabel(
+                if (empty) "Your library is empty, so this tour uses sample games. They are not real. Hearth starts your emulators and has no games of its own. Skip any time with Start."
+                else "A quick look at the four things you need. It takes under a minute, and you can skip it any time with Start.",
+                size = 16, maxLines = 6,
+            )
         }
         1 -> {
             DTitle("Switch platform")
-            SubLabel("Press L1 or R1 to jump between platforms. Favorites and Recent sit at the start of the row. Try it once you are on a platform.", size = 16, maxLines = 6)
+            SubLabel(
+                if (empty) "Press L1 or R1 to jump between platforms. Your own platforms appear here once you add games. Try it now: press R1."
+                else "Press L1 or R1 to jump between platforms. Favorites and Recent sit at the start of the row. Try it now: press R1.",
+                size = 16, maxLines = 6,
+            )
             Spacer(Modifier.height(10.dp))
-            DemoPlatforms()
+            DemoLibrary(demoSel, showGames = false, focusFirst = false)
         }
         2 -> {
             DTitle("Open a game")
             SubLabel("Press A to start a game and Y to mark it as a favorite. Hold A for the game menu: artwork, rename and emulator.", size = 16, maxLines = 6)
             Spacer(Modifier.height(10.dp))
+            if (empty) {
+                DemoLibrary(demoSel, showGames = true, focusFirst = true)
+                Spacer(Modifier.height(8.dp))
+            }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalPal.current.surface2).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 HintItems(listOf("A" to "Open", "Y" to "Favorite", "L1/R1" to "Platform"), setOf("A", "Y", "L1", "R1"))
             }
