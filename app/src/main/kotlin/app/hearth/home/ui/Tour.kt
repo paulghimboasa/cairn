@@ -61,30 +61,33 @@ private fun TourRow(title: String, body: String) {
     }
 }
 
+/** One platform in the tour bar: its name, how many games it has, and the titles shown as sample cards. */
+private data class TourSystem(val name: String, val count: Int, val titles: List<String>)
+
 private val DEMO_SYSTEMS = listOf(
-    "SNES" to listOf("Sample Quest", "Star Courier", "Moss and Lantern", "Night Drive"),
-    "GBA" to listOf("Tiny Tactics", "Lantern Run"),
-    "PSX" to listOf("Neon Harbor"),
+    TourSystem("SNES", 4, listOf("Sample Quest", "Star Courier", "Moss and Lantern", "Night Drive")),
+    TourSystem("GBA", 2, listOf("Tiny Tactics", "Lantern Run")),
+    TourSystem("PSX", 1, listOf("Neon Harbor")),
 )
 
 /** A made-up library with three platforms and sample games, so the steps work the same on an empty library. Marked as a demo. */
 @Composable
-private fun DemoLibrary(sel: Int, showGames: Boolean, focusFirst: Boolean) {
+private fun TourLibrary(systems: List<TourSystem>, demo: Boolean, sel: Int, showGames: Boolean, focusFirst: Boolean) {
     val p = LocalPal.current
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface2).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             HintKey("L1", true)
-            DEMO_SYSTEMS.forEachIndexed { i, (n, games) ->
+            systems.forEachIndexed { i, sys ->
                 Box(Modifier.clip(RoundedCornerShape(50)).background(if (i == sel) p.line else androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 12.dp, vertical = 7.dp)) {
-                    Label(n + " (" + games.size + ")", size = 15, color = if (i == sel) p.text else p.sub, weight = if (i == sel) FontWeight.SemiBold else FontWeight.Normal)
+                    Label(sys.name + " (" + sys.count + ")", size = 15, color = if (i == sel) p.text else p.sub, weight = if (i == sel) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
             HintKey("R1", true)
             Spacer(Modifier.weight(1f))
-            Pill("Demo")
+            if (demo) Pill("Demo")
         }
         if (showGames) {
-            val games = DEMO_SYSTEMS[sel].second
+            val games = systems[sel].titles
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(4) { i ->
                     val g = games.getOrNull(i)
@@ -110,13 +113,18 @@ fun TourDialog(vm: AppViewModel) {
     val step = vm.tourStep.coerceIn(0, TOUR_STEPS - 1)
     val empty = vm.libraryEmpty()
     val last = step == TOUR_STEPS - 1
+    val tourSystems = if (empty) DEMO_SYSTEMS else d.systems
+        .filter { sys -> d.games[sys.id].orEmpty().isNotEmpty() }
+        .take(3)
+        .map { sys -> TourSystem(sys.name, d.games[sys.id].orEmpty().size, d.games[sys.id].orEmpty().take(4).map { it.title }) }
+        .ifEmpty { DEMO_SYSTEMS }
     var demoSel by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         InputBus.events.collect { pad ->
             when (pad) {
                 Pad.START -> vm.dialog = null
-                Pad.R1 -> demoSel = (demoSel + 1) % DEMO_SYSTEMS.size
-                Pad.L1 -> demoSel = (demoSel + DEMO_SYSTEMS.size - 1) % DEMO_SYSTEMS.size
+                Pad.R1 -> demoSel = (demoSel + 1) % tourSystems.size
+                Pad.L1 -> demoSel = (demoSel + tourSystems.size - 1) % tourSystems.size
                 else -> {}
             }
         }
@@ -138,18 +146,18 @@ fun TourDialog(vm: AppViewModel) {
             DTitle("Switch platform")
             SubLabel(
                 if (empty) "Press L1 or R1 to jump between platforms. Your own platforms appear here once you add games. Try it now: press R1."
-                else "Press L1 or R1 to jump between platforms. Favorites and Recent sit at the start of the row. Try it now: press R1.",
+                else "Press L1 or R1 to jump between platforms. Favorites and Recent sit at the start of the row. These are your platforms. Try it now: press R1.",
                 size = 16, maxLines = 6,
             )
             Spacer(Modifier.height(10.dp))
-            DemoLibrary(demoSel, showGames = false, focusFirst = false)
+            TourLibrary(tourSystems, empty, demoSel.coerceIn(0, tourSystems.size - 1), showGames = false, focusFirst = false)
         }
         2 -> {
             DTitle("Open a game")
             SubLabel("Press A to start a game and Y to mark it as a favorite. Hold A for the game menu: artwork, rename and emulator.", size = 16, maxLines = 6)
             Spacer(Modifier.height(10.dp))
             if (empty) {
-                DemoLibrary(demoSel, showGames = true, focusFirst = true)
+                TourLibrary(tourSystems, true, demoSel.coerceIn(0, tourSystems.size - 1), showGames = true, focusFirst = true)
                 Spacer(Modifier.height(8.dp))
             }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalPal.current.surface2).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
