@@ -122,6 +122,8 @@ fun AppRoot(vm: AppViewModel) {
             }
             CompositionLocalProvider(
                 LocalDensity provides scaled, LocalCompact provides compact, LocalQamOpen provides qamOpen,
+                LocalController provides vm.controller,
+                LocalScreenSize provides androidx.compose.ui.unit.DpSize((widthPx / pxPerUnit).dp, (heightPx / pxPerUnit).dp),
                 androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides airSpec,
             ) {
                 val canBack = (vm.stack.size > 1 || vm.settingsDetail) && vm.dialog == null

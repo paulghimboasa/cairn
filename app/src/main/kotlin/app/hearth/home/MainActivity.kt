@@ -36,7 +36,24 @@ class MainActivity : ComponentActivity() {
         }
         vm.pickFolder = { cb -> folderCb = cb; folderLauncher.launch(null) }
         vm.pickImage = { cb -> imageCb = cb; imageLauncher.launch("image/*") }
+        watchControllers()
         setContent { AppRoot(vm) }
+    }
+
+    /** Controller awareness: a gamepad device is connected, now or later. Built-in buttons of a handheld count too. */
+    private fun hasGamepad(): Boolean = android.view.InputDevice.getDeviceIds().any { id ->
+        val d = android.view.InputDevice.getDevice(id)
+        d != null && !d.isVirtual && (d.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
+    }
+
+    private fun watchControllers() {
+        vm.controller = hasGamepad()
+        val im = getSystemService(android.content.Context.INPUT_SERVICE) as android.hardware.input.InputManager
+        im.registerInputDeviceListener(object : android.hardware.input.InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) { vm.controller = hasGamepad() || vm.controller }
+            override fun onInputDeviceChanged(deviceId: Int) { vm.controller = hasGamepad() || vm.controller }
+            override fun onInputDeviceRemoved(deviceId: Int) { vm.controller = hasGamepad() }
+        }, null)
     }
 
     override fun onResume() {
@@ -69,6 +86,7 @@ class MainActivity : ComponentActivity() {
     )
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (!vm.controller && (e.source and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD) vm.controller = true
         // any button skips the setup splash; the release of that button is swallowed too, so B cannot also go back
         if (vm.setupSplash || System.currentTimeMillis() - vm.splashEndedAt < 500) {
             if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) vm.endSetupSplash()

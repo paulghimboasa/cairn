@@ -88,6 +88,13 @@ val LocalAnim = staticCompositionLocalOf { true }
 
 /** True on narrow screens (a phone held upright). Layouts stack instead of sitting side by side. */
 val LocalCompact = staticCompositionLocalOf { false }
+/** True when a controller is in use (a gamepad is connected, or a gamepad key was pressed). Decides hints and wording, not the layout. */
+val LocalController = staticCompositionLocalOf { false }
+/** The window size in layout units. */
+val LocalScreenSize = staticCompositionLocalOf { androidx.compose.ui.unit.DpSize(640.dp, 467.dp) }
+/** A list height in a dialog: the wanted one, but never more than fits above and below the title and buttons. */
+@Composable
+fun dlgMax(wanted: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp = minOf(wanted, LocalScreenSize.current.height - 170.dp)
 
 /** Lets any screen show an on-screen back button for touch use. Null when there is nothing to go back to. */
 val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -385,8 +392,8 @@ private fun HintGlyph(key: String, modifier: Modifier, color: Color) {
 fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) {
     val p = LocalPal.current
     val compact = LocalCompact.current
-    if (compact) return  // a phone held upright is used by touch: the hint keys would only take space
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+    if (compact && !LocalController.current) return  // a phone held upright is used by touch: the hint keys would only take space
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = if (compact) 16.dp else 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
         HintItems(hints, inert)
     }
 }

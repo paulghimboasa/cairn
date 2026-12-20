@@ -520,7 +520,12 @@ private fun AboutPage(vm: AppViewModel) {
             }
         }
         item { SectionTitle("Help") }
-        item { SettingRow("Replay the tour", "The four-card introduction from the first start") { vm.startTour() } }
+        item { SettingRow("Replay the tour", "The five-card introduction from the first start") { vm.startTour() } }
+        item {
+            val sz = LocalScreenSize.current
+            val screenInfo = sz.width.value.toInt().toString() + " x " + sz.height.value.toInt() + " units, " + (if (LocalCompact.current) "compact" else "wide") + " layout, controller " + (if (LocalController.current) "in use" else "not detected")
+            SettingRow("Screen", screenInfo) { vm.dialog = Dlg.Info("Screen", screenInfo) }
+        }
         item { SettingRow("Copy launch log", "For bug reports. Contains game titles and emulator names") { vm.copyLog() } }
         item { SettingRow("Diagnostics", "Emulators found, folders, permissions") { vm.dialog = Dlg.Info("Diagnostics", vm.diagnostics()) } }
         item { SectionTitle("About") }

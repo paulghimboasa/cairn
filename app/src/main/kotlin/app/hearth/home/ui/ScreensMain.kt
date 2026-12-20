@@ -771,7 +771,7 @@ fun SearchScreen(vm: AppViewModel) {
             }
         } else {
             Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Column(Modifier.width(400.dp)) {
+                Column(Modifier.width(minOf(400.dp, (LocalScreenSize.current.width - 2 * sidePad() - 24.dp) * 0.42f))) {
                     Box(Modifier.fillMaxWidth().lift(2.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface).padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Label(if (vm.query.isEmpty()) "Type a title" else vm.query, size = 18, color = if (vm.query.isEmpty()) p.sub else p.text, maxLines = 1)
                     }

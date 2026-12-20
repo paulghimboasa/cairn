@@ -105,7 +105,7 @@ fun DialogHost(vm: AppViewModel) {
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.fillMaxWidth(0.94f).widthIn(max = if (dlg is Dlg.Cover) 720.dp else 440.dp)
+            Modifier.fillMaxWidth(0.94f).widthIn(max = if (dlg is Dlg.Cover) 720.dp else 440.dp).heightIn(max = LocalScreenSize.current.height - 16.dp)
                 .lift(24.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(p.surface).padding(20.dp)
                 .pointerInput(Unit) { detectTapGestures { } }
                 // keeps the controller inside the dialog
@@ -171,7 +171,7 @@ private fun GameMenu(vm: AppViewModel, g: GameEntry) {
     val m = d.meta[g.id]
     val emu = vm.emulatorFor(g)
     DTitle(g.title)
-    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.heightIn(max = dlgMax(420.dp)).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SettingRow("Play", modifier = Modifier.focusRequester(fr)) { vm.dialog = null; vm.play(g) }
         val isApp = g.systemId == "android"
         // the "More" link on the game page can only be tapped, so the controller gets the same text here
@@ -212,7 +212,7 @@ private fun LaunchMethodDialog(vm: AppViewModel, m: Dlg.LaunchMethod) {
         size = 15, maxLines = 3,
     )
     Spacer(Modifier.height(8.dp))
-    LazyColumn(Modifier.heightIn(max = 320.dp)) {
+    LazyColumn(Modifier.heightIn(max = dlgMax(320.dp))) {
         if (g != null) item { SettingRow("Use the platform's method", null, if (cur == null) "Selected" else null, Modifier.focusRequester(fr)) { vm.setGameVariant(g, null); vm.dialog = null } }
         items(list, key = { it.id }) { v ->
             SettingRow(v.label, v.hint, if (curId == v.id && (g == null || cur != null)) "Selected" else null, if (g == null && v.id == list.first().id) Modifier.focusRequester(fr) else Modifier) {
@@ -230,7 +230,7 @@ private fun LaunchMethodDialog(vm: AppViewModel, m: Dlg.LaunchMethod) {
 private fun PickDialog(vm: AppViewModel, pick: Dlg.Pick) {
     val fr = rememberAutoFocus()
     DTitle(pick.title)
-    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+    LazyColumn(Modifier.heightIn(max = dlgMax(360.dp))) {
         itemsIndexed(pick.options) { i, name ->
             SettingRow(name, null, if (i == pick.selected) "✓" else null, if (i == pick.selected.coerceIn(0, pick.options.lastIndex)) Modifier.focusRequester(fr) else Modifier, icon = pick.icons?.getOrNull(i)) {
                 vm.dialog = null
@@ -245,7 +245,7 @@ private fun PickDialog(vm: AppViewModel, pick: Dlg.Pick) {
 private fun LaunchHelpDialog(vm: AppViewModel, h: Dlg.LaunchHelp) {
     val fr = rememberAutoFocus()
     DTitle("The game did not start")
-    Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+    Column(Modifier.heightIn(max = dlgMax(260.dp)).verticalScroll(rememberScrollState())) {
         SubLabel(h.message, size = 16, maxLines = 10)
         Spacer(Modifier.height(6.dp))
         SubLabel("Method tried: " + h.method, size = 15, maxLines = 2)
@@ -262,7 +262,7 @@ private fun LaunchHelpDialog(vm: AppViewModel, h: Dlg.LaunchHelp) {
 private fun ConfirmDialog(vm: AppViewModel, c: Dlg.Confirm) {
     val fr = rememberAutoFocus()
     DTitle(c.title)
-    Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) { SubLabel(c.message, size = 16, maxLines = 30) }
+    Column(Modifier.heightIn(max = dlgMax(260.dp)).verticalScroll(rememberScrollState())) { SubLabel(c.message, size = 16, maxLines = 30) }
     Spacer(Modifier.height(16.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CButton("Cancel", { vm.dialog = null }, Modifier.focusRequester(fr))
@@ -274,7 +274,7 @@ private fun ConfirmDialog(vm: AppViewModel, c: Dlg.Confirm) {
 private fun InfoDialog(vm: AppViewModel, i: Dlg.Info) {
     val fr = rememberAutoFocus()
     DTitle(i.title)
-    Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) { SubLabel(i.body, size = 16, maxLines = 60) }
+    Column(Modifier.heightIn(max = dlgMax(300.dp)).verticalScroll(rememberScrollState())) { SubLabel(i.body, size = 16, maxLines = 60) }
     Spacer(Modifier.height(16.dp))
     CButton("Close", { vm.dialog = null }, Modifier.focusRequester(fr), primary = true)
 }
@@ -319,7 +319,7 @@ private fun EmulatorDialog(vm: AppViewModel, e: Dlg.Emulator) {
         vm.dialog = null
     }
     DTitle(if (e.gameId != null) "Emulator for this game" else "Emulator for this platform")
-    LazyColumn(Modifier.heightIn(max = 340.dp)) {
+    LazyColumn(Modifier.heightIn(max = dlgMax(340.dp))) {
         if (e.gameId != null) item { SettingRow("Use the platform's emulator", null, if (current == null) "Selected" else null, Modifier.focusRequester(fr)) { pick(null) } }
         items(rec, key = { it.id }) { emu -> EmuRow(vm, emu, current) { pick(emu.id) } }
         if (rest.isNotEmpty()) item { SectionTitle("Other emulators") }
@@ -377,7 +377,7 @@ private fun EmuDetailDialog(vm: AppViewModel, id: String) {
         Pill(if (installed) "Installed" else "Not installed", installed)
         if (!e.verified && e.spec != null) Pill("Launch command unverified")
     }
-    Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(top = 10.dp)) {
+    Column(Modifier.heightIn(max = dlgMax(220.dp)).verticalScroll(rememberScrollState()).padding(top = 10.dp)) {
         val about = if (e.custom) "A custom emulator you added yourself." else app.hearth.home.Catalog.descriptions[e.id] ?: "An emulator."
         SubLabel(about, size = 15, maxLines = 8)
         val plays = e.systems.mapNotNull { vm.systemCfg(it)?.name }.take(8)
@@ -427,7 +427,7 @@ private fun InstallEmulatorDialog(vm: AppViewModel, id: String) {
         else -> {
             val rel = r.getOrNull()!!
             SubLabel("Latest release: " + rel.tag + if (rel.assets.size > 1) ". This release has several files, choose one." else "", size = 14, maxLines = 2)
-            LazyColumn(Modifier.heightIn(max = 150.dp)) {
+            LazyColumn(Modifier.heightIn(max = dlgMax(150.dp))) {
                 itemsIndexed(rel.assets) { i, a ->
                     val mb = if (a.size > 0) String.format("%.0f MB", a.size / (1024.0 * 1024.0)) else null
                     SettingRow(a.name, null, mb, if (i == 0) Modifier.focusRequester(fr) else Modifier) { vm.installFromRelease(emu, rel, a) }
@@ -495,7 +495,7 @@ private fun ReplacePlatformsDialog(vm: AppViewModel, dlg: Dlg.ReplacePlatforms) 
     SettingRow("Select all", null, if (systems.isNotEmpty() && picked.size == systems.size) "☑" else "☐", Modifier.focusRequester(fr)) {
         picked = if (picked.size == systems.size) emptySet() else systems.map { it.id }.toSet()
     }
-    androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 260.dp)) {
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = dlgMax(260.dp))) {
         items(systems.size) { i ->
             val s = systems[i]
             val n = d.games[s.id]?.size ?: 0
@@ -568,7 +568,7 @@ private fun AddSystemDialog(vm: AppViewModel) {
     if (free.isEmpty()) SubLabel("Every platform is already added.")
     // grouped by maker (A to Z, "Other" last), platforms A to Z inside each group
     val groups = free.groupBy { Catalog.maker(it) }.toSortedMap(compareBy<String>({ it == "Other" }, { it }))
-    LazyColumn(Modifier.heightIn(max = 340.dp)) {
+    LazyColumn(Modifier.heightIn(max = dlgMax(340.dp))) {
         var first = true
         groups.forEach { (maker, list) ->
             item(key = "h-$maker") { SectionTitle(maker) }
@@ -610,7 +610,7 @@ private fun AddAppsDialog(vm: AppViewModel) {
     val chosen = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     DTitle("Add apps")
     if (free.isEmpty()) SubLabel("Every installed app is already added.")
-    LazyColumn(Modifier.heightIn(max = 300.dp)) {
+    LazyColumn(Modifier.heightIn(max = dlgMax(300.dp))) {
         itemsIndexed(free, key = { _, a -> a.pkg }) { i, a ->
             val on = a.pkg in chosen
             SettingRow(a.label, null, if (on) "✓" else null, if (i == 0) Modifier.focusRequester(fr) else Modifier) { if (on) chosen.remove(a.pkg) else chosen.add(a.pkg) }
@@ -743,7 +743,7 @@ private fun CoverDialog(vm: AppViewModel, g: GameEntry) {
                 // the new pictures start below the old ones, out of view: scroll to the first one so it is built and can take the focus
                 androidx.compose.runtime.LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx) } }
                 LazyVerticalGrid(
-                    GridCells.Adaptive(if (ratio == "16:9") 200.dp else 110.dp), Modifier.heightIn(max = 260.dp), state = gridState,
+                    GridCells.Adaptive(if (ratio == "16:9") 200.dp else 110.dp), Modifier.heightIn(max = dlgMax(260.dp)), state = gridState,
                     horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     itemsIndexed(visible, key = { i, c -> i.toString() + c.url }) { i, c ->

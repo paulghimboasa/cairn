@@ -240,7 +240,7 @@ fun QamPanel(vm: AppViewModel) {
     ) {
         val shape = if (compact) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
         val place = if (compact) Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.78f)
-        else Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(410.dp)
+        else Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(minOf(410.dp, LocalScreenSize.current.width * 0.62f))
         val hints = when {
             vm.qamCancel != null -> listOf("◀▶" to "Change", "A" to "Confirm", "B" to "Cancel")
             railFocused -> listOf("A" to "Open", "B" to "Close")

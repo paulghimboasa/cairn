@@ -228,7 +228,14 @@ fun MainBar(
     val more = BarAction("Menu", Icons.more) { openMenu(vm, viewIcon, onView, extras) }
     val view = if (viewIcon != null && onView != null) BarAction("View", viewIcon, onView) else null
     val search = BarAction("Search", Icons.search) { vm.open(Screen.Search) }
-    if (compact) {
+    if (compact && LocalController.current) {
+        // a handheld with a small, almost square screen: the touch layout's sizes, but the controller hints
+        Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (showApps) HButton(apps.onClick, icon = apps.icon, label = apps.label)
+            Spacer(Modifier.weight(1f))
+            HintItems(hints, inert)
+        }
+    } else if (compact) {
         Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOfNotNull(if (showApps) apps else null, search, view).plus(more).forEach {
                 HButton(it.onClick, Modifier.weight(1f), icon = it.icon, label = it.label, stacked = true, size = 56.dp)

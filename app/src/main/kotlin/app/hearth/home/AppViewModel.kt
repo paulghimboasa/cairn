@@ -130,6 +130,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** True while the platform chooser is in reorder mode. */
     var reorderMode by mutableStateOf(false)
     /** The Quick Access Menu is open, and which tab: quick, game, apps, activity or shortcuts. */
+    /** True while a controller is in use: a gamepad is connected, or a gamepad key was pressed. It decides the hints and wording, not the layout. */
+    var controller by mutableStateOf(false)
     var qam by mutableStateOf(false)
     var qamTab by mutableStateOf("quick")
     /** Set while a Quick Access slider is being changed: B puts the old value back. */

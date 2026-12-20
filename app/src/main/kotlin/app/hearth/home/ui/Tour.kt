@@ -136,7 +136,7 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
     val fr = rememberAutoFocus(vm.tourStep)
     val step = vm.tourStep.coerceIn(0, TOUR_STEPS - 1)
     val empty = vm.libraryEmpty()
-    val compact = LocalCompact.current
+    val compact = !LocalController.current // touch wording when no controller is in use
     val last = step == TOUR_STEPS - 1
     var demoSel by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
@@ -255,7 +255,7 @@ fun TipBanner(vm: AppViewModel, tip: Dlg.Tip, cardMod: Modifier) {
     val d by vm.data.collectAsState()
     val p = LocalPal.current
     val fr = rememberAutoFocus()
-    val compact = LocalCompact.current
+    val compact = LocalCompact.current && !LocalController.current
     val title: String
     val body: String
     val actionLabel: String
