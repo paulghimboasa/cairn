@@ -113,11 +113,13 @@ fun TourDialog(vm: AppViewModel) {
     val step = vm.tourStep.coerceIn(0, TOUR_STEPS - 1)
     val empty = vm.libraryEmpty()
     val last = step == TOUR_STEPS - 1
-    val tourSystems = if (empty) DEMO_SYSTEMS else d.systems
+    val real = d.systems
         .filter { sys -> d.games[sys.id].orEmpty().isNotEmpty() }
         .take(3)
         .map { sys -> TourSystem(sys.name, d.games[sys.id].orEmpty().size, d.games[sys.id].orEmpty().take(4).map { it.title }) }
-        .ifEmpty { DEMO_SYSTEMS }
+    // With fewer than two platforms there is nothing to switch between, so the tour uses the sample library
+    val useDemo = empty || real.size < 2
+    val tourSystems = if (useDemo) DEMO_SYSTEMS else real
     var demoSel by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         InputBus.events.collect { pad ->
@@ -143,25 +145,29 @@ fun TourDialog(vm: AppViewModel) {
             )
         }
         1 -> {
-            DTitle("Switch platform")
-            SubLabel(
-                if (empty) "Press L1 or R1 to jump between platforms. Your own platforms appear here once you add games. Try it now: press R1."
-                else "Press L1 or R1 to jump between platforms. Favorites and Recent sit at the start of the row. These are your platforms. Try it now: press R1.",
-                size = 16, maxLines = 6,
-            )
+            DTitle("Pick a platform")
+            SubLabel("This is your platform list. Press A on a platform to open its games, Y to search all your games. Add platform sets up a new one.", size = 16, maxLines = 6)
             Spacer(Modifier.height(10.dp))
-            TourLibrary(tourSystems, empty, demoSel.coerceIn(0, tourSystems.size - 1), showGames = false, focusFirst = false)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                tourSystems.take(2).forEach { sys -> TourRow(sys.name, sys.count.toString() + " games" + if (useDemo) " - Demo" else "") }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalPal.current.surface2).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                HintItems(listOf("A" to "Open", "Y" to "Search", "B" to "Library", "Start" to "Menu"), setOf("A", "Y", "B", "Start"))
+            }
         }
         2 -> {
-            DTitle("Open a game")
-            SubLabel("Press A to start a game and Y to mark it as a favorite. Hold A for the game menu: artwork, rename and emulator.", size = 16, maxLines = 6)
+            DTitle("Inside a platform")
+            SubLabel(
+                "After you open a platform: L1 and R1 jump to the next one, A starts a game, Y marks a favorite and X opens the game menu for artwork, rename and emulator. Try L1 and R1 now."
+                    + if (useDemo) " These are sample games." else "",
+                size = 16, maxLines = 7,
+            )
             Spacer(Modifier.height(10.dp))
-            if (empty) {
-                TourLibrary(tourSystems, true, demoSel.coerceIn(0, tourSystems.size - 1), showGames = true, focusFirst = true)
-                Spacer(Modifier.height(8.dp))
-            }
+            TourLibrary(tourSystems, useDemo, demoSel.coerceIn(0, tourSystems.size - 1), showGames = true, focusFirst = true)
+            Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(LocalPal.current.surface2).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                HintItems(listOf("A" to "Open", "Y" to "Favorite", "L1/R1" to "Platform"), setOf("A", "Y", "L1", "R1"))
+                HintItems(listOf("A" to "Play", "X" to "Options", "Y" to "Favorite", "L1/R1" to "Platform"), setOf("A", "X", "Y", "L1", "R1"))
             }
         }
         else -> {

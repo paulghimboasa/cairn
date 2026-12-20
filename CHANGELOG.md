@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.1.5.12
-- First-start tour: four short cards after the setup (welcome, switching platform, opening a game, ready). The platform step uses your own platforms and game counts. With an empty library the tour shows a demo library instead: three platforms with sample games, marked Demo, SNES (4), GBA (2) and PSX (1), and L1 and R1 switch between them. The last card then explains how to add games and offers to create the folders.
+- First-start tour: four short cards that follow the screens the app really has: welcome, the platform list, what to do inside a platform (L1 and R1, A, Y and X), and ready. With fewer than two platforms, or an empty library, the tour shows sample games on three demo platforms marked Demo, SNES (4), GBA (2) and PSX (1), so L1 and R1 can be tried. With an empty library the last card explains how to add games and offers to create the folders.
 - Two one-time tips: "No artwork yet" (offers the Artwork settings) and "No emulator for a platform" (offers to install Cauldron or choose an emulator).
 - Settings, Updates and info: "Replay the tour".
 
