@@ -520,6 +520,7 @@ private fun AboutPage(vm: AppViewModel) {
             }
         }
         item { SectionTitle("Help") }
+        item { SettingRow("Replay the tour", "The four-card introduction from the first start") { vm.startTour() } }
         item { SettingRow("Copy launch log", "For bug reports. Contains game titles and emulator names") { vm.copyLog() } }
         item { SettingRow("Diagnostics", "Emulators found, folders, permissions") { vm.dialog = Dlg.Info("Diagnostics", vm.diagnostics()) } }
         item { SectionTitle("About") }

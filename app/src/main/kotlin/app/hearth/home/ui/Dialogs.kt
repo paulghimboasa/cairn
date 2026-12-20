@@ -93,7 +93,7 @@ fun DialogHost(vm: AppViewModel) {
     }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (dlg is Dlg.SetupSystem) vm.cancelSetup(dlg.systemId) else vm.dialog = null },
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (dlg is Dlg.SetupSystem) vm.cancelSetup(dlg.systemId) else if (dlg is Dlg.Tip) vm.closeTip(dlg) else vm.dialog = null },
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -121,6 +121,8 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.SetupSystem -> SetupSystemDialog(vm, dlg.systemId)
                 is Dlg.Text -> TextDialog(vm, dlg.title, dlg.initial, dlg.secret, false) { dlg.onOk(it) }
                 is Dlg.Info -> InfoDialog(vm, dlg)
+                is Dlg.Tour -> TourDialog(vm)
+                is Dlg.Tip -> TipDialog(vm, dlg)
                 is Dlg.EmuDetail -> EmuDetailDialog(vm, dlg.emulatorId)
                 is Dlg.LaunchMethod -> LaunchMethodDialog(vm, dlg)
                 is Dlg.LaunchHelp -> LaunchHelpDialog(vm, dlg)
@@ -137,7 +139,7 @@ fun DialogHost(vm: AppViewModel) {
 }
 
 @Composable
-private fun DTitle(text: String) {
+internal fun DTitle(text: String) {
     Label(text, Modifier.padding(bottom = 10.dp), 22, weight = FontWeight.SemiBold, maxLines = 2)
 }
 

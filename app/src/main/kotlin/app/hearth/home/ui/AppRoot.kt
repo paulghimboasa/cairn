@@ -69,6 +69,23 @@ fun AppRoot(vm: AppViewModel) {
         lifeOwner.lifecycle.addObserver(obs)
         onDispose { lifeOwner.lifecycle.removeObserver(obs) }
     }
+    // the first-start tour waits until the setup splash is over, then opens once
+    val tourReady = vm.tourPending && !vm.setupSplash && !vm.splash && vm.dialog == null && vm.current !is Screen.FirstRun && !vm.qam
+    LaunchedEffect(tourReady) {
+        if (tourReady) {
+            kotlinx.coroutines.delay(700)
+            if (vm.tourPending && vm.dialog == null && !vm.setupSplash) vm.startTour()
+        }
+    }
+    // one-time tips: no artwork yet (after the covers had time to arrive), no emulator for a platform
+    val tipIdle = vm.dialog == null && vm.busy == null && vm.launching == null && !vm.tourPending && !vm.setupSplash && !vm.splash
+    LaunchedEffect(tipIdle, vm.emuChecked, vm.current, d.settings.tourDone, d.settings.tipArtDone, d.settings.tipEmuDone, vm.libraryEmpty()) {
+        if (!tipIdle) return@LaunchedEffect
+        kotlinx.coroutines.delay(3000)
+        vm.nextTip(false)?.let { vm.dialog = it; return@LaunchedEffect }
+        kotlinx.coroutines.delay(25000)
+        vm.nextTip(true)?.let { vm.dialog = it }
+    }
     val qamOpen: (() -> Unit)? = if (BuildConfig.QAM && d.settings.qam) ({ vm.toggleQam() }) else null
     HearthTheme(d) {
         val p = LocalPal.current

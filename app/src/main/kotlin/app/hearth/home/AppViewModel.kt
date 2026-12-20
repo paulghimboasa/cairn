@@ -69,6 +69,10 @@ sealed class Dlg {
     data class LaunchMethod(val game: GameEntry?, val systemId: String) : Dlg()
     /** A list to pick one entry from, like a drop-down. */
     data class Pick(val title: String, val options: List<String>, val selected: Int, val icons: List<List<String>>? = null, val onPick: (Int) -> Unit) : Dlg()
+    /** The first-start tour. The step is [AppViewModel.tourStep]. */
+    object Tour : Dlg()
+    /** A one-time tip. kind 0: no artwork yet. kind 1: no emulator for [systemId]. */
+    data class Tip(val kind: Int, val systemId: String = "") : Dlg()
     /** Shown when a start did not work: says what was tried and offers the next method. */
     data class LaunchHelp(val game: GameEntry, val message: String, val method: String) : Dlg()
 }
@@ -269,6 +273,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (reorderMode) { reorderMode = false; return true }
         val dlg = dialog
         if (dlg is Dlg.SetupSystem) { cancelSetup(dlg.systemId); return true }
+        if (dlg is Dlg.Tour && tourStep > 0) { tourStep -= 1; return true }
+        if (dlg is Dlg.Tip) { closeTip(dlg); return true }
         if (dlg != null) { dialog = null; return true }
         if (qam) {
             val c = qamCancel
@@ -708,6 +714,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 } || e.labels.any { it.lowercase() in labels }
             }.map { it.id }.toSet()
             apps = list.filter { it.pkg != ctx.packageName }
+            emuChecked = true
         }
     }
 
@@ -1500,8 +1507,55 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** True when the person imported or restored something during the setup, for its closing summary. */
     var importedInSetup by mutableStateOf(false)
 
+    // ---------- first-start tour and one-time tips ----------
+
+    var tourStep by mutableStateOf(0)
+    /** True after the setup until the tour has started (it waits for the splash to end). */
+    var tourPending by mutableStateOf(false)
+    /** True once the list of installed emulators was worked out, so the emulator tip never fires on an empty list. */
+    var emuChecked by mutableStateOf(false)
+
+    fun startTour() {
+        tourPending = false
+        tourStep = 0
+        set { it.copy(tourDone = true) }
+        dialog = Dlg.Tour
+    }
+
+    /** The one-time tip that is due, or null. Only on the home screens, with nothing else open. [artWaited]: the covers had time to arrive. */
+    fun nextTip(artWaited: Boolean): Dlg.Tip? {
+        val d = data.value
+        val s = d.settings
+        val idle = s.firstRunDone && s.tourDone && !tourPending && !setupSplash && !splash && dialog == null && !qam && busy == null && launching == null &&
+            (current is Screen.Platforms || current is Screen.Games)
+        if (!idle || libraryEmpty()) return null
+        val noKey = s.steamGridKey.isBlank() && s.gamesDbKey.isBlank() && s.igdbId.isBlank() && s.ssUser.isBlank() && s.scraper != 3
+        if (!s.tipArtDone && artWaited && noKey && d.meta.values.none { it.cover != null }) return Dlg.Tip(0)
+        if (!s.tipEmuDone && emuChecked) platformWithoutEmulator()?.let { return Dlg.Tip(1, it) }
+        return null
+    }
+
+    fun libraryEmpty(): Boolean = data.value.games.values.all { it.isEmpty() }
+
+    fun closeTip(t: Dlg.Tip) {
+        if (t.kind == 0) set { it.copy(tipArtDone = true) } else set { it.copy(tipEmuDone = true) }
+        dialog = null
+    }
+
+    /** The first platform that has games but whose emulator is not installed, or null. */
+    fun platformWithoutEmulator(): String? {
+        val d = data.value
+        for (sys in d.systems) {
+            val first = d.games[sys.id].orEmpty().firstOrNull() ?: continue
+            val e = emulatorFor(first) ?: continue
+            if (!isInstalled(e)) return sys.id
+        }
+        return null
+    }
+
     fun finishFirstRun() {
         setupSplash = data.value.settings.animations
+        tourPending = !data.value.settings.tourDone
         set { it.copy(firstRunDone = true, firstRunStep = 0) }
         stack = homeStack()
         viewModelScope.launch {

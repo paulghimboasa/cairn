@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5.12
+- First-start tour: four short cards after the setup (welcome, switching platform, opening a game, ready). With an empty library the last card explains how to add games and offers to create the folders.
+- Two one-time tips: "No artwork yet" (offers the Artwork settings) and "No emulator for a platform" (offers to install Cauldron or choose an emulator).
+- Settings, Updates and info: "Replay the tour".
+
 ## 0.1.5.11
 - Cauldron is now installed from its new repository, `robsretroroom/cauldron_emulator`.
 
