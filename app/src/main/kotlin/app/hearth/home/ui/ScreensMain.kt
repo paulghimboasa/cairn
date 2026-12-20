@@ -62,6 +62,7 @@ import app.hearth.home.AppInfo
 import app.hearth.home.AppViewModel
 import app.hearth.home.Catalog
 import app.hearth.home.Dlg
+import app.hearth.home.counted
 import app.hearth.home.GameEntry
 import app.hearth.home.LaunchEngine
 import app.hearth.home.LaunchKind
@@ -112,7 +113,7 @@ private fun ReorderScreen(vm: AppViewModel) {
                         Label((i + 1).toString(), Modifier.width(32.dp), 17, p.sub)
                         Column(Modifier.weight(1f)) {
                             Label(s.name, size = 19, weight = FontWeight.Medium)
-                            SubLabel(if (isHeld) "Picked up. Move it with up and down, A drops it" else (d.games[s.id].orEmpty().size.toString() + " games"), maxLines = 1)
+                            SubLabel(if (isHeld) "Picked up. Move it with up and down, A drops it" else (counted(d.games[s.id].orEmpty().size, "game")), maxLines = 1)
                         }
                         Label("▲", Modifier.clip(RoundedCornerShape(50)).clickable { vm.moveSystem(s.id, -1) }.padding(horizontal = 14.dp, vertical = 8.dp), 16, p.sub)
                         Label("▼", Modifier.clip(RoundedCornerShape(50)).clickable { vm.moveSystem(s.id, 1) }.padding(horizontal = 14.dp, vertical = 8.dp), 16, p.sub)
@@ -136,12 +137,12 @@ private fun PlatformsNormal(vm: AppViewModel) {
     val last = d.settings.lastGameId?.let { id -> vm.allVisible().find { it.id == id } }
     val tiles = buildList {
         if (last != null) add(Tile("__continue", "Continue", last.title + "  ·  " + (d.systems.find { it.id == last.systemId }?.name ?: ""), null, last))
-        if (rec.isNotEmpty() && d.settings.showRecent) add(Tile("__recent", "Recent", rec.size.toString() + " games", null))
-        if (fav.isNotEmpty() && d.settings.showFavorites) add(Tile("__fav", "Favorites", fav.size.toString() + " games", null))
+        if (rec.isNotEmpty() && d.settings.showRecent) add(Tile("__recent", "Recent", counted(rec.size, "game"), null))
+        if (fav.isNotEmpty() && d.settings.showFavorites) add(Tile("__fav", "Favorites", counted(fav.size, "game"), null))
         d.systems.forEach { s ->
             val emu = Catalog.all(d).find { it.id == s.emulatorId }
             val n = d.games[s.id].orEmpty().count { d.meta[it.id]?.hidden != true }
-            add(Tile(s.id, s.name, n.toString() + " games  ·  " + (emu?.name ?: "No emulator"), emu?.let { vm.isInstalled(it) }))
+            add(Tile(s.id, s.name, counted(n, "game") + "  ·  " + (emu?.name ?: "No emulator"), emu?.let { vm.isInstalled(it) }))
         }
     }
 
@@ -238,8 +239,8 @@ private fun PlatformsNormal(vm: AppViewModel) {
            }
           }
           // always the same place: centred, just above the bottom bar
-          Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp).tourTarget(vm, "add"), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
-              HButton({ vm.dialog = Dlg.AddSystem }, icon = Icons.addPlatform, label = "Add platform")
+          Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+              HButton({ vm.dialog = Dlg.AddSystem }, Modifier.tourTarget(vm, "add"), icon = Icons.addPlatform, label = "Add platform")
               if (d.systems.size > 1) HButton({ vm.reorderMode = true }, label = "Reorder")
           }
         }
@@ -771,7 +772,7 @@ fun SearchScreen(vm: AppViewModel) {
                 }
                 if (flat) {
                     val line = focused?.takeIf { f -> results.any { it.id == f.id } }?.let { f -> d.systems.find { it.id == f.systemId }?.name }
-                        ?: (results.size.toString() + " games")
+                        ?: (counted(results.size, "game"))
                     SubLabel(line, Modifier.padding(start = 12.dp, top = 6.dp), maxLines = 1)
                 }
             }
@@ -912,7 +913,7 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CheckLine("Emulator installed", emu != null && vm.isInstalled(emu), emu?.name ?: "Choose an emulator")
                     CheckLine("Folder can be read", folderOk, if (folderOk) sys.folder else "Check the folder and the All files access permission")
-                    CheckLine("Games found", games.isNotEmpty(), games.size.toString() + " games")
+                    CheckLine("Games found", games.isNotEmpty(), counted(games.size, "game"))
                     if (emu != null) {
                         val how = when (emu.kind) {
                             LaunchKind.DIRECT -> if (emu.verified) "Starts the game directly" else "Starts the game directly. Not verified on a device yet"

@@ -235,24 +235,32 @@ fun MainBar(
         val room = LocalScreenSize.current.width.value - 32f - (if (showApps) 52f else 0f) - 52f
         Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showApps) HButton(apps.onClick, icon = apps.icon)
-            HButton(search.onClick, icon = search.icon)
+            HButton(search.onClick, Modifier.tourTarget(vm, "search"), icon = search.icon)
             Spacer(Modifier.weight(1f))
-            HintItems(fitHints(hints, room), inert)
+            BarHints(vm, fitHints(hints, room), inert)
         }
     } else if (compact) {
         Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOfNotNull(if (showApps) apps else null, search, view).plus(more).forEach {
-                HButton(it.onClick, Modifier.weight(1f), icon = it.icon, label = it.label, stacked = true, size = 56.dp)
+                HButton(it.onClick, Modifier.weight(1f).tourTarget(vm, it.label.lowercase()), icon = it.icon, label = it.label, stacked = true, size = 56.dp)
             }
         }
     } else {
         val room = LocalScreenSize.current.width.value - 56f - (if (showApps) 114f else 0f) - (if (view != null) 52f else 0f) - 8f
         Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").height(56.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (showApps) HButton(apps.onClick, icon = apps.icon, label = apps.label)
+            if (showApps) HButton(apps.onClick, Modifier.tourTarget(vm, "apps"), icon = apps.icon, label = apps.label)
             if (view != null) HButton(view.onClick, icon = view.icon)
             Spacer(Modifier.weight(1f))
-            HintItems(fitHints(hints, room), inert)
+            BarHints(vm, fitHints(hints, room), inert)
         }
+    }
+}
+
+/** The controller hints of the bottom bar. The tour can ring them as one group; the space after the last one stays outside. */
+@Composable
+private fun BarHints(vm: AppViewModel, hints: List<Pair<String, String>>, inert: Set<String>) {
+    Row(Modifier.tourTarget(vm, "hints"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HintItems(hints, inert)
     }
 }
 

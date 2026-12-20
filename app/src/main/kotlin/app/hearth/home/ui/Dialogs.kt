@@ -105,7 +105,7 @@ fun DialogHost(vm: AppViewModel) {
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.fillMaxWidth(0.94f).widthIn(max = if (dlg is Dlg.Cover) 720.dp else 440.dp).heightIn(max = LocalScreenSize.current.height - 16.dp)
+            Modifier.fillMaxWidth(0.94f).widthIn(max = if (dlg is Dlg.Cover) 720.dp else if (dlg is Dlg.Licences) 640.dp else 440.dp).heightIn(max = LocalScreenSize.current.height - 16.dp)
                 .lift(24.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(p.surface).padding(20.dp)
                 .pointerInput(Unit) { detectTapGestures { } }
                 // keeps the controller inside the dialog
@@ -129,6 +129,7 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.SetupSystem -> SetupSystemDialog(vm, dlg.systemId)
                 is Dlg.Text -> TextDialog(vm, dlg.title, dlg.initial, dlg.secret, false) { dlg.onOk(it) }
                 is Dlg.Info -> InfoDialog(vm, dlg)
+                is Dlg.Licences -> LicencesDialog(vm)
                 is Dlg.Tour, is Dlg.Tip -> {}
                 is Dlg.EmuDetail -> EmuDetailDialog(vm, dlg.emulatorId)
                 is Dlg.LaunchMethod -> LaunchMethodDialog(vm, dlg)
@@ -272,11 +273,69 @@ private fun ConfirmDialog(vm: AppViewModel, c: Dlg.Confirm) {
 
 @Composable
 private fun InfoDialog(vm: AppViewModel, i: Dlg.Info) {
-    val fr = rememberAutoFocus()
-    DTitle(i.title)
-    Column(Modifier.heightIn(max = dlgMax(300.dp)).verticalScroll(rememberScrollState())) { SubLabel(i.body, size = 16, maxLines = 60) }
+    androidx.compose.runtime.key(i) { LongText(vm, i.title, listOf(i.body), 16, dlgMax(300.dp)) }
+}
+
+/** NOTICE.md and LICENSE, copied into the app when it is built. */
+@Composable
+private fun LicencesDialog(vm: AppViewModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val blocks = remember {
+        runCatching {
+            listOf("NOTICE.md", "LICENSE").flatMap { name ->
+                licenceParagraphs(ctx.assets.open("licences/$name").bufferedReader().use { it.readText() }) + ""
+            }.dropLast(1)
+        }.getOrElse { listOf("The licence texts could not be read. They are in the files NOTICE.md and LICENSE of the source code.") }
+    }
+    LongText(vm, "Licences", blocks, if (LocalCompact.current) 12 else 13, dlgMax(680.dp))
+}
+
+/**
+ * A title, a text of any length and Close. Only the text scrolls: by touch, or with D-pad up and down,
+ * which move it from the Close button, so the focus never has to leave that button.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun LongText(vm: AppViewModel, title: String, blocks: List<String>, size: Int, maxHeight: androidx.compose.ui.unit.Dp) {
+    val fr = remember { FocusRequester() }
+    // opened by touch, the Close button cannot take the focus until Android leaves touch mode; without it the D-pad would not scroll
+    val inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(80)
+        runCatching { inputMode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+        runCatching { fr.requestFocus() }
+    }
+    // every press adds a step and the list glides there, so a held button scrolls evenly
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val step = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
+    val steps = remember { kotlinx.coroutines.channels.Channel<Float>(kotlinx.coroutines.channels.Channel.UNLIMITED) }
+    LaunchedEffect(Unit) {
+        for (first in steps) {
+            var left = first
+            while (left != 0f) {
+                androidx.compose.runtime.withFrameNanos { }
+                while (true) left += steps.tryReceive().getOrNull() ?: break
+                val move = if (left > -2f && left < 2f) left else left * 0.35f
+                left = if (list.dispatchRawDelta(move) == 0f) 0f else left - move
+            }
+        }
+    }
+    DTitle(title)
+    LazyColumn(Modifier.fillMaxWidth().heightIn(max = maxHeight), state = list) {
+        itemsIndexed(blocks) { i, b -> SubLabel(b, Modifier.padding(bottom = if (i < blocks.lastIndex) 14.dp else 0.dp), size, Int.MAX_VALUE) }
+    }
     Spacer(Modifier.height(16.dp))
-    CButton("Close", { vm.dialog = null }, Modifier.focusRequester(fr), primary = true)
+    CButton(
+        "Close", { vm.dialog = null },
+        Modifier.focusRequester(fr).onPreviewKeyEvent { e ->
+            val up = e.key == androidx.compose.ui.input.key.Key.DirectionUp
+            val down = e.key == androidx.compose.ui.input.key.Key.DirectionDown
+            if (!up && !down) return@onPreviewKeyEvent false
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) steps.trySend(if (down) step else -step)
+            true
+        },
+        primary = true,
+    )
 }
 
 @Composable
@@ -499,7 +558,7 @@ private fun ReplacePlatformsDialog(vm: AppViewModel, dlg: Dlg.ReplacePlatforms) 
         items(systems.size) { i ->
             val s = systems[i]
             val n = d.games[s.id]?.size ?: 0
-            SettingRow(s.name, "$n games", if (s.id in picked) "☑" else "☐") { picked = if (s.id in picked) picked - s.id else picked + s.id }
+            SettingRow(s.name, app.hearth.home.counted(n, "game"), if (s.id in picked) "☑" else "☐") { picked = if (s.id in picked) picked - s.id else picked + s.id }
         }
     }
     Spacer(Modifier.height(10.dp))

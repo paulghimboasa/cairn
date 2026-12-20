@@ -2,7 +2,7 @@
 
 [![Latest release](https://img.shields.io/github/v/release/robsretroroom/hearth_frontend?include_prereleases&label=release)](../../releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/robsretroroom/hearth_frontend/build.yml?branch=main&label=build)](../../actions)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 ![Android 15+](https://img.shields.io/badge/Android-15%2B-3DDC84)
 
 A feature-rich, controller-first launcher and library for retro games on Android 15 and newer.
@@ -80,4 +80,4 @@ Bug reports, emulator reports and feature requests are welcome; please use the [
 
 ## License
 
-[MIT](LICENSE). Emulators and games are not part of Hearth and have their own licenses.
+[GPL-3.0](LICENSE). Versions up to 0.1.5.13 were released under the MIT license. Copyright and third-party notices are in [NOTICE.md](NOTICE.md). Emulators and games are not part of Hearth and have their own licenses.

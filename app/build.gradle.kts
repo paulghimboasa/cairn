@@ -5,6 +5,34 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+/** Puts NOTICE.md and LICENSE into the app, so the Licences pop-up always shows the texts of this repository. */
+abstract class CopyLicenceTexts : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val texts: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outDir: DirectoryProperty
+
+    @TaskAction
+    fun copyTexts() {
+        val dir = outDir.get().asFile.resolve("licences")
+        dir.deleteRecursively()
+        dir.mkdirs()
+        // a missing file stops the build: the app must not ship without its licence
+        texts.files.forEach { it.copyTo(dir.resolve(it.name)) }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val task = tasks.register<CopyLicenceTexts>("copyLicenceTexts" + variant.name.replaceFirstChar { it.uppercase() }) {
+            texts.from(rootProject.file("NOTICE.md"), rootProject.file("LICENSE"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(task, CopyLicenceTexts::outDir)
+    }
+}
+
 android {
     namespace = "app.hearth.home"
     compileSdk = 35
@@ -13,8 +41,8 @@ android {
         applicationId = "app.hearth.home"
         minSdk = 35
         targetSdk = 35
-        versionCode = (System.getenv("VERSION_CODE") ?: "23").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "0.1.5.13"
+        versionCode = (System.getenv("VERSION_CODE") ?: "24").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "0.1.5.14"
         // "owner/repo" of the GitHub repository that hosts the releases. The release workflow sets it.
         buildConfigField("String", "GITHUB_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: "OWNER/REPO"}\"")
     }

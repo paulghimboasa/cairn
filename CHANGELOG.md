@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.5.14
+- Hearth is now licensed under GPL-3.0, like Cauldron. Earlier versions stay under the MIT license.
+- Settings, Updates and info: new "Licences" row. It shows the copyright, the third-party notices and the full licence text, offline. Scroll by touch or with the D-pad.
+- Saving a SteamGridDB key now checks it right away and then fetches every missing cover, background, logo and wide picture on all platforms. Artwork you already have stays as it is. B stops the search, and if you close Hearth partway through, it carries on at the next start. With "Pick covers automatically" off, only the key is checked.
+- Tour: the frames now mark the buttons each card talks about and stay fully on the screen. They also work in Showcase and with "Simulate screen".
+- Long texts in pop-ups, such as Diagnostics, the scan report and game descriptions, scroll with the D-pad and are no longer cut off.
+- Settings, Updates and info: "Screen" now rounds the size, so a 16:9 handheld shows 830 x 467 instead of 829 x 466.
+- Counts read "1 game" instead of "1 games".
+
 ## 0.1.5.13
 - **Screen scaling is experimental in this version.** The layouts for other screen shapes are checked on paper only, not yet on every device. If something looks wrong, open Settings, Updates and info, note the "Screen" line and try "Simulate screen", then report it.
 - Layouts for every screen shape, shared with Cauldron: the scaling numbers now live in one small file (`ScaleSpec.kt`, spec 1) that both apps carry. Hearth and Cauldron size and lay out the same way on the same screen.

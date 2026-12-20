@@ -15,4 +15,4 @@ Thanks for helping. The most useful things are real-device reports.
 5. Launch commands become intents. Never run anything through a shell.
 6. Describe what you tested on a device in the pull request.
 
-Contributions are made under the project's [MIT license](LICENSE).
+Contributions are made under the project's [GPL-3.0 license](LICENSE).

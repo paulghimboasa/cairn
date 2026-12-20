@@ -194,6 +194,8 @@ data class Settings(
     val simScreen: Int = 0,
     /** Where the setup stopped, so it carries on there after a restart (for example when Hearth becomes the home app). */
     val firstRunStep: Int = 0,
+    /** The artwork search that a new SteamGridDB key starts is not finished yet: it carries on at the next start. */
+    val artPending: Boolean = false,
     val romRoot: String = "",
     val lastGameId: String? = null,
     val lastSystemId: String? = null,
@@ -201,6 +203,9 @@ data class Settings(
     /** Platforms the player removed. A rescan does not add them back. */
     val ignoredSystems: List<String> = emptyList(),
 )
+
+/** "1 game", "2 games". */
+fun counted(n: Int, one: String): String = "$n $one" + if (n == 1) "" else "s"
 
 @Serializable
 data class AppData(

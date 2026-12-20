@@ -113,6 +113,8 @@ fun fitHints(hints: List<Pair<String, String>>, room: Float): List<Pair<String, 
     return list
 }
 
+/** Marks a button that the tour can ring, for parts that do not know the view model (the hints and the search button). */
+val LocalTourMark = staticCompositionLocalOf<(String) -> Modifier> { { Modifier } }
 /** True when a controller is in use (a gamepad is connected, or a gamepad key was pressed). Decides hints and wording, not the layout. */
 val LocalController = staticCompositionLocalOf { false }
 /** The window size in layout units. */
@@ -446,15 +448,15 @@ fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) 
 fun HintItems(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) {
     val p = LocalPal.current
     hints.forEach { (k, v) ->
-        // one row per hint, centred, so the badge and its word share one centre line
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // one row per hint, centred, so the badge and its word share one centre line. The space to the next hint is outside the tour's ring
+        Row(Modifier.padding(end = if (v.isEmpty()) 10.dp else 12.dp).then(LocalTourMark.current("hint-$k")), verticalAlignment = Alignment.CenterVertically) {
             k.split("/").forEachIndexed { n, part ->
                 if (n > 0) Spacer(Modifier.width(4.dp))
                 HintKey(part, part in inert)
             }
             // a label starting with ~ is shown struck through
-            if (v.isEmpty()) Spacer(Modifier.width(10.dp)) else androidx.compose.material3.Text(
-                v.removePrefix("~"), Modifier.padding(start = 6.dp, end = 12.dp), color = p.sub, fontSize = 14.sp, maxLines = 1,
+            if (v.isNotEmpty()) androidx.compose.material3.Text(
+                v.removePrefix("~"), Modifier.padding(start = 6.dp), color = p.sub, fontSize = 14.sp, maxLines = 1,
                 textDecoration = if (v.startsWith("~")) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
                 style = androidx.compose.ui.text.TextStyle(
                     platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
@@ -498,7 +500,7 @@ fun Frame(
             if (!compact) { trailing() }
             if (!compact && onSearch != null) {
                 if (status) Spacer(Modifier.width(12.dp))
-                HButton(onSearch, icon = Icons.search)
+                HButton(onSearch, LocalTourMark.current("search"), icon = Icons.search)
             }
             if (status && (!upright() || headerCenter == null)) {
                 if (!upright()) Spacer(Modifier.width(16.dp))

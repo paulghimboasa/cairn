@@ -53,6 +53,18 @@ object Scrapers {
     object SteamGridDb : Scraper {
         override val name = "SteamGridDB"
         override fun needsKey() = true
+
+        /** Tries the key with a small search. False when it is refused. Throws [IOException] when SteamGridDB cannot be reached. */
+        fun accepts(key: String): Boolean {
+            if (key.any { it <= ' ' || it > '~' }) return false
+            return try {
+                Net.get("https://www.steamgriddb.com/api/v2/search/autocomplete/tetris", mapOf("Authorization" to "Bearer $key"))
+                true
+            } catch (e: IOException) {
+                if (e.message == "HTTP 401" || e.message == "HTTP 403") false else throw e
+            }
+        }
+
         override fun search(title: String, ratio: String, key: String): List<CoverCandidate> {
             if (key.isBlank()) throw IOException("No API key")
             val h = mapOf("Authorization" to "Bearer $key")

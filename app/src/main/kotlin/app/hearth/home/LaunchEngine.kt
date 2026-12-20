@@ -229,6 +229,10 @@ object LaunchEngine {
         return i
     }
 
+    /** Hearth only sets text, whole numbers and true or false. A value of another type gives back the default that was asked for. */
+    private fun extraText(ex: android.os.Bundle, k: String): String = ex.getString(k)
+        ?: if (ex.getInt(k, 0) == ex.getInt(k, 1)) ex.getInt(k, 0).toString() else ex.getBoolean(k).toString()
+
     fun describe(i: Intent): String = buildString {
         append("am start")
         val c = i.component
@@ -237,7 +241,7 @@ object LaunchEngine {
         i.dataString?.let { append(" -d ").append(it) }
         i.type?.let { append(" -t ").append(it) }
         val ex = i.extras
-        if (ex != null) for (k in ex.keySet()) append(" -e ").append(k).append(' ').append(ex.getString(k) ?: ex.get(k).toString())
+        if (ex != null) for (k in ex.keySet()) append(" -e ").append(k).append(' ').append(extraText(ex, k))
     }
 
     // ---------- reading and writing launch commands ----------

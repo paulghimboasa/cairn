@@ -413,7 +413,7 @@ private fun ShowcaseLandscape(
                             // the wide capsule of the game played last; without a wide picture the cover is shown blurred behind itself
                             val wide = fileOf(xm?.wide) ?: fileOf(xm?.hero)
                             val cover = vm.coverOf(x)
-                            Box(Modifier.height(rowH).aspectRatio(WIDE).lift(4.dp, shape).clip(shape).background(p.surface2).then(ring).then(tap)) {
+                            Box((if (on) Modifier.tourTarget(vm, "game") else Modifier).height(rowH).aspectRatio(WIDE).lift(4.dp, shape).clip(shape).background(p.surface2).then(ring).then(tap)) {
                                 when {
                                     wide != null -> AsyncImage(wide, x.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     cover != null -> {
@@ -426,7 +426,7 @@ private fun ShowcaseLandscape(
                                 if (xm?.favorite == true) FavStar(Modifier.align(Alignment.TopEnd).padding(10.dp), 20.dp)
                             }
                         } else {
-                            Box(Modifier.height(rowH).then(ring.clip(shape)).then(tap)) {
+                            Box((if (on) Modifier.tourTarget(vm, "game") else Modifier).height(rowH).then(ring.clip(shape)).then(tap)) {
                                 CoverArt(remember(x.id, xm?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.fillMaxHeight(), uniform = special)
                                 if (xm?.favorite == true) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp), 18.dp)
                             }
@@ -487,7 +487,7 @@ private fun ShowcasePortrait(
                     val x = games[page]
                     val off = ((pager.currentPage - page) + pager.currentPageOffsetFraction).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
                     Box(
-                        Modifier.graphicsLayer { val sc = 1f - 0.14f * off; scaleX = sc; scaleY = sc; alpha = 1f - 0.45f * off }
+                        (if (page == at) Modifier.tourTarget(vm, "game") else Modifier).graphicsLayer { val sc = 1f - 0.14f * off; scaleX = sc; scaleY = sc; alpha = 1f - 0.45f * off }
                             .clickable { if (page == at) vm.openGame(x) else onAt(page) },
                     ) {
                         CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(coverH))

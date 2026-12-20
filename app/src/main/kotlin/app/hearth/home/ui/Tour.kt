@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,7 +36,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import app.hearth.home.AppViewModel
@@ -129,6 +131,21 @@ private fun TourLibrary(systems: List<TourSystem>, demo: Boolean, sel: Int, show
 fun Modifier.tourTarget(vm: AppViewModel, key: String): Modifier =
     if (vm.dialog !is Dlg.Tour) this else this.onGloballyPositioned { vm.tourTargets[key] = it.boundsInRoot() }
 
+/**
+ * The rings around [rects]: [pad] wider on every side, less when two would touch, and never past the screen edge.
+ * [stroke] is the line width; half of it is drawn outside the ring.
+ */
+internal fun tourRings(rects: List<Rect>, pad: Float, stroke: Float, width: Float, height: Float): List<Rect> {
+    var p = pad
+    for (i in rects.indices) for (j in i + 1 until rects.size) {
+        val a = rects[i]
+        val b = rects[j]
+        val gap = maxOf(a.left - b.right, b.left - a.right, maxOf(a.top - b.bottom, b.top - a.bottom))
+        p = minOf(p, maxOf(0f, gap / 2 - stroke))
+    }
+    return rects.map { r -> Rect(maxOf(r.left - p, stroke), maxOf(r.top - p, stroke), minOf(r.right + p, width - stroke), minOf(r.bottom + p, height - stroke)) }
+}
+
 @Composable
 fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
     val d by vm.data.collectAsState()
@@ -149,32 +166,45 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
             }
         }
     }
+    // what each card talks about: with a controller the hints, by touch the buttons
+    val at = { key: String -> vm.tourTargets[key] }
     val keys = when (step) {
         1 -> listOf("tile")
-        2 -> listOf("add", "bar")
-        3 -> if (empty) emptyList() else listOf("game", "bar")
+        2 -> if (compact) listOf("add", "apps", "search", if (at("menu") != null) "menu" else "hint-Start")
+        else listOf("add", if (at("hint-Y") != null) "hint-Y" else "search", "hint-Start")
+        3 -> if (empty) emptyList() else if (compact) listOf("game") else listOf("game", "hints")
         else -> emptyList()
     }
-    val rects = keys.mapNotNull { vm.tourTargets[it] }
     val dens = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
+    // the targets are measured on the whole window; with a simulated screen the overlay starts further in
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(Unit) { detectTapGestures { } }) {
         val wPx = with(dens) { maxWidth.toPx() }
         val hPx = with(dens) { maxHeight.toPx() }
+        val marks = keys.mapNotNull { k ->
+            val r = at(k)?.translate(-origin) ?: return@mapNotNull null
+            // the last hint keeps 12 units of space after it
+            k to if (k == "hints") Rect(r.left, r.top, r.right - with(dens) { 12.dp.toPx() }, r.bottom) else r
+        }
+        val rects = marks.map { it.second }
+        val rings = tourRings(rects, with(dens) { 6.dp.toPx() }, with(dens) { 2.dp.toPx() }, wPx, hPx)
         Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
             drawRect(Color.Black.copy(alpha = 0.74f))
-            val pad = 6.dp.toPx()
-            val rad = CornerRadius(14.dp.toPx())
-            rects.forEach { r -> drawRoundRect(Color.Black, Offset(r.left - pad, r.top - pad), Size(r.width + 2 * pad, r.height + 2 * pad), rad, blendMode = BlendMode.Clear) }
-            rects.forEach { r -> drawRoundRect(p.accent, Offset(r.left - pad, r.top - pad), Size(r.width + 2 * pad, r.height + 2 * pad), rad, style = Stroke(2.dp.toPx())) }
+            val radii = marks.mapIndexed { i, m -> if (m.first == "tile" || m.first == "game") CornerRadius(14.dp.toPx()) else CornerRadius(rings[i].height / 2) }
+            rings.forEachIndexed { i, r -> drawRoundRect(Color.Black, r.topLeft, r.size, radii[i], blendMode = BlendMode.Clear) }
+            rings.forEachIndexed { i, r -> drawRoundRect(p.accent, r.topLeft, r.size, radii[i], style = Stroke(2.dp.toPx())) }
         }
         val cardW = minOf(360.dp, maxWidth - 24.dp)
         val cardWpx = with(dens) { cardW.toPx() }
         val edge = with(dens) { 12.dp.toPx() }
         val gapPx = with(dens) { 18.dp.toPx() }
-        // the card sits next to the smaller of the ringed elements, below it when that is in the upper half
-        val anchor = rects.minByOrNull { it.height }
+        // the card sits next to its main element, below it when that is in the upper half. For a game it sits above the bottom bar,
+        // and beside the game when there is room
+        val game = marks.firstOrNull { it.first == "game" }?.second
+        val anchor = if (game != null) at("bar")?.translate(-origin) else rects.firstOrNull()
         val place: Modifier = if (anchor == null) Modifier.align(Alignment.Center) else {
-            val x = (anchor.center.x - cardWpx / 2).coerceIn(edge, maxOf(edge, wPx - cardWpx - edge))
+            val beside = game != null && game.right + gapPx + cardWpx + edge <= wPx
+            val x = if (game != null && beside) game.right + gapPx else (anchor.center.x - cardWpx / 2).coerceIn(edge, maxOf(edge, wPx - cardWpx - edge))
             if (anchor.center.y < hPx / 2) Modifier.align(Alignment.TopStart).offset { IntOffset(x.toInt(), (anchor.bottom + gapPx).toInt()) }
             else Modifier.align(Alignment.BottomStart).offset { IntOffset(x.toInt(), -(hPx - anchor.top + gapPx).toInt()) }
         }
@@ -199,7 +229,7 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
                 1 -> {
                     DTitle("Your platforms")
                     SubLabel(
-                        if (empty || rects.isEmpty()) "Each platform you add is listed on this screen with its game count. Open one to see its games."
+                        if (empty || marks.isEmpty()) "Each platform you add is listed on this screen with its game count. Open one to see its games."
                         else "Each row is a platform with its game count. " + (if (compact) "Tap one" else "Press A on one") + " to open its games.",
                         size = 15, maxLines = 6,
                     )
@@ -207,7 +237,7 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
                 2 -> {
                     DTitle("Search and menu")
                     SubLabel(
-                        if (compact) "The buttons at the bottom open your apps, search every platform and the menu with Settings. Add platform sets up a new one."
+                        if (compact) "The marked buttons open your apps, search every platform and open the menu with Settings. Add platform sets up a new one."
                         else "Y searches every platform at once. Start opens the menu with Settings and the app switcher. Add platform sets up a new one.",
                         size = 15, maxLines = 6,
                     )

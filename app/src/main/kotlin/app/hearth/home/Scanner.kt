@@ -35,10 +35,10 @@ object Scanner {
             discCount[m3u.path] = discs.size.coerceAtLeast(1)
             if (sys.multiDisc) discs.forEach { exclude.add(File(m3u.parentFile, it).path) } else exclude.add(m3u.path)
         }
-        val cueStems = files.filter { it.extension.equals("cue", true) }.map { it.parent + "/" + it.nameWithoutExtension }.toSet()
+        val cueStems = files.filter { it.extension.equals("cue", true) }.map { it.parent.orEmpty() + "/" + it.nameWithoutExtension }.toSet()
         for (f in files) {
             val ext = f.extension.lowercase()
-            if ((ext == "bin" || ext == "img") && (f.parent + "/" + f.nameWithoutExtension) in cueStems) exclude.add(f.path)
+            if ((ext == "bin" || ext == "img") && (f.parent.orEmpty() + "/" + f.nameWithoutExtension) in cueStems) exclude.add(f.path)
         }
 
         return files.filter { it.path !in exclude }.map {

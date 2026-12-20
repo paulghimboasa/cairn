@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import app.hearth.home.Pad
 import app.hearth.home.Screen
+import kotlin.math.roundToInt
 import app.hearth.home.ThemeMode
 import app.hearth.home.Updater
 
@@ -403,7 +404,9 @@ internal fun keyRows(vm: AppViewModel, s: app.hearth.home.Settings): List<KeyRow
             vm.dialog = Dlg.Text(title, value, secret) { v -> vm.set { x -> save(x, v.trim()) } }
         }
     return listOf(
-        row("SteamGridDB key", "Free from steamgriddb.com", s.steamGridKey) { x, v -> x.copy(steamGridKey = v) },
+        KeyRow("SteamGridDB key", "Free from steamgriddb.com. Saving it fetches missing artwork", if (s.steamGridKey.isBlank()) "Not set" else "Set") {
+            vm.dialog = Dlg.Text("SteamGridDB key", s.steamGridKey, true) { v -> vm.saveSteamGridKey(v) }
+        },
         row("TheGamesDB key", "Free from thegamesdb.net. Also used for game details", s.gamesDbKey) { x, v -> x.copy(gamesDbKey = v) },
         row("IGDB client id", "Free Twitch developer application, dev.twitch.tv", s.igdbId, false) { x, v -> x.copy(igdbId = v) },
         row("IGDB client secret", "From the same Twitch application", s.igdbSecret) { x, v -> x.copy(igdbSecret = v) },
@@ -536,7 +539,7 @@ private fun AboutPage(vm: AppViewModel) {
                 2 -> "controller set to Off"
                 else -> if (vm.controller) "controller in use" + (if (dev != null) " ($dev)" else "") else "controller not detected"
             }
-            val screenInfo = sz.width.value.toInt().toString() + " x " + sz.height.value.toInt() + " units, " + (if (LocalCompact.current) "compact" else "wide") +
+            val screenInfo = sz.width.value.roundToInt().toString() + " x " + sz.height.value.roundToInt() + " units, " + (if (LocalCompact.current) "compact" else "wide") +
                 " layout" + (if (upright()) ", upright" else "") + " · " + ctl + " · spec " + ScaleSpec.VERSION
             SettingRow("Screen", screenInfo) { vm.dialog = Dlg.Info("Screen", screenInfo) }
         }
@@ -550,5 +553,12 @@ private fun AboutPage(vm: AppViewModel) {
         item { SettingRow("Diagnostics", "Emulators found, folders, permissions") { vm.dialog = Dlg.Info("Diagnostics", vm.diagnostics()) } }
         item { SectionTitle("About") }
         item { Note("Hearth is a launcher. It does not include any games, firmware or keys. Bring your own files.") }
+        item {
+            val row = remember { androidx.compose.ui.focus.FocusRequester() }
+            SettingRow("Licences", "The full licence text and notices", modifier = Modifier.focusRequester(row)) {
+                LastFocus.current = row // a tap does not focus the row, and closing the pop-up must come back here
+                vm.dialog = Dlg.Licences
+            }
+        }
     }
 }

@@ -132,6 +132,7 @@ fun AppRoot(vm: AppViewModel) {
             CompositionLocalProvider(
                 LocalDensity provides scaled, LocalCompact provides compact, LocalQamOpen provides qamOpen,
                 LocalUpright provides upright,
+                LocalTourMark provides androidx.compose.runtime.remember(vm) { { key: String -> Modifier.tourTarget(vm, key) } },
                 LocalController provides controller,
                 LocalScreenSize provides androidx.compose.ui.unit.DpSize(unitsW.dp, unitsH.dp),
                 androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides airSpec,
