@@ -392,10 +392,11 @@ private fun EmuDetailDialog(vm: AppViewModel, id: String) {
 private fun InstallEmulatorDialog(vm: AppViewModel, id: String) {
     val emu = vm.allEmulators().find { it.id == id }
     val repo = app.hearth.home.Installer.sources[id]?.repo
+    val prefix = app.hearth.home.Installer.sources[id]?.assetPrefix
     val fr = rememberAutoFocus()
     var state by remember { mutableStateOf<Result<app.hearth.home.EmuRelease>?>(null) }
     LaunchedEffect(id) {
-        if (repo != null) state = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { app.hearth.home.Installer.release(repo) } }
+        if (repo != null) state = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { app.hearth.home.Installer.release(repo, prefix) } }
     }
     if (emu == null || repo == null) { vm.dialog = null; return }
     DTitle("Install " + emu.name)

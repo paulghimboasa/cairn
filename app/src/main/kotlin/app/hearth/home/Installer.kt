@@ -12,7 +12,7 @@ import java.io.File
 import java.io.IOException
 
 /** Where an emulator can be got from. [repo] is its official GitHub repository, [play] its Google Play package. */
-data class EmuSource(val repo: String? = null, val play: String? = null)
+data class EmuSource(val repo: String? = null, val play: String? = null, /** Only assets whose file name starts with this are offered: a repository can hold APKs of an older name too. */ val assetPrefix: String? = null)
 
 data class ReleaseAsset(val name: String, val url: String, val size: Long)
 data class EmuRelease(val repo: String, val tag: String, val pageUrl: String, val assets: List<ReleaseAsset>)
@@ -34,7 +34,9 @@ object Installer {
         "winlator" to EmuSource(repo = "brunodev85/winlator"),
         "gamenative" to EmuSource(repo = "utkarshdalal/GameNative"),
         "peanuts" to EmuSource(repo = "igawa6/peanuts-native"),
-        "flint" to EmuSource(repo = "paulghimboasa/Flint"),
+        // Cauldron's releases live in the repository that still has Flint's name; the older Flint-*.apk files there are a different app
+        "cauldron" to EmuSource(repo = "paulghimboasa/Flint", assetPrefix = "Cauldron"),
+        "flint" to EmuSource(repo = "paulghimboasa/Flint", assetPrefix = "Flint"),
         "droiddeck" to EmuSource(repo = "Droid-Deck/DroidDeck"),
         "flycast" to EmuSource(repo = "flyinghead/flycast", play = "com.flycast.emulator"),
         "retroarch" to EmuSource(play = "com.retroarch.aarch64"),
@@ -46,7 +48,7 @@ object Installer {
     )
 
     /** The APK assets of the newest release that has any. Throws [IOException] when there is none or the repository is not an allowed one. */
-    fun release(repo: String): EmuRelease {
+    fun release(repo: String, assetPrefix: String? = null): EmuRelease {
         if (sources.values.none { it.repo == repo }) throw IOException("Not an allowed repository")
         val arr = Scrapers.parse(Net.get("https://api.github.com/repos/$repo/releases?per_page=8")).jsonArray
         val prefix = "https://github.com/$repo/releases/download/"
@@ -58,6 +60,7 @@ object Installer {
                 val name = ao["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                 val url = ao["browser_download_url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                 if (!name.endsWith(".apk", true) || !url.startsWith(prefix)) return@mapNotNull null
+                if (assetPrefix != null && !name.startsWith(assetPrefix, true)) return@mapNotNull null
                 ReleaseAsset(name, url, ao["size"]?.jsonPrimitive?.longOrNull ?: 0L)
             }
             if (assets.isEmpty()) continue

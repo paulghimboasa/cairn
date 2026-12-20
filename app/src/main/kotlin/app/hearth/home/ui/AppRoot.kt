@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -56,6 +58,16 @@ fun AppRoot(vm: AppViewModel) {
         (c as? android.app.Activity)?.window?.let { w ->
             if (d.settings.keepAwake) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+    }
+    // tells the Starting screen when another app has taken over the display (see AppViewModel.hostStopped)
+    val lifeOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifeOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) vm.hostStopped = true
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START) vm.hostStopped = false
+        }
+        lifeOwner.lifecycle.addObserver(obs)
+        onDispose { lifeOwner.lifecycle.removeObserver(obs) }
     }
     val qamOpen: (() -> Unit)? = if (BuildConfig.QAM && d.settings.qam) ({ vm.toggleQam() }) else null
     HearthTheme(d) {
@@ -179,12 +191,15 @@ private fun Overlays(vm: AppViewModel) {
         if (update != null && update.newer) vm.say("Version " + update.version + " is available. See Settings, Updates and info.")
     }
 
+    // The Starting screen is laid out exactly like the first picture of Cauldron's own Starting screen (solid background, same sizes,
+    // the same free room under the title where Cauldron shows its loading bar), so when Cauldron opens nothing seems to move.
     AnimatedVisibility(launching != null, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
-        Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.92f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Mark(64.dp)
                 Label("Starting", size = 14, color = p.sub)
                 Label(launching ?: "", size = 24, weight = FontWeight.SemiBold, maxLines = 2)
+                Spacer(Modifier.height(24.dp))
             }
         }
     }

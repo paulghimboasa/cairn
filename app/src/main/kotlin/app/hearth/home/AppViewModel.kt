@@ -11,6 +11,9 @@ import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -111,6 +114,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         finished = (listOf(title to ("Finished at " + at)) + finished).take(6)
     }
     var launching by mutableStateOf<String?>(null)
+    /** True while Hearth is not on screen (another app is in front). The Starting screen waits for it during a Cauldron handover. */
+    var hostStopped by mutableStateOf(false)
     var update by mutableStateOf<UpdateInfo?>(null)
     var apps by mutableStateOf<List<AppInfo>>(emptyList())
     var settingsPage by mutableStateOf(0)
@@ -163,6 +168,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!s.ratioMigrated) {
             // one time: every platform uses the 2:3 cover shape now (SteamGridDB's format)
             store.update { d -> d.copy(systems = d.systems.map { it.copy(artRatio = "2:3") }, settings = d.settings.copy(ratioMigrated = true)) }
+        }
+        // one time per start: Flint is now called Cauldron (a new app with its own package). Without the old app installed,
+        // platforms and games that used Flint switch to Cauldron, so nothing points at an emulator that is gone.
+        if (data.value.systems.any { it.emulatorId == "flint" } || data.value.meta.values.any { it.emulatorId == "flint" }) {
+            val flintThere = runCatching { ctx.packageManager.getPackageInfo("app.hearth.flint", 0) }.isSuccess
+            if (!flintThere) store.update { d ->
+                d.copy(
+                    systems = d.systems.map { if (it.emulatorId == "flint") it.copy(emulatorId = "cauldron") else it },
+                    meta = d.meta.mapValues { (_, m) -> if (m.emulatorId == "flint") m.copy(emulatorId = "cauldron") else m },
+                )
+            }
         }
         if (!s.firstRunDone) stack = listOf(Screen.FirstRun) else stack = homeStack()
         viewModelScope.launch {
@@ -563,12 +579,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val d = data.value
         val sys = d.systems.find { it.id == g.systemId } ?: return
         val emu = emulatorFor(g)
+        hostStopped = false
         launching = g.title
         launchedSystem = g.systemId
         viewModelScope.launch {
             if (d.settings.animations) delay(350)
             val res = withContext(Dispatchers.Default) {
                 LaunchEngine.launch(ctx, g, sys, Catalog.system(sys.catalogId ?: sys.id), emu, d.meta[g.id], variantId)
+            }
+            // Cauldron opens on the same picture: keep Hearth's Starting screen up until Hearth leaves the screen, so the
+            // two read as one. It never waits longer than 2.5 s, in case the other app is slow to come up.
+            if (res.ok && emu?.id == "cauldron" && d.settings.animations) {
+                withTimeoutOrNull(2500) { snapshotFlow { hostStopped }.first { it } }
             }
             launching = null
             store.update { cur ->

@@ -87,12 +87,18 @@ object LaunchEngine {
         }
     }
 
+    /** Cauldron opens on Hearth's own Starting picture, so the usual slide between two apps is switched off: one picture, no movement. */
+    private fun startQuietly(ctx: Context, i: Intent, pkg: String) {
+        if (pkg == "app.hearth.cauldron") ctx.startActivity(i, android.app.ActivityOptions.makeCustomAnimation(ctx, 0, 0).toBundle())
+        else ctx.startActivity(i)
+    }
+
     private fun runDirect(ctx: Context, spec: LaunchSpec, pkg: String, vars: Map<String, String>): LaunchResult {
         var command = ""
         try {
             val i = build(ctx, spec, pkg, vars, explicitActivity = true)
             command = describe(i)
-            ctx.startActivity(i)
+            startQuietly(ctx, i, pkg)
             return LaunchResult(true, "Started", command)
         } catch (e: ActivityNotFoundException) {
             // The activity name may differ in a fork. Ask Android which activity handles the intent.
