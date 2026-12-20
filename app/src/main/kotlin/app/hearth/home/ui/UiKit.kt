@@ -76,7 +76,7 @@ fun palette(mode: ThemeMode, accent: Int, systemDark: Boolean): Pal {
     return when (m) {
         ThemeMode.LIGHT -> {
             val a = androidx.compose.ui.graphics.lerp(base, Color.Black, 0.22f)
-            Pal(Color(0xFFF4F1EA), Color(0xFFFFFFFF), Color(0xFFDDD8CB), Color(0xFF1B1C1F), Color(0xFF6A6D74), Color(0x22000000), a, Color(0xFF1B1409), false, Color(0xFFDDD8CB), Color(0x00000000))
+            Pal(Color(0xFFF4F1EA), Color(0xFFFFFFFF), Color(0xFFDDD8CB), Color(0xFF1B1C1F), Color(0xFF4B4E55), Color(0x22000000), a, Color(0xFF1B1409), false, Color(0xFFDDD8CB), Color(0x00000000))
         }
         ThemeMode.AMOLED -> Pal(Color(0xFF000000), Color(0xFF0B0C0E), Color(0xFF16181C), Color(0xFFF2F3F5), Color(0xFF8D919A), Color(0x22FFFFFF), base, Color(0xFF101114), true, Color(0xFF16181C), Color(0x00FFFFFF))
         else -> Pal(Color(0xFF14161B), Color(0xFF1D2026), Color(0xFF2A2E36), Color(0xFFF2F3F5), Color(0xFF9AA0AA), Color(0x22FFFFFF), base, Color(0xFF101114), true, Color(0xFF2A2E36), Color(0x00FFFFFF))
