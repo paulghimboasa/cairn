@@ -527,6 +527,7 @@ private fun AboutPage(vm: AppViewModel) {
         }
         item { SectionTitle("Help") }
         item { SettingRow("Replay the tour", "The five-card introduction from the first start") { vm.startTour() } }
+        item { Note("Screen scaling is experimental. If something looks wrong on your device, check \"Simulate screen\" and report the screen size shown below.") }
         item {
             val sz = LocalScreenSize.current
             val dev = vm.controllerDevice

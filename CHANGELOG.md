@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.1.5.13
+- **Screen scaling is experimental in this version.** The layouts for other screen shapes are checked on paper only, not yet on every device. If something looks wrong, open Settings, Updates and info, note the "Screen" line and try "Simulate screen", then report it.
 - Layouts for every screen shape, shared with Cauldron: the scaling numbers now live in one small file (`ScaleSpec.kt`, spec 1) that both apps carry. Hearth and Cauldron size and lay out the same way on the same screen.
 - Small handhelds and the Retroid Pocket Classic: with a controller connected, the bottom bar has icon buttons for Apps and Search and the hints that fit; hints that do not fit are left out, least needed first. Platform tabs show L1 and R1, and the clock and battery stay in the header on screens held sideways.
 - Search with a controller always uses Hearth's own on-screen keys (30 units on narrow screens). On a screen held upright the results sit under the keys; on a very narrow results list the platform headings are replaced by one line under the list.
