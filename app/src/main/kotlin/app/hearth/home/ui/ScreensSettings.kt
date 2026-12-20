@@ -519,7 +519,7 @@ private fun AboutPage(vm: AppViewModel) {
     val u = vm.update
     Page {
         item { SectionTitle("Updates") }
-        item { SettingRow("Hearth " + BuildConfig.VERSION_NAME, "Updates come only from GitHub releases") { vm.checkUpdate() } }
+        item { SettingRow("Hearth " + BuildConfig.VERSION_NAME + " \"" + BuildConfig.UPDATE_NAME + "\"", "Updates come only from GitHub releases") { vm.checkUpdate() } }
         if (u != null && u.newer) item { SettingRow("Version " + u.version + " is available", "Downloaded and checked against its SHA-256 first", "Install") { vm.installUpdate() } }
         item { ToggleRow("Check automatically", null, s.autoUpdate) { v -> vm.set { x -> x.copy(autoUpdate = v) } } }
         item { ToggleRow("Include pre-releases", null, s.prerelease) { v -> vm.set { x -> x.copy(prerelease = v) } } }

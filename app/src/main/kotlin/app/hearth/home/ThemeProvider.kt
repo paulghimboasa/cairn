@@ -1,0 +1,116 @@
+package app.hearth.home
+
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.content.res.Configuration
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import app.hearth.home.ui.accentColors
+import app.hearth.home.ui.accentNames
+import app.hearth.home.ui.palette
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.util.Locale
+
+/** What Hearth shares with other apps: its theme, the accent colour and the button that confirms. Nothing else. */
+data class SharedLook(val theme: ThemeMode, val accent: Int, val swapped: Boolean)
+
+/** Keeps the shared look in a small file of its own, so [ThemeProvider] can answer without the rest of Hearth. */
+object ThemeShare {
+    private val json = Json { ignoreUnknownKeys = true }
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("shared-look", Context.MODE_PRIVATE)
+    private fun look(s: Settings) = SharedLook(s.theme, s.accent, s.nintendoLayout)
+
+    /** The address without the dark parameter: the one that changes are announced on. The debug build has its own. */
+    fun uri(ctx: Context): Uri = Uri.parse("content://" + ctx.packageName + ".theme/current")
+
+    fun announce(ctx: Context) = ctx.contentResolver.notifyChange(uri(ctx), null)
+
+    private fun saved(ctx: Context): SharedLook? {
+        val p = prefs(ctx)
+        val theme = ThemeMode.entries.find { it.name == p.getString("theme", null) } ?: return null
+        return SharedLook(theme, p.getInt("accent", 0), p.getBoolean("swapped", false))
+    }
+
+    /** The look right now. Right after an update Hearth may not have been opened yet: then it comes from the app's own data. */
+    fun read(ctx: Context): SharedLook = saved(ctx)
+        ?: look(runCatching { json.decodeFromString<AppData>(File(ctx.filesDir, "appdata.json").readText()) }.getOrElse { AppData() }.settings)
+
+    /** Follows the settings for as long as Hearth runs. A change is written first and announced after that, so nobody reads the old look. */
+    suspend fun follow(ctx: Context, data: Flow<AppData>) {
+        data.map { look(it.settings) }.distinctUntilChanged().collect { now ->
+            if (now == saved(ctx)) return@collect
+            prefs(ctx).edit().putString("theme", now.theme.name).putInt("accent", now.accent).putBoolean("swapped", now.swapped).commit()
+            announce(ctx)
+        }
+    }
+}
+
+/**
+ * Lets Cauldron and Ember follow Hearth's theme ("Match Hearth"). Read-only. Android starts it when an app asks, Hearth does not have to be open.
+ *
+ * content://app.hearth.home.theme/current?dark=1 gives one row, format 1. dark says whether the device is in dark mode, for the "Follow system" theme.
+ * Both apps depend on these columns: add new ones freely, but never rename or remove one without raising the format.
+ */
+class ThemeProvider : ContentProvider() {
+    private var night = false
+
+    private fun isNight(c: Configuration) = (c.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    override fun onCreate(): Boolean {
+        context?.let { night = isNight(it.resources.configuration) }
+        return true
+    }
+
+    /** Android switched between light and dark while Hearth was running. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val ctx = context ?: return
+        val now = isNight(newConfig)
+        if (now == night) return
+        night = now
+        if (ThemeShare.read(ctx).theme == ThemeMode.SYSTEM) ThemeShare.announce(ctx)
+    }
+
+    override fun query(uri: Uri, projection: Array<String>?, selection: String?, selectionArgs: Array<String>?, sortOrder: String?): Cursor? {
+        val ctx = context ?: return null
+        if (uri.path != "/current") return null
+        val dark = when (uri.getQueryParameter("dark")) { "1" -> true; "0" -> false; else -> isNight(ctx.resources.configuration) }
+        val look = ThemeShare.read(ctx)
+        val row = row(look, dark)
+        return MatrixCursor(row.map { it.first }.toTypedArray(), 1).apply {
+            addRow(row.map { it.second }.toTypedArray())
+            setNotificationUri(ctx.contentResolver, ThemeShare.uri(ctx))
+        }
+    }
+
+    private fun row(look: SharedLook, dark: Boolean): List<Pair<String, Any>> {
+        val p = palette(look.theme, look.accent, dark)
+        return listOf(
+            "format" to 1,
+            "mode" to look.theme.name.lowercase(Locale.ROOT),
+            "isDark" to if (p.dark) 1 else 0,
+            "accentName" to accentNames[look.accent.coerceIn(0, accentColors.lastIndex)],
+            "bg" to hex(p.bg), "surface" to hex(p.surface), "surface2" to hex(p.surface2),
+            "text" to hex(p.text), "sub" to hex(p.sub), "line" to hex(p.line),
+            "accent" to hex(p.accent), "onAccent" to hex(p.onAccent), "btn" to hex(p.btn),
+            // by key code: bottom = BUTTON_A confirms, right = BUTTON_B confirms
+            "confirm" to if (look.swapped) "right" else "bottom",
+        )
+    }
+
+    private fun hex(c: Color) = String.format(Locale.ROOT, "#%08X", c.toArgb())
+
+    override fun getType(uri: Uri): String? = if (uri.path == "/current") "vnd.android.cursor.item/vnd.hearth.theme" else null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<String>?): Int = 0
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<String>?): Int = 0
+}

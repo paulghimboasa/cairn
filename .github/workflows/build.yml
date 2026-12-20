@@ -65,7 +65,9 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           VERSION=$(grep -oP 'versionName = System.getenv\("VERSION_NAME"\) \?: "\K[^"]+' app/build.gradle.kts)
-          echo "version $VERSION"
+          NAME=$(grep -oP '^val updateName = "\K[^"]+' app/build.gradle.kts || true)
+          TITLE="Hearth $VERSION${NAME:+ \"$NAME\"}"
+          echo "version $VERSION, title $TITLE"
           if gh api "repos/$REPO/releases/tags/v$VERSION" > /dev/null 2>&1; then echo "v$VERSION already exists, left as it is"; exit 0; fi
           mkdir rel
           cp app/build/outputs/apk/standard/release/*.apk "rel/Hearth-$VERSION.apk"
@@ -82,7 +84,7 @@ jobs:
           } >> notes.md
           FLAGS="--latest"
           case "$VERSION" in *rc*|*beta*|*alpha*) FLAGS="--prerelease";; esac
-          gh release create "v$VERSION" "rel/Hearth-$VERSION.apk" "rel/Hearth-$VERSION.apk.sha256" "rel/Hearth-${VERSION}_QAM.apk" "rel/Hearth-${VERSION}_QAM.apk.sha256" --target "$GITHUB_SHA" $FLAGS --title "Hearth $VERSION" --notes-file notes.md
+          gh release create "v$VERSION" "rel/Hearth-$VERSION.apk" "rel/Hearth-$VERSION.apk.sha256" "rel/Hearth-${VERSION}_QAM.apk" "rel/Hearth-${VERSION}_QAM.apk.sha256" --target "$GITHUB_SHA" $FLAGS --title "$TITLE" --notes-file notes.md
 
       # A normal download link, so the APK does not have to be fetched from the Actions page.
       - name: Put the debug APK on a release

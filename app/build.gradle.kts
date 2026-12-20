@@ -5,6 +5,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// The name of the update, shared by Hearth, Cauldron and Ember. It stays the same for 0.2.1, 0.2.2 and so on; 0.3 gets a new one.
+// The build workflow reads it from this line for the release title.
+val updateName = "Kindling"
+
 /** Puts NOTICE.md and LICENSE into the app, so the Licences pop-up always shows the texts of this repository. */
 abstract class CopyLicenceTexts : DefaultTask() {
     @get:InputFiles
@@ -41,8 +45,9 @@ android {
         applicationId = "app.hearth.home"
         minSdk = 35
         targetSdk = 35
-        versionCode = (System.getenv("VERSION_CODE") ?: "24").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "0.1.5.14"
+        versionCode = (System.getenv("VERSION_CODE") ?: "25").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "0.2.0"
+        buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
         // "owner/repo" of the GitHub repository that hosts the releases. The release workflow sets it.
         buildConfigField("String", "GITHUB_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: "OWNER/REPO"}\"")
     }

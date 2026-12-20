@@ -200,6 +200,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         }
+        viewModelScope.launch(Dispatchers.IO) { ThemeShare.follow(ctx, data) }
         if (!s.firstRunDone) stack = listOf(Screen.FirstRun) else stack = homeStack()
         viewModelScope.launch {
             delay(if (s.animations) 900 else 0)

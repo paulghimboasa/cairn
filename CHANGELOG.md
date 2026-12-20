@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+**Kindling:** Hearth, Cauldron and Ember now share one look.
+- Cauldron and Ember can follow Hearth: change the theme, the accent colour or the confirm button in Hearth, and they change with it. Turn on "Match Hearth" in each of them. This needs Cauldron 0.2.0 and Ember 0.2.0.
+- Hearth only lets other apps read its colours and which button confirms. It works offline and Hearth does not have to be open.
+- The three apps now share the first two numbers of their version and the name of the update. Settings, Updates and info shows the name next to the version.
+
 ## 0.1.5.14
 - Hearth is now licensed under GPL-3.0, like Cauldron. Earlier versions stay under the MIT license.
 - Settings, Updates and info: new "Licences" row. It shows the copyright, the third-party notices and the full licence text, offline. Scroll by touch or with the D-pad.
