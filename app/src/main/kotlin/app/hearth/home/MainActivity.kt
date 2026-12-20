@@ -40,20 +40,42 @@ class MainActivity : ComponentActivity() {
         setContent { AppRoot(vm) }
     }
 
-    /** Controller awareness: a gamepad device is connected, now or later. Built-in buttons of a handheld count too. */
-    private fun hasGamepad(): Boolean = android.view.InputDevice.getDeviceIds().any { id ->
+    /**
+     * Controller awareness: the name of a connected device that is a gamepad, or that has a button A, or null. A handheld's
+     * built-in buttons count too, even when Android does not report them as a gamepad. Virtual devices never count.
+     */
+    private fun gamepadName(): String? = android.view.InputDevice.getDeviceIds().firstNotNullOfOrNull { id ->
         val d = android.view.InputDevice.getDevice(id)
-        d != null && !d.isVirtual && (d.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
+        if (d != null && !d.isVirtual &&
+            ((d.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD || d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)[0])
+        ) d.name else null
     }
 
     private fun watchControllers() {
-        vm.controller = hasGamepad()
+        val first = gamepadName()
+        vm.controller = first != null
+        vm.controllerDevice = first
         val im = getSystemService(android.content.Context.INPUT_SERVICE) as android.hardware.input.InputManager
         im.registerInputDeviceListener(object : android.hardware.input.InputManager.InputDeviceListener {
-            override fun onInputDeviceAdded(deviceId: Int) { vm.controller = hasGamepad() || vm.controller }
-            override fun onInputDeviceChanged(deviceId: Int) { vm.controller = hasGamepad() || vm.controller }
-            override fun onInputDeviceRemoved(deviceId: Int) { vm.controller = hasGamepad() }
+            override fun onInputDeviceAdded(deviceId: Int) { gamepadName()?.let { vm.controller = true; vm.controllerDevice = it } }
+            override fun onInputDeviceChanged(deviceId: Int) { gamepadName()?.let { vm.controller = true; vm.controllerDevice = it } }
+            override fun onInputDeviceRemoved(deviceId: Int) { val n = gamepadName(); vm.controller = n != null; vm.controllerDevice = n }
         }, null)
+    }
+
+    /**
+     * A key that only a controller sends switches the controller hints on: any key from a gamepad source, A, B, X, Y or Start from a
+     * real device, and the d-pad from a device that is not a typing keyboard (so a Bluetooth keyboard's arrow keys do not count).
+     */
+    private fun controllerFromKey(e: KeyEvent) {
+        val dev = e.device ?: return
+        if (dev.isVirtual) return
+        val gamepad = (e.source and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
+        val button = e.keyCode == KeyEvent.KEYCODE_BUTTON_A || e.keyCode == KeyEvent.KEYCODE_BUTTON_B || e.keyCode == KeyEvent.KEYCODE_BUTTON_X ||
+            e.keyCode == KeyEvent.KEYCODE_BUTTON_Y || e.keyCode == KeyEvent.KEYCODE_BUTTON_START
+        val dpad = (e.keyCode == KeyEvent.KEYCODE_DPAD_UP || e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+            e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) && dev.keyboardType != android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC
+        if (gamepad || button || dpad) { vm.controller = true; vm.controllerDevice = dev.name }
     }
 
     override fun onResume() {
@@ -86,7 +108,7 @@ class MainActivity : ComponentActivity() {
     )
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (!vm.controller && (e.source and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD) vm.controller = true
+        if (!vm.controller) controllerFromKey(e)
         // any button skips the setup splash; the release of that button is swallowed too, so B cannot also go back
         if (vm.setupSplash || System.currentTimeMillis() - vm.splashEndedAt < 500) {
             if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) vm.endSetupSplash()

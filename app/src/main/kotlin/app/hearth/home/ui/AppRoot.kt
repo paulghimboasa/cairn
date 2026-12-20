@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -89,7 +91,9 @@ fun AppRoot(vm: AppViewModel) {
     val qamOpen: (() -> Unit)? = if (BuildConfig.QAM && d.settings.qam) ({ vm.toggleQam() }) else null
     HearthTheme(d) {
         val p = LocalPal.current
-        BoxWithConstraints(Modifier.fillMaxSize().background(p.bg)) {
+        // a simulated screen shape (Settings, System) is drawn centred on black
+        val sim = SimScreens.units(d.settings.simScreen)
+        BoxWithConstraints(Modifier.fillMaxSize().background(if (sim != null) Color.Black else p.bg)) {
             val base = LocalDensity.current
             val heightPx = with(base) { maxHeight.toPx() }
             val widthPx = with(base) { maxWidth.toPx() }
@@ -97,14 +101,19 @@ fun AppRoot(vm: AppViewModel) {
             androidx.compose.runtime.LaunchedEffect(Unit) { Sounds.init(ctxSnd.applicationContext) }
             Sounds.enabled = d.settings.uiSounds
             Sounds.style = d.settings.uiSoundStyle.coerceIn(0, 2)
-            val factor = 0.9f // the former "Small"; the other sizes do not scale properly yet
             // One layout unit is a fixed share of the SHORT side (about 1/420), so text and buttons keep the same
             // physical size in portrait and landscape. The result stays close to the device's own density.
+            // The numbers live in ScaleSpec, which Cauldron shares.
             val shortDp = minOf(widthPx, heightPx) / base.density
-            val ratio = (shortDp / 420f).coerceIn(0.9f, 1.7f)
-            val pxPerUnit = base.density * ratio * factor
+            val ratio = (shortDp / ScaleSpec.REF_SHORT_DP).coerceIn(ScaleSpec.RATIO_MIN, ScaleSpec.RATIO_MAX)
+            // a simulated screen has its size set in units, and the unit size is chosen so that box fits the real screen
+            val pxPerUnit = if (sim != null) minOf(widthPx / sim.first, heightPx / sim.second) else base.density * ratio * ScaleSpec.FACTOR
+            val unitsW = sim?.first ?: (widthPx / pxPerUnit)
+            val unitsH = sim?.second ?: (heightPx / pxPerUnit)
             val scaled = Density(pxPerUnit, 1f)
-            val compact = widthPx / pxPerUnit < 640f
+            val compact = unitsW < ScaleSpec.COMPACT_BELOW
+            val upright = unitsH > unitsW * ScaleSpec.UPRIGHT_RATIO
+            val controller = when (d.settings.controllerMode) { 1 -> true; 2 -> false; else -> vm.controller }
             // Every scrolling list leaves a little air around the focused item, so its ring is never cut off by an edge or a bar.
             val margin = 12f * pxPerUnit
             val airSpec = androidx.compose.runtime.remember(margin) {
@@ -122,12 +131,14 @@ fun AppRoot(vm: AppViewModel) {
             }
             CompositionLocalProvider(
                 LocalDensity provides scaled, LocalCompact provides compact, LocalQamOpen provides qamOpen,
-                LocalController provides vm.controller,
-                LocalScreenSize provides androidx.compose.ui.unit.DpSize((widthPx / pxPerUnit).dp, (heightPx / pxPerUnit).dp),
+                LocalUpright provides upright,
+                LocalController provides controller,
+                LocalScreenSize provides androidx.compose.ui.unit.DpSize(unitsW.dp, unitsH.dp),
                 androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides airSpec,
             ) {
                 val canBack = (vm.stack.size > 1 || vm.settingsDetail) && vm.dialog == null
                 CompositionLocalProvider(LocalBack provides (if (canBack) ({ vm.back(); Unit }) else null)) {
+                val screen: @Composable () -> Unit = {
                 Box(Modifier.fillMaxSize()) {
                     Backdrop(d)
                     BackHandler(enabled = vm.canBack()) { vm.back() }
@@ -151,6 +162,15 @@ fun AppRoot(vm: AppViewModel) {
                     if (vm.setupSplash) SetupSplash(vm)
                     AnimatedVisibility(vm.splash, enter = fadeIn(), exit = fadeOut(tween(250))) { Splash() }
                 }
+                }
+                if (sim != null) {
+                    Box(Modifier.fillMaxSize()) {
+                        Box(Modifier.align(Alignment.Center).size(unitsW.dp, unitsH.dp).clipToBounds().background(p.bg)) { screen() }
+                        Box(Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(50)).background(p.accent).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                            Label("Simulating " + SimScreens.names[d.settings.simScreen.coerceIn(0, SimScreens.names.lastIndex)], size = 11, color = p.onAccent)
+                        }
+                    }
+                } else screen()
                 }
             }
         }

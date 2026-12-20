@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.5.13
+- Layouts for every screen shape, shared with Cauldron: the scaling numbers now live in one small file (`ScaleSpec.kt`, spec 1) that both apps carry. Hearth and Cauldron size and lay out the same way on the same screen.
+- Small handhelds and the Retroid Pocket Classic: with a controller connected, the bottom bar has icon buttons for Apps and Search and the hints that fit; hints that do not fit are left out, least needed first. Platform tabs show L1 and R1, and the clock and battery stay in the header on screens held sideways.
+- Search with a controller always uses Hearth's own on-screen keys (30 units on narrow screens). On a screen held upright the results sit under the keys; on a very narrow results list the platform headings are replaced by one line under the list.
+- Dialogs and rows: a row with a longer value puts it under the title when the row is narrow. Dialogs never grow taller than the screen, and side panels never wider than the screen allows.
+- Controller detection also recognises a handheld's built-in buttons that Android does not report as a gamepad. Settings, Controls has a new "Controller" setting (Auto, On, Off).
+- Settings, Updates and info: "Screen" shows the size in layout units, the layout, the controller (and which device switched it on) and the spec version. New "Simulate screen" shows Hearth as it looks on a 16:9 or 4:3 handheld, the Retroid Classic or a phone held upright.
+
 ## 0.1.5.12
 - First-start tour: five short cards drawn over the real screens, like Cauldron's tour. The screen is dimmed and an amber ring marks what each card explains: the platform list, Add platform and the bottom bar, then the first game of your first platform (the tour opens it for you). With an empty library the games step shows sample games marked Demo, SNES (4), GBA (2) and PSX (1), and L1 and R1 switch between them; the last card then explains how to add games and offers to create the folders.
 - Two one-time tips, shown as a small banner above the bottom bar: "Better covers and backgrounds" (offers the Artwork settings) and "No emulator for a platform" (offers to install Cauldron or choose an emulator).

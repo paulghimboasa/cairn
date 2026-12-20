@@ -188,6 +188,10 @@ data class Settings(
     /** The one-time tips: no artwork yet, no emulator for a platform. */
     val tipArtDone: Boolean = false,
     val tipEmuDone: Boolean = false,
+    /** Controller awareness: 0 follows what Hearth detects, 1 always on, 2 always off. It decides hints and wording, not the layout. */
+    val controllerMode: Int = 0,
+    /** A screen shape to try out on any device (see SimScreens): 0 is the real screen. */
+    val simScreen: Int = 0,
     /** Where the setup stopped, so it carries on there after a restart (for example when Hearth becomes the home app). */
     val firstRunStep: Int = 0,
     val romRoot: String = "",

@@ -159,7 +159,8 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
     val at = tabs.indexOfFirst { it.first == activeId }
     LaunchedEffect(at) { if (at >= 0) state.animateScrollToItem((at - 1).coerceAtLeast(0)) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (!compact) { HintKey("L1", false); Spacer(Modifier.width(4.dp)) }
+        val showKeys = !compact || LocalController.current
+        if (showKeys) { HintKey("L1", false); Spacer(Modifier.width(4.dp)) }
         // a LazyRow clips to its own bounds, and the focused tab grows 3% with a 2 dp ring: without room around the tabs the outer part of the ring is cut off
         LazyRow(Modifier.weight(1f, fill = false), state = state, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(tabs, key = { _, s -> s.first }) { _, tab ->
@@ -174,7 +175,7 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
                 }
             }
         }
-        if (!compact) { Spacer(Modifier.width(4.dp)); HintKey("R1", false) }
+        if (showKeys) { Spacer(Modifier.width(4.dp)); HintKey("R1", false) }
     }
 }
 
@@ -229,11 +230,14 @@ fun MainBar(
     val view = if (viewIcon != null && onView != null) BarAction("View", viewIcon, onView) else null
     val search = BarAction("Search", Icons.search) { vm.open(Screen.Search) }
     if (compact && LocalController.current) {
-        // a handheld with a small, almost square screen: the touch layout's sizes, but the controller hints
+        // a handheld with a small, almost square screen: icon buttons for Apps and Search, then the controller hints that fit
+        // (the menu and the view button sit behind Start)
+        val room = LocalScreenSize.current.width.value - 32f - (if (showApps) 52f else 0f) - 52f
         Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (showApps) HButton(apps.onClick, icon = apps.icon, label = apps.label)
+            if (showApps) HButton(apps.onClick, icon = apps.icon)
+            HButton(search.onClick, icon = search.icon)
             Spacer(Modifier.weight(1f))
-            HintItems(hints, inert)
+            HintItems(fitHints(hints, room), inert)
         }
     } else if (compact) {
         Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -242,11 +246,12 @@ fun MainBar(
             }
         }
     } else {
+        val room = LocalScreenSize.current.width.value - 56f - (if (showApps) 114f else 0f) - (if (view != null) 52f else 0f) - 8f
         Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").height(56.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showApps) HButton(apps.onClick, icon = apps.icon, label = apps.label)
             if (view != null) HButton(view.onClick, icon = view.icon)
             Spacer(Modifier.weight(1f))
-            HintItems(hints, inert)
+            HintItems(fitHints(hints, room), inert)
         }
     }
 }

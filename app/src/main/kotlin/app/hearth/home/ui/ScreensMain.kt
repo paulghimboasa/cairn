@@ -355,7 +355,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             if (!s.hidden && (special || sys != null)) PlatformTabs(vm, d.systems, s.systemId)
             else Label(title, size = 26, weight = FontWeight.SemiBold)
         },
-        status = !compact,
+        status = !upright(),
         hasTrailing = false,
         bar = {
             MainBar(vm, hints, emptySet(), if (cards) Icons.cards else if (grid) Icons.apps else Icons.list, { vm.cycleGameView() }, extras)
@@ -723,39 +723,66 @@ fun SearchScreen(vm: AppViewModel) {
     }
 
     val compact = LocalCompact.current
+    val controller = LocalController.current
+    val screen = LocalScreenSize.current
+    val pad = sidePad()
+    // without a controller a narrow screen uses the phone's own keyboard; with one, Hearth's on-screen keys
+    val touchSearch = compact && !controller
+    // a screen held upright puts the results under the keys, a sideways one beside them
+    val below = upright() && !touchSearch
+    // keys: 33 units from 800 units wide, else 30 with tighter gaps (the Retroid Classic and 4:3 handhelds)
+    val bigKeys = screen.width >= 800.dp
+    val keyDp = if (bigKeys) 33.dp else 30.dp
+    val keyGap = if (bigKeys) 3.dp else 2.dp
+    val keysW = keyDp * 10 + keyGap * 9
+    val coverShown = !touchSearch && !below && bigKeys
+    val resultsW = when {
+        touchSearch || below -> screen.width - 2 * pad
+        coverShown -> screen.width - 2 * pad - keysW - 112.dp - 48.dp
+        else -> screen.width - 2 * pad - keysW - 24.dp
+    }
+    // a narrow result list drops the platform headings: the platform of the focused result shows in one line under it
+    val flat = resultsW < 200.dp
     val field = remember { FocusRequester() }
     val results2 = @Composable { mod: Modifier ->
         if (vm.query.isBlank()) {
-            EmptyState("Search every platform", if (compact) "Type a title above." else "Pick letters on the left. Results show up here.")
+            EmptyState("Search every platform", if (touchSearch) "Type a title above." else if (below) "Pick letters above. Results show up here." else "Pick letters on the left. Results show up here.")
         } else if (results.isEmpty()) {
             EmptyState("Nothing found", "No game title contains \"" + vm.query + "\".")
         } else {
             val order = d.systems.map { it.id }
             val groups = results.groupBy { it.systemId }.toList().sortedBy { order.indexOf(it.first).let { i -> if (i < 0) 999 else i } }
-            LazyColumn(mod, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                groups.forEach { (sid, list) ->
-                    item(key = "h-$sid") { SectionTitle((d.systems.find { it.id == sid }?.name ?: sid) + "  ·  " + list.size) }
-                    itemsIndexed(list, key = { _, g -> g.id }) { _, g ->
-                        FocusBox({ vm.openGame(g) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { focused = g }, onLongClick = { vm.dialog = Dlg.GameMenu(g) }, contentAlignment = Alignment.CenterStart) {
-                            Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (compact) {
-                                    CoverArt(remember(d.meta[g.id]?.cover) { vm.coverOf(g) }, g.title, d.systems.find { it.id == g.systemId }?.artRatio ?: "3:4", Modifier.height(40.dp))
-                                    Spacer(Modifier.width(12.dp))
+            Column(mod) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    groups.forEach { (sid, list) ->
+                        if (!flat) item(key = "h-$sid") { SectionTitle((d.systems.find { it.id == sid }?.name ?: sid) + "  ·  " + list.size) }
+                        itemsIndexed(list, key = { _, g -> g.id }) { _, g ->
+                            FocusBox({ vm.openGame(g) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { focused = g }, onLongClick = { vm.dialog = Dlg.GameMenu(g) }, contentAlignment = Alignment.CenterStart) {
+                                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (touchSearch || below) {
+                                        CoverArt(remember(d.meta[g.id]?.cover) { vm.coverOf(g) }, g.title, d.systems.find { it.id == g.systemId }?.artRatio ?: "3:4", Modifier.height(40.dp))
+                                        Spacer(Modifier.width(12.dp))
+                                    }
+                                    Label(g.title, Modifier.weight(1f), 18)
                                 }
-                                Label(g.title, Modifier.weight(1f), 18)
                             }
                         }
                     }
+                }
+                if (flat) {
+                    val line = focused?.takeIf { f -> results.any { it.id == f.id } }?.let { f -> d.systems.find { it.id == f.systemId }?.name }
+                        ?: (results.size.toString() + " games")
+                    SubLabel(line, Modifier.padding(start = 12.dp, top = 6.dp), maxLines = 1)
                 }
             }
         }
     }
 
-    Frame("Search", if (compact) listOf("A" to "Play", "B" to "Back") else listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "B" to "Back", "L1" to "Shift", "Select" to "Clear")) {
-        if (compact) {
+    Frame("Search", if (touchSearch) listOf("A" to "Play", "B" to "Back") else listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "B" to "Back", "L1" to "Shift", "Select" to "Clear")) {
+        if (touchSearch) {
             // on a phone the system keyboard is the better tool
             LaunchedEffect(Unit) { delay(150); runCatching { field.requestFocus() } }
-            Column(Modifier.fillMaxSize().padding(horizontal = sidePad())) {
+            Column(Modifier.fillMaxSize().padding(horizontal = pad)) {
                 Box(Modifier.fillMaxWidth().lift(2.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 14.dp)) {
                     if (vm.query.isEmpty()) Label("Type a title", size = 18, color = p.sub)
                     androidx.compose.foundation.text.BasicTextField(
@@ -770,17 +797,17 @@ fun SearchScreen(vm: AppViewModel) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { results2(Modifier.fillMaxSize()) }
             }
         } else {
-            Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Column(Modifier.width(minOf(400.dp, (LocalScreenSize.current.width - 2 * sidePad() - 24.dp) * 0.42f))) {
+            val keyboard = @Composable {
+                Column(Modifier.width(keysW)) {
                     Box(Modifier.fillMaxWidth().lift(2.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface).padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Label(if (vm.query.isEmpty()) "Type a title" else vm.query, size = 18, color = if (vm.query.isEmpty()) p.sub else p.text, maxLines = 1)
                     }
                     Spacer(Modifier.height(6.dp))
-                    // a compact keyboard: six rows and a button row fit even on a short landscape screen
+                    // a compact keyboard: five rows and a button row fit even on a short landscape screen
                     keyRows.forEachIndexed { r, row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(bottom = 3.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(keyGap), modifier = Modifier.padding(bottom = keyGap)) {
                             row.forEachIndexed { c, ch ->
-                                HButton({ type(ch) }, (if (r == 0 && c == 0) Modifier.focusRequester(fr) else Modifier), glyph = ch.toString(), size = 33.dp)
+                                HButton({ type(ch) }, (if (r == 0 && c == 0) Modifier.focusRequester(fr) else Modifier), glyph = ch.toString(), size = keyDp)
                             }
                         }
                     }
@@ -792,18 +819,29 @@ fun SearchScreen(vm: AppViewModel) {
                         HButton({ vm.query = "" }, label = "Clear", size = 36.dp)
                     }
                 }
-                Box(Modifier.weight(1f).fillMaxHeight()) { results2(Modifier.fillMaxSize()) }
-                // only the cover of the highlighted result
-                val shown = focused?.takeIf { f -> results.any { it.id == f.id } }
-                if (shown != null) {
-                    Column(Modifier.width(112.dp).fillMaxHeight().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        CoverArt(
-                            remember(shown.id, d.meta[shown.id]?.cover) { vm.coverOf(shown) }, shown.title,
-                            d.systems.find { it.id == shown.systemId }?.artRatio ?: "3:4", Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Label(shown.title, size = 13, maxLines = 2, weight = FontWeight.Medium)
-                        SubLabel(d.systems.find { it.id == shown.systemId }?.name ?: "", maxLines = 1, size = 12)
+            }
+            if (below) {
+                Column(Modifier.fillMaxSize().padding(horizontal = pad), horizontalAlignment = Alignment.CenterHorizontally) {
+                    keyboard()
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.weight(1f).fillMaxWidth()) { results2(Modifier.fillMaxSize()) }
+                }
+            } else {
+                Row(Modifier.fillMaxSize().padding(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    keyboard()
+                    Box(Modifier.weight(1f).fillMaxHeight()) { results2(Modifier.fillMaxSize()) }
+                    // only the cover of the highlighted result, and only where there is room for it
+                    val shown = focused?.takeIf { f -> coverShown && results.any { it.id == f.id } }
+                    if (shown != null) {
+                        Column(Modifier.width(112.dp).fillMaxHeight().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            CoverArt(
+                                remember(shown.id, d.meta[shown.id]?.cover) { vm.coverOf(shown) }, shown.title,
+                                d.systems.find { it.id == shown.systemId }?.artRatio ?: "3:4", Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Label(shown.title, size = 13, maxLines = 2, weight = FontWeight.Medium)
+                            SubLabel(d.systems.find { it.id == shown.systemId }?.name ?: "", maxLines = 1, size = 12)
+                        }
                     }
                 }
             }

@@ -140,7 +140,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
         Backdrop(hero, 0) // the game page shows its picture sharp
         Frame(
             "", listOf("A" to "Play", "Y" to (if (m?.favorite == true) "~Favorite" else "Favorite"), "B" to "Back"),
-            headerCenter = { }, status = !compact, hasTrailing = false,
+            headerCenter = { }, status = !upright(), hasTrailing = false,
         ) {
             val fav = m?.favorite == true
             @Composable
@@ -308,7 +308,7 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
         Frame(
             title, hints,
             headerCenter = { PlatformTabs(vm, d.systems, s.systemId) },
-            status = !compact,
+            status = !upright(),
             hasTrailing = false,
             onSearch = { vm.open(Screen.Search) },
             bar = { MainBar(vm, hints, emptySet(), null, null, extras) },
@@ -323,7 +323,7 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
                 }
             } else if (g != null) {
                 val ratio = if (special) d.settings.favCoverShape else (sys?.artRatio ?: "2:3")
-                if (compact) ShowcasePortrait(vm, games, at, { idx = it }, ratio, lastGame?.id, fr)
+                if (upright()) ShowcasePortrait(vm, games, at, { idx = it }, ratio, lastGame?.id, fr)
                 else ShowcaseLandscape(vm, games, at, { idx = it }, ratio, lastGame?.id, special, fr)
             }
         }

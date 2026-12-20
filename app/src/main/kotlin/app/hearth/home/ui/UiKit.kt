@@ -88,6 +88,31 @@ val LocalAnim = staticCompositionLocalOf { true }
 
 /** True on narrow screens (a phone held upright). Layouts stack instead of sitting side by side. */
 val LocalCompact = staticCompositionLocalOf { false }
+/** True when the screen is clearly taller than wide (a phone held upright). Layouts made for that shape use this; [LocalCompact] decides the width-driven ones. */
+val LocalUpright = staticCompositionLocalOf { false }
+@Composable
+fun upright(): Boolean = LocalUpright.current
+
+/** Screen shapes that Settings can simulate on any device: name and size in layout units. Index 0 is the real screen. */
+object SimScreens {
+    val names = listOf("Real screen", "16:9 handheld, 830 x 467", "4:3 handheld, 623 x 467", "Retroid Classic, 536 x 467", "Phone upright, 467 x 1012")
+    private val sizes = listOf<Pair<Float, Float>?>(null, 830f to 467f, 623f to 467f, 536f to 467f, 467f to 1012f)
+    fun units(i: Int): Pair<Float, Float>? = sizes.getOrNull(i)
+}
+
+/** About how wide one hint is in layout units: the key badge plus its word. */
+private fun hintWidth(key: String, label: String): Float = (if (key.length > 2) 66f else 50f) + label.removePrefix("~").length * 7.5f + 12f
+
+/** Drops the least needed hints until the rest fit in [room] units. A and Start stay; Select, L1, R1, B, Y and X go first, in that order. */
+fun fitHints(hints: List<Pair<String, String>>, room: Float): List<Pair<String, String>> {
+    var list = hints
+    for (k in listOf("Select", "L1", "R1", "B", "Y", "X")) {
+        if (list.sumOf { hintWidth(it.first, it.second).toDouble() } <= room) break
+        list = list.filter { it.first != k }
+    }
+    return list
+}
+
 /** True when a controller is in use (a gamepad is connected, or a gamepad key was pressed). Decides hints and wording, not the layout. */
 val LocalController = staticCompositionLocalOf { false }
 /** The window size in layout units. */
@@ -258,15 +283,32 @@ fun SettingRow(
     onFocus: (() -> Unit)? = null, icon: List<String>? = null, onClick: () -> Unit,
 ) {
     FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = onFocus, contentAlignment = Alignment.CenterStart) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) { SvgIcon(icon, size = 22.dp, color = LocalPal.current.accent); Spacer(Modifier.width(14.dp)) }
-            Column(Modifier.weight(1f)) {
-                Label(title, size = 17)
-                if (sub != null) SubLabel(sub)
-            }
-            if (value != null) {
-                Spacer(Modifier.width(12.dp))
-                Label(value, size = 16, color = LocalPal.current.accent, maxLines = 1)
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // a longer value gets its own line under the title when the row itself is narrow, so the title keeps its room
+            val stack = value != null && value.length > 9 && maxWidth < ScaleSpec.STACK_ROW_BELOW.dp
+            if (stack) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (icon != null) { SvgIcon(icon, size = 22.dp, color = LocalPal.current.accent); Spacer(Modifier.width(14.dp)) }
+                        Column(Modifier.weight(1f)) {
+                            Label(title, size = 17)
+                            if (sub != null) SubLabel(sub)
+                        }
+                    }
+                    Label(value!!, Modifier.padding(top = 4.dp, start = if (icon != null) 36.dp else 0.dp), 16, LocalPal.current.accent, maxLines = 2)
+                }
+            } else {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (icon != null) { SvgIcon(icon, size = 22.dp, color = LocalPal.current.accent); Spacer(Modifier.width(14.dp)) }
+                    Column(Modifier.weight(1f)) {
+                        Label(title, size = 17)
+                        if (sub != null) SubLabel(sub)
+                    }
+                    if (value != null) {
+                        Spacer(Modifier.width(12.dp))
+                        Label(value, size = 16, color = LocalPal.current.accent, maxLines = 1)
+                    }
+                }
             }
         }
     }
@@ -393,8 +435,10 @@ fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) 
     val p = LocalPal.current
     val compact = LocalCompact.current
     if (compact && !LocalController.current) return  // a phone held upright is used by touch: the hint keys would only take space
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = if (compact) 16.dp else 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-        HintItems(hints, inert)
+    val side = if (compact) 16.dp else 28.dp
+    val room = LocalScreenSize.current.width.value - 2 * side.value
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+        HintItems(fitHints(hints, room), inert)
     }
 }
 
@@ -456,8 +500,8 @@ fun Frame(
                 if (status) Spacer(Modifier.width(12.dp))
                 HButton(onSearch, icon = Icons.search)
             }
-            if (status && (!compact || headerCenter == null)) {
-                if (!compact) Spacer(Modifier.width(16.dp))
+            if (status && (!upright() || headerCenter == null)) {
+                if (!upright()) Spacer(Modifier.width(16.dp))
                 StatusBar()
             }
         }

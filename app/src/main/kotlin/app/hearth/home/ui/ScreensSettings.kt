@@ -470,6 +470,12 @@ private fun ControlsPage(vm: AppViewModel) {
         item { SectionTitle("Buttons") }
         item {
             ChoiceRow(
+                "Controller", "Auto shows the button hints and says Press A when a controller is found. Switch it on or off if Hearth guesses wrong. It changes hints and wording, not the layout",
+                listOf("Auto", "On", "Off"), s.controllerMode.coerceIn(0, 2),
+            ) { i -> vm.set { x -> x.copy(controllerMode = i) } }
+        }
+        item {
+            ChoiceRow(
                 "Button layout", "Which button confirms. If the wrong one does, switch this or use Learn the confirm button.",
                 listOf("Standard: the button labeled A confirms", "Swapped: the button labeled B confirms"),
                 if (s.nintendoLayout) 1 else 0,
@@ -523,8 +529,21 @@ private fun AboutPage(vm: AppViewModel) {
         item { SettingRow("Replay the tour", "The five-card introduction from the first start") { vm.startTour() } }
         item {
             val sz = LocalScreenSize.current
-            val screenInfo = sz.width.value.toInt().toString() + " x " + sz.height.value.toInt() + " units, " + (if (LocalCompact.current) "compact" else "wide") + " layout, controller " + (if (LocalController.current) "in use" else "not detected")
+            val dev = vm.controllerDevice
+            val ctl = when (s.controllerMode) {
+                1 -> "controller set to On"
+                2 -> "controller set to Off"
+                else -> if (vm.controller) "controller in use" + (if (dev != null) " ($dev)" else "") else "controller not detected"
+            }
+            val screenInfo = sz.width.value.toInt().toString() + " x " + sz.height.value.toInt() + " units, " + (if (LocalCompact.current) "compact" else "wide") +
+                " layout" + (if (upright()) ", upright" else "") + " · " + ctl + " · spec " + ScaleSpec.VERSION
             SettingRow("Screen", screenInfo) { vm.dialog = Dlg.Info("Screen", screenInfo) }
+        }
+        item {
+            DropRow(
+                vm, "Simulate screen", "Shows Hearth as it looks on another screen shape, to check the layouts. Only the layout is simulated: sizes on the glass differ from a real device",
+                SimScreens.names, s.simScreen.coerceIn(0, SimScreens.names.lastIndex),
+            ) { i -> vm.set { x -> x.copy(simScreen = i) } }
         }
         item { SettingRow("Copy launch log", "For bug reports. Contains game titles and emulator names") { vm.copyLog() } }
         item { SettingRow("Diagnostics", "Emulators found, folders, permissions") { vm.dialog = Dlg.Info("Diagnostics", vm.diagnostics()) } }
