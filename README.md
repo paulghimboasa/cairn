@@ -25,7 +25,7 @@ Hearth starts your emulators and keeps your collection tidy. It contains no game
 
 Hearth needs **Android 15 or newer**. It is distributed only through GitHub; updates come from the Releases page of this repository.
 
-> Builds are currently signed with a debug key. If an update will not install, uninstall the old build first (your library data is in `Documents/Hearth` only if you made a backup).
+> Builds up to and including `v0.1.5.9_rc1` were signed with a temporary key. The first build signed with the permanent release key needs the old one uninstalled once (make a backup first); after that updates install normally.
 
 ## First steps
 
