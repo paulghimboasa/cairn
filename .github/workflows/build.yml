@@ -57,23 +57,6 @@ jobs:
             app/build/outputs/apk/qam/release/*.apk
           if-no-files-found: error
 
-      # One time only: the rolling latest-debug release is replaced below, so first keep the 0.1.0 build that is still on it as its own release.
-      - name: Keep the previous build as release 0.1.0
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          if gh api "repos/$REPO/releases/tags/v0.1.0" > /dev/null 2>&1; then echo "v0.1.0 already exists"; exit 0; fi
-          if ! gh api "repos/$REPO/releases/tags/latest-debug" > /dev/null 2>&1; then echo "no previous build to keep"; exit 0; fi
-          sha=$(gh api "repos/$REPO/releases/tags/latest-debug" --jq .target_commitish)
-          mkdir old
-          gh release download latest-debug -p Hearth.apk -D old
-          mv old/Hearth.apk old/Hearth-0.1.0.apk
-          (cd old && sha256sum Hearth-0.1.0.apk > Hearth-0.1.0.apk.sha256)
-          gh release create v0.1.0 old/Hearth-0.1.0.apk old/Hearth-0.1.0.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "Hearth 0.1.0" \
-            --notes "The first Hearth build, kept as its own release. The APK was built from commit ${sha::7}. Not signed with a release key, so uninstall other builds before installing."
-
       # A permanent release for every version number. An existing one is never touched, so older versions stay available.
       - name: Create the release for this version
         if: github.event_name != 'pull_request'
@@ -88,8 +71,18 @@ jobs:
           cp app/build/outputs/apk/standard/release/*.apk "rel/Hearth-$VERSION.apk"
           cp app/build/outputs/apk/qam/release/*.apk "rel/Hearth-${VERSION}_QAM.apk"
           (cd rel && sha256sum "Hearth-$VERSION.apk" > "Hearth-$VERSION.apk.sha256" && sha256sum "Hearth-${VERSION}_QAM.apk" > "Hearth-${VERSION}_QAM.apk.sha256")
-          gh release create "v$VERSION" "rel/Hearth-$VERSION.apk" "rel/Hearth-$VERSION.apk.sha256" "rel/Hearth-${VERSION}_QAM.apk" "rel/Hearth-${VERSION}_QAM.apk.sha256" --target "$GITHUB_SHA" --latest --title "Hearth $VERSION" \
-            --notes "Hearth $VERSION, built from commit ${GITHUB_SHA::7}. Hearth-$VERSION.apk is the standard edition. Hearth-${VERSION}_QAM.apk is the same app with the Quick Access Menu. Not signed with a release key, so uninstall the previous build before installing."
+          # Notes: the section of CHANGELOG.md for this version, then what the files are. A version with "rc", "beta" or "alpha" is a pre-release.
+          awk -v v="$VERSION" 'BEGIN{h="## " v} $0==h{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "See CHANGELOG.md." > notes.md
+          {
+            echo
+            echo "---"
+            echo "**Hearth-$VERSION.apk** is the standard edition. **Hearth-${VERSION}_QAM.apk** is the same app with the Quick Access Menu. Check a download against the matching \`.sha256\` file. Needs Android 15 or newer."
+            echo "Built from commit ${GITHUB_SHA::7}."
+          } >> notes.md
+          FLAGS="--latest"
+          case "$VERSION" in *rc*|*beta*|*alpha*) FLAGS="--prerelease";; esac
+          gh release create "v$VERSION" "rel/Hearth-$VERSION.apk" "rel/Hearth-$VERSION.apk.sha256" "rel/Hearth-${VERSION}_QAM.apk" "rel/Hearth-${VERSION}_QAM.apk.sha256" --target "$GITHUB_SHA" $FLAGS --title "Hearth $VERSION" --notes-file notes.md
 
       # A normal download link, so the APK does not have to be fetched from the Actions page.
       - name: Put the debug APK on a release
@@ -104,4 +97,4 @@ jobs:
           gh release delete latest-debug --cleanup-tag --yes || true
           gh release create latest-debug Hearth.apk Hearth_QAM.apk Hearth-debug.apk Hearth.sha256 \
             --prerelease --target "$GITHUB_SHA" --title "Latest debug build" \
-            --notes "Build of commit ${GITHUB_SHA::7}. Hearth.apk is the fast optimized build, use it. Hearth_QAM.apk is the same with the Quick Access Menu. Hearth-debug.apk is slow and only for debugging. Neither is signed with a release key, so uninstall the previous build before installing."
+            --notes "Rolling build of the latest commit (${GITHUB_SHA::7}), for testing. It can be unfinished. Use the numbered releases for everyday use. Hearth.apk is the optimized build, Hearth_QAM.apk adds the Quick Access Menu, Hearth-debug.apk is slow and only for debugging."

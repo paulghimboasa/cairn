@@ -1,9 +1,14 @@
 # Hearth
 
+[![Latest release](https://img.shields.io/github/v/release/robsretroroom/hearth_frontend?include_prereleases&label=release)](../../releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/robsretroroom/hearth_frontend/build.yml?branch=main&label=build)](../../actions)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Android 15+](https://img.shields.io/badge/Android-15%2B-3DDC84)
+
 A quiet, controller-first launcher and library for retro games on Android 15 and newer.
 Hearth starts your emulators and keeps your collection tidy. It contains no games, firmware or keys.
 
-> **Release candidate.** The current build is `v0.1.5.9_rc1`. Cauldron, RetroArch and a few other launches are tested; many others are written from the emulators' documentation and are marked "not verified" in the app. Please report what works and what does not.
+> **Early release.** Hearth is under active development. Cauldron, RetroArch and a few other launches are tested; many others are written from the emulators' documentation and are marked "not verified" in the app. Please report what works and what does not.
 
 ## What it does
 
@@ -25,7 +30,7 @@ Hearth starts your emulators and keeps your collection tidy. It contains no game
 
 Hearth needs **Android 15 or newer**. It is distributed only through GitHub; updates come from the Releases page of this repository.
 
-> Builds up to and including `v0.1.5.9_rc1` were signed with a temporary key. The first build signed with the permanent release key needs the old one uninstalled once (make a backup first); after that updates install normally.
+> Coming from a build older than 0.1.5.10? Make a backup in Settings and uninstall the old Hearth once. Those builds used a temporary signing key; from 0.1.5.10 on, updates install normally.
 
 ## First steps
 
@@ -71,7 +76,7 @@ app/src/main/kotlin/app/hearth/home/
 
 ## Contributing
 
-Bug reports and feature requests are welcome; please use the issue templates. For code changes, open an issue first so we can agree on the approach.
+Bug reports, emulator reports and feature requests are welcome; please use the [issue templates](../../issues/new/choose). See [CONTRIBUTING.md](CONTRIBUTING.md) before sending code, and [SECURITY.md](SECURITY.md) for security problems.
 
 ## License
 
