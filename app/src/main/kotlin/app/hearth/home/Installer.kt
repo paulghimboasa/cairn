@@ -35,8 +35,8 @@ object Installer {
         "gamenative" to EmuSource(repo = "utkarshdalal/GameNative"),
         "peanuts" to EmuSource(repo = "igawa6/peanuts-native"),
         // Cauldron's releases live in the repository that still has Flint's name; the older Flint-*.apk files there are a different app
-        "cauldron" to EmuSource(repo = "paulghimboasa/Flint", assetPrefix = "Cauldron"),
-        "flint" to EmuSource(repo = "paulghimboasa/Flint", assetPrefix = "Flint"),
+        "cauldron" to EmuSource(repo = "robsretroroom/Flint", assetPrefix = "Cauldron"),
+        "flint" to EmuSource(repo = "robsretroroom/Flint", assetPrefix = "Flint"),
         "droiddeck" to EmuSource(repo = "Droid-Deck/DroidDeck"),
         "flycast" to EmuSource(repo = "flyinghead/flycast", play = "com.flycast.emulator"),
         "retroarch" to EmuSource(play = "com.retroarch.aarch64"),
