@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
      * Controller awareness: the name of a connected device that is a gamepad, or that has a button A, or null. A handheld's
      * built-in buttons count too, even when Android does not report them as a gamepad. Virtual devices never count.
      */
-    private fun gamepadName(): String? = android.view.InputDevice.getDeviceIds().firstNotNullOfOrNull { id ->
+    private fun gamepadName(): String? = android.view.InputDevice.getDeviceIds().toList().firstNotNullOfOrNull { id ->
         val d = android.view.InputDevice.getDevice(id)
         if (d != null && !d.isVirtual &&
             ((d.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD || d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)[0])

@@ -737,9 +737,9 @@ fun SearchScreen(vm: AppViewModel) {
     val keysW = keyDp * 10 + keyGap * 9
     val coverShown = !touchSearch && !below && bigKeys
     val resultsW = when {
-        touchSearch || below -> screen.width - 2 * pad
-        coverShown -> screen.width - 2 * pad - keysW - 112.dp - 48.dp
-        else -> screen.width - 2 * pad - keysW - 24.dp
+        touchSearch || below -> screen.width - pad * 2
+        coverShown -> screen.width - pad * 2 - keysW - 112.dp - 48.dp
+        else -> screen.width - pad * 2 - keysW - 24.dp
     }
     // a narrow result list drops the platform headings: the platform of the focused result shows in one line under it
     val flat = resultsW < 200.dp
