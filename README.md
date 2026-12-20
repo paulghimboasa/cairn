@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Android 15+](https://img.shields.io/badge/Android-15%2B-3DDC84)
 
-A quiet, controller-first launcher and library for retro games on Android 15 and newer.
+A feature-rich, controller-first launcher and library for retro games on Android 15 and newer.
 Hearth starts your emulators and keeps your collection tidy. It contains no games, firmware or keys.
 
 > **Early release.** Hearth is under active development. Cauldron, RetroArch and a few other launches are tested; many others are written from the emulators' documentation and are marked "not verified" in the app. Please report what works and what does not.
