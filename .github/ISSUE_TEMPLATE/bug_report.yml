@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Hearth version and edition
+      placeholder: "v0.1.5.9_rc1, standard or QAM"
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: log
+    attributes:
+      label: Launch log
+      description: "A game that does not start: Settings, Updates and info, Copy launch log. Remove anything private."
+      render: text

@@ -1,0 +1,13 @@
+name: Feature request
+description: An idea or an emulator to support
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Hearth to do?
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: What is it for? (device, emulator, how you play)

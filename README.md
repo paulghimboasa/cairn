@@ -1,94 +1,80 @@
 # Hearth
 
-A quiet launcher for retro games on Android 15 and newer. Controller first, 16:9 first, any aspect ratio works.
-Hearth starts your emulators and keeps your library tidy. It contains no games, firmware or keys.
+A quiet, controller-first launcher and library for retro games on Android 15 and newer.
+Hearth starts your emulators and keeps your collection tidy. It contains no games, firmware or keys.
 
-**Status: first draft that has never been compiled.** It was written without access to the Android build
-tools. Expect the first GitHub Actions run to show a few compile errors. Fix them, or send the log to Claude.
+> **Release candidate.** The current build is `v0.1.5.9_rc1`. Cauldron, RetroArch and a few other launches are tested; many others are written from the emulators' documentation and are marked "not verified" in the app. Please report what works and what does not.
 
-## Get it building
+## What it does
 
-1. Create a GitHub repository and push this folder to it (the branch must be `main`).
-2. Open the **Actions** tab. The *Build* workflow runs on every push and uploads a debug APK.
-   If it fails, open the log. The first red line is usually the real error.
+- **One library for every platform.** Point Hearth at your ROM folder and it adds each platform folder it recognises (`snes`, `psx`, `switch` and so on). "Create a Hearth folder" makes the whole tree, including `Roms/bios`.
+- **Built for a handheld.** Everything works with a controller, on 16:9 first and any other aspect ratio too. Home, Showcase and list views, favorites, hidden games and collections.
+- **Artwork.** Covers, heroes and logos from SteamGridDB, TheGamesDB and other sources, with your own pictures as an override.
+- **Starts your emulators.** Launch commands become an Android intent, never a shell command. You can edit the command of every platform.
+- **Cauldron.** The companion emulator (a Lemuroid fork) starts with a seamless handover in Hearth's colours, and favorites and hidden games are shared between the two apps through small files in `Documents/Hearth`.
+- **PC and Android games.** GameNative, Winlator, DroidDeck, Peanuts Native and installed apps can sit beside your ROMs.
+- **Two editions.** *Standard*, and *QAM* with the Quick Access Menu for handhelds that need it (extra permissions: write settings, notification policy, Wi-Fi state).
+- **Backups.** One JSON file in `Documents/Hearth`; API keys are left out unless you turn that on.
 
-## Signing (needed once, for releases)
+## Install
 
-Android only installs an update when it is signed with the same key as the installed app.
-Create one key, keep it safe, and never commit it.
+1. Open the [Releases page](../../releases) and download `Hearth-<version>.apk` (standard) or `Hearth-<version>_QAM.apk`.
+2. Check the download against the `.sha256` file next to it.
+3. Allow installs from your browser or file manager when Android asks, then install.
+4. Follow the setup steps and grant **All files access** so Hearth can read your ROM folders.
 
-```bash
-keytool -genkeypair -v -keystore hearth.jks -alias hearth \
-  -keyalg RSA -keysize 4096 -validity 36500
-base64 -w0 hearth.jks > hearth.jks.base64      # on macOS: base64 -i hearth.jks
-```
+Hearth needs **Android 15 or newer**. It is distributed only through GitHub; updates come from the Releases page of this repository.
 
-In the repository go to **Settings, Secrets and variables, Actions** and add four secrets:
+> Builds are currently signed with a debug key. If an update will not install, uninstall the old build first (your library data is in `Documents/Hearth` only if you made a backup).
 
-| Secret | Value |
+## First steps
+
+1. Pick your ROM folder. Hearth adds every platform folder it recognises.
+2. Settings, Artwork: add a free API key for SteamGridDB or TheGamesDB.
+3. Optional: Settings, Controls, Home app, to start Hearth when you press Home. Shortcut-based launching (Peanuts Native, DroidDeck, Winlator) only works when Hearth is the home app.
+
+## Emulator support
+
+| Emulator | State |
 | --- | --- |
-| `KEYSTORE_BASE64` | contents of `hearth.jks.base64` |
-| `KEYSTORE_PASSWORD` | the keystore password |
-| `KEY_ALIAS` | `hearth` |
-| `KEY_PASSWORD` | the key password |
+| Cauldron | Supported. Companion app, started through its own intent. |
+| RetroArch | Launch command from the Pegasus documentation. Most likely to work. |
+| Azahar, Eden and similar | Found by app name and started with an intent Android resolves at launch. |
+| Every other emulator | Written from documentation and **not verified**. Marked as such in the app. |
+| Peanuts Native, DroidDeck, Winlator | Shortcut-based; Hearth must be the home app. |
+| GameNative | Games come from its frontend export folder. |
 
-Back up `hearth.jks` somewhere private. If you lose it, nobody can update an installed Hearth.
+RetroArch's private folder is not visible to Hearth, so it cannot warn about a missing core or BIOS.
 
-## Publishing a release
+When a game does not start: Settings, Updates and info, **Copy launch log**, and attach it to your bug report.
 
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
+## Privacy and safety
 
-The *Release* workflow builds a signed APK and publishes `Hearth-v0.1.0.apk` and
-`Hearth-v0.1.0.apk.sha256` on the GitHub Releases page. A tag with a dash (`v0.2.0-beta.1`) becomes a pre-release.
-Hearth is distributed only through GitHub. The in-app updater downloads the APK and compares its SHA-256 with the
-published one before it offers to install.
+- No account, no analytics, no tracking. The only network use is artwork lookups, update checks and emulator downloads you ask for.
+- Launch commands are parsed into intents. Nothing runs through a shell.
+- Launch profiles from the internet are never applied silently; Hearth shows what each one starts and asks first.
+- API keys stay in the app's private storage.
+- Hearth asks for broad permissions on purpose: *All files access* (read ROMs, write backups), *query all packages* (find installed emulators), and *install/delete packages* (install or remove emulators you choose). This is why it is not on Google Play.
 
-## First start on the device
+## Build it yourself
 
-1. Install the APK (allow installs from your browser or file manager when Android asks).
-2. Follow the four setup steps. Grant **All files access** so Hearth can read your ROM folders.
-3. Pick your ROM folder. Hearth adds every platform folder it recognises (`snes`, `psx`, `switch` and so on).
-4. In Settings, Artwork, add an API key for SteamGridDB or TheGamesDB.
-5. Optional: Settings, Controls, Home app, to start Hearth when you press Home. Shortcut based launching
-   (Peanuts Native, DroidDeck, Winlator) only works when Hearth is the home app.
+Open the folder in Android Studio, or let the GitHub Actions *Build* workflow do it (Gradle 8.10.2 is installed by the workflow; there is no wrapper). Pushing to `main` builds both editions and updates the `latest-debug` pre-release. A new version number creates a permanent release.
 
-## What is solid and what is not
-
-| Area | State |
-| --- | --- |
-| RetroArch launch | The command form comes from the Pegasus documentation. Most likely to work. |
-| Every other emulator | Written from memory and **not verified**. They are marked "not verified" in the app. |
-| Azahar Plus, Azahar RF, Eden | Found by app name, started through an intent that Android resolves at launch time. |
-| Peanuts Native | No documented external launch. Hearth tries a home screen shortcut that matches the game title, then a shortcut you teach it once per game, then just opens the app. |
-| GameNative | Games come from GameNative's frontend export: set the export folder as the PC platform's folder and scan. Files are read as `<Title>.<store>` with the game id inside. The launch action and `game_source` come from GameNative's source. The `app_id` extra name and the exact file content are not verified. Games can also be added by hand. |
-| DroidDeck, Winlator | Shortcut based. Hearth must be the home app. |
-| ScreenScraper | Not set up. It needs developer credentials. SteamGridDB and TheGamesDB work with a key. |
-| RetroArch cores and BIOS | Hearth cannot see RetroArch's private folder, so it cannot warn about a missing core. |
-
-When a game does not start: Settings, Updates and info, **Copy launch log**. The log shows the exact intent that Hearth
-sent, which is what you need to fix a launch command in the platform's *Launch command* editor.
-
-## Safety choices
-
-- Launch commands are parsed into an Android intent. Nothing is ever run through a shell.
-- Launch profiles from the internet are never applied silently. Hearth shows what each one starts and asks first.
-- API keys stay in the app's private storage and are left out of backups unless you turn that on.
-- Releases are signed with your key and published with a SHA-256 that the app checks.
-
-## Project layout
+To sign with your own key, add the secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` to the repository. Never commit a keystore.
 
 ```
 app/src/main/kotlin/app/hearth/home/
-  Models.kt  Catalog.kt  Store.kt      data, platform and emulator lists, saving
-  LaunchEngine.kt                      intents, command parser, shortcuts
-  Scanner.kt  Scrapers.kt  Importers.kt  Backup.kt  Updater.kt  Net.kt
-  MainActivity.kt  PinShortcutActivity.kt  InputBus.kt  AppViewModel.kt
-  ui/  UiKit.kt  Common.kt  ScreensMain.kt  ScreensSettings.kt  Dialogs.kt  AppRoot.kt
-.github/workflows/build.yml  release.yml
+  Models.kt  Catalog.kt  Store.kt        data, platform and emulator lists, saving
+  LaunchEngine.kt  Installer.kt          intents, command parser, emulator install
+  Scanner.kt  Scrapers.kt  Importers.kt  library and artwork
+  Backup.kt  SharedGames.kt  Updater.kt  backup, sharing with Cauldron, updates
+  ui/                                    Compose screens and UI kit
 ```
 
-Gradle 8.10.2 is installed by the workflow, so the repository has no Gradle wrapper.
-To build locally, install Android Studio and open the folder.
+## Contributing
+
+Bug reports and feature requests are welcome; please use the issue templates. For code changes, open an issue first so we can agree on the approach.
+
+## License
+
+[MIT](LICENSE). Emulators and games are not part of Hearth and have their own licenses.

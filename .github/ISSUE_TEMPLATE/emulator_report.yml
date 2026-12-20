@@ -1,0 +1,20 @@
+name: Emulator launch report
+description: Tell us whether an emulator starts games from Hearth
+labels: [emulator]
+body:
+  - type: input
+    id: emu
+    attributes:
+      label: Emulator and its version
+    validations: { required: true }
+  - type: dropdown
+    id: result
+    attributes:
+      label: Does a game start from Hearth?
+      options: ["Yes, works", "Starts, but with a problem", "No"]
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes:
+      label: Launch log and the command you used
+      render: text
