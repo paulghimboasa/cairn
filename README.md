@@ -75,6 +75,13 @@ app/src/main/kotlin/app/hearth/home/
   ui/                                    Compose screens and UI kit
 ```
 
+## Firelight
+
+This app uses Firelight, the design shared by Hearth, Cauldron, Ember and Wildfire. How every screen should look and
+behave is written down in [docs/FIRELIGHT.md](docs/FIRELIGHT.md); the shared building blocks (sizes, colours, focus,
+surfaces, hints and logos) are the Firelight kit in `app/src/main/kotlin/app/hearth/home/ui/firelight`. Both are the same in all four apps. Change them in
+Hearth first, then copy them unchanged to the others: the build checks this and fails when a copy differs.
+
 ## Contributing
 
 Bug reports, emulator reports and feature requests are welcome; please use the [issue templates](../../issues/new/choose). See [CONTRIBUTING.md](CONTRIBUTING.md) before sending code, and [SECURITY.md](SECURITY.md) for security problems.
