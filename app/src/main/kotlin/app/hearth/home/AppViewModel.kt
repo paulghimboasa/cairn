@@ -723,7 +723,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) {
             val pm = ctx.packageManager
             val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            val list = pm.queryIntentActivities(main, android.content.pm.PackageManager.ResolveInfoFlags.of(0))
+            val list = pm.activitiesFor(main)
                 .map { AppInfo(it.loadLabel(pm).toString(), it.activityInfo.packageName) }
                 .distinctBy { it.pkg }
                 .sortedBy { it.label.lowercase() }
@@ -731,7 +731,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val labels = list.map { it.label.lowercase() }.toSet()
             installedIds = Catalog.all(data.value).filter { e ->
                 e.packages.any { p ->
-                    p in pkgs || runCatching { pm.getPackageInfo(p, android.content.pm.PackageManager.PackageInfoFlags.of(0)) }.isSuccess
+                    p in pkgs || runCatching { pm.packageInfoOf(p) }.isSuccess
                 } || e.labels.any { it.lowercase() in labels }
             }.map { it.id }.toSet()
             apps = list.filter { it.pkg != ctx.packageName }
@@ -1610,7 +1610,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun isHome(): Boolean {
         val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        val r = ctx.packageManager.resolveActivity(i, android.content.pm.PackageManager.ResolveInfoFlags.of(android.content.pm.PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+        val r = ctx.packageManager.activityFor(i, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
         return r?.activityInfo?.packageName == ctx.packageName
     }
 

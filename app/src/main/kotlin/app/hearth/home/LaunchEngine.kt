@@ -22,11 +22,11 @@ object LaunchEngine {
     fun installedPackage(ctx: Context, emu: EmulatorDef): String? {
         val pm = ctx.packageManager
         emu.packages.firstOrNull {
-            runCatching { pm.getPackageInfo(it, PackageManager.PackageInfoFlags.of(0)) }.isSuccess
+            runCatching { pm.packageInfoOf(it) }.isSuccess
         }?.let { return it }
         if (emu.labels.isEmpty()) return null
         val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = pm.queryIntentActivities(main, PackageManager.ResolveInfoFlags.of(0))
+        val apps = pm.activitiesFor(main)
         return apps.firstOrNull { ri ->
             val label = ri.loadLabel(pm).toString()
             emu.labels.any { label.equals(it, ignoreCase = true) }
@@ -114,7 +114,7 @@ object LaunchEngine {
                 try {
                     val i2 = build(ctx, spec, pkg, vars, explicitActivity = false)
                     val hit = ctx.packageManager
-                        .queryIntentActivities(i2, PackageManager.ResolveInfoFlags.of(0))
+                        .activitiesFor(i2)
                         .firstOrNull { it.activityInfo.packageName == pkg }
                     if (hit != null) {
                         i2.setClassName(pkg, hit.activityInfo.name)

@@ -3,9 +3,9 @@
 [![Latest release](https://img.shields.io/github/v/release/robsretroroom/hearth_frontend?include_prereleases&label=release)](../../releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/robsretroroom/hearth_frontend/build.yml?branch=main&label=build)](../../actions)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
-![Android 15+](https://img.shields.io/badge/Android-15%2B-3DDC84)
+![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84)
 
-A feature-rich, controller-first launcher and library for retro games on Android 15 and newer.
+A feature-rich, controller-first launcher and library for retro games on Android 12 and newer.
 Hearth starts your emulators and keeps your collection tidy. It contains no games, firmware or keys.
 
 > **Early release.** Hearth is under active development. Cauldron, RetroArch and a few other launches are tested; many others are written from the emulators' documentation and are marked "not verified" in the app. Please report what works and what does not.
@@ -29,7 +29,7 @@ Hearth starts your emulators and keeps your collection tidy. It contains no game
 3. Allow installs from your browser or file manager when Android asks, then install.
 4. Follow the setup steps and grant **All files access** so Hearth can read your ROM folders.
 
-Hearth needs **Android 15 or newer**. It is distributed only through GitHub; updates come from the Releases page of this repository.
+Hearth needs **Android 12 or newer**. It is distributed only through GitHub; updates come from the Releases page of this repository.
 
 > Coming from a build older than 0.1.5.10? Make a backup in Settings and uninstall the old Hearth once. Those builds used a temporary signing key; from 0.1.5.10 on, updates install normally.
 

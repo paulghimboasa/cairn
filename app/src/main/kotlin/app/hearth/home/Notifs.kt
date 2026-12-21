@@ -83,7 +83,7 @@ object Notifs {
             val ex = n.extras
             val template = ex?.getString(Notification.EXTRA_TEMPLATE).orEmpty()
             if (template.contains("MediaStyle")) {
-                if (token == null) token = runCatching { ex?.getParcelable(Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java) }.getOrNull()
+                if (token == null) token = runCatching { ex?.let { androidx.core.os.BundleCompat.getParcelable(it, Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java) } }.getOrNull()
                 continue
             }
             if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) continue

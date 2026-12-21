@@ -43,13 +43,18 @@ android {
 
     defaultConfig {
         applicationId = "app.hearth.home"
-        minSdk = 35
+        minSdk = 31
         targetSdk = 35
         versionCode = (System.getenv("VERSION_CODE") ?: "26").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "0.2.1"
         buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
         // "owner/repo" of the GitHub repository that hosts the releases. The release workflow sets it.
         buildConfigField("String", "GITHUB_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: "OWNER/REPO"}\"")
+    }
+
+    // Hearth runs on Android 12 and newer: a call to anything newer stops the build instead of crashing on a device.
+    lint {
+        fatal += "NewApi"
     }
 
     // Two editions of the same app: "standard" has no Quick Access Menu, "qam" has it.
