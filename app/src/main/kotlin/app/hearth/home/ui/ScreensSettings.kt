@@ -105,7 +105,7 @@ fun SettingsScreen(vm: AppViewModel) {
                                 } else vm.settingsPage = idx
                             },
                         ) {
-                            Label(name, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), 17, if (!compact && idx == page) p.accent else p.text)
+                            Label(name, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), 17, if (!compact && idx == page) LocalPal.current.accent else LocalPal.current.text)
                         }
                     }
                 }

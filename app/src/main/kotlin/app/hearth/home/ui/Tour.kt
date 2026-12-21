@@ -101,7 +101,7 @@ private fun TourLibrary(systems: List<TourSystem>, demo: Boolean, sel: Int, show
             HintKey("L1", true)
             systems.forEachIndexed { i, sys ->
                 Box(Modifier.clip(RoundedCornerShape(50)).background(if (i == sel) p.line else androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 12.dp, vertical = 7.dp)) {
-                    Label(sys.name + " (" + sys.count + ")", size = 15, color = if (i == sel) p.text else p.sub, weight = if (i == sel) FontWeight.SemiBold else FontWeight.Normal)
+                    Label(sys.name + " (" + sys.count + ")", size = 15, color = if (i == sel) LocalPal.current.text else LocalPal.current.sub, weight = if (i == sel) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
             HintKey("R1", true)
@@ -117,7 +117,7 @@ private fun TourLibrary(systems: List<TourSystem>, demo: Boolean, sel: Int, show
                         if (g != null) {
                             val ring = if (focusFirst && i == 0) Modifier.border(2.dp, p.accent, RoundedCornerShape(10.dp)) else Modifier
                             Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(RoundedCornerShape(10.dp)).background(p.surface).then(ring), contentAlignment = Alignment.Center) {
-                                Label(g.take(1), size = 26, color = p.accent, weight = FontWeight.SemiBold)
+                                Label(g.take(1), size = 26, color = LocalPal.current.accent, weight = FontWeight.SemiBold)
                             }
                             SubLabel(g, size = 11, maxLines = 1)
                         } else Spacer(Modifier.fillMaxWidth().aspectRatio(0.8f))
@@ -210,11 +210,11 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
             else Modifier.align(Alignment.BottomStart).offset { IntOffset(x.toInt(), -(hPx - anchor.top + gapPx).toInt()) }
         }
         Column(
-            place.width(cardW).lift(24.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(p.surface).padding(16.dp).then(cardMod),
+            place.width(cardW).lift(24.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(p.solid).padding(16.dp).then(cardMod),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Label((step + 1).toString() + " OF " + TOUR_STEPS, size = 12, color = p.accent, weight = FontWeight.SemiBold)
+                Label((step + 1).toString() + " OF " + TOUR_STEPS, size = 12, color = LocalPal.current.accent, weight = FontWeight.SemiBold)
                 TourDots(step)
             }
             when (step) {
@@ -324,11 +324,11 @@ fun QamTourOverlay(vm: AppViewModel, cardMod: Modifier) {
             }
         }
         Column(
-            place.width(cardW).lift(24.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(p.surface).padding(16.dp).then(cardMod),
+            place.width(cardW).lift(24.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(p.solid).padding(16.dp).then(cardMod),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Label("MENU " + (step + 1) + " OF " + QAM_TOUR_STEPS, size = 12, color = p.accent, weight = FontWeight.SemiBold)
+                Label("MENU " + (step + 1) + " OF " + QAM_TOUR_STEPS, size = 12, color = LocalPal.current.accent, weight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     repeat(QAM_TOUR_STEPS) { i ->
                         Box(Modifier.height(6.dp).width(if (i == step) 20.dp else 6.dp).clip(RoundedCornerShape(50)).background(if (i == step) p.accent else p.line))

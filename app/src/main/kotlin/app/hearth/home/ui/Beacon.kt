@@ -170,7 +170,7 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
                     background = if (on) p.surface2 else Color.Transparent, elevate = false,
                     onLongClick = { if (!tab.first.startsWith("__")) vm.open(Screen.SystemEdit(tab.first)) },
                 ) {
-                    Label(tab.second, Modifier.align(Alignment.Center).padding(horizontal = 18.dp), 16, if (on) p.text else p.sub, if (on) FontWeight.SemiBold else FontWeight.Medium)
+                    Label(tab.second, Modifier.align(Alignment.Center).padding(horizontal = 18.dp), 16, if (on) LocalPal.current.text else LocalPal.current.sub, if (on) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }
         }
@@ -270,7 +270,7 @@ fun MetaColumns(items: List<Pair<String, String>>, size: Int = 16) {
     Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         items.forEach { (k, v) ->
             Column {
-                Label(k, size = 12, color = p.sub)
+                Label(k, size = 12, color = LocalPal.current.sub)
                 Label(v, size = size)
             }
         }
@@ -284,8 +284,8 @@ fun MetaLine(items: List<Pair<List<String>, String>>) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         items.forEach { (icon, v) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                SvgIcon(icon, size = 15.dp, color = p.sub, stroke = 1.8f)
-                Label(v, size = 14, color = p.sub)
+                SvgIcon(icon, size = 15.dp, color = LocalPal.current.sub, stroke = 1.8f)
+                Label(v, size = 14, color = LocalPal.current.sub)
             }
         }
     }

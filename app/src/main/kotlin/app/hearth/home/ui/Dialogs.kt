@@ -107,7 +107,7 @@ fun DialogHost(vm: AppViewModel) {
     ) {
         Column(
             Modifier.fillMaxWidth(0.94f).widthIn(max = if (dlg is Dlg.Cover) 720.dp else if (dlg is Dlg.Licences) 640.dp else 440.dp).heightIn(max = LocalScreenSize.current.height - 16.dp)
-                .lift(24.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(p.surface).padding(20.dp)
+                .lift(24.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(p.solid).padding(20.dp)
                 .pointerInput(Unit) { detectTapGestures { } }
                 // keeps the controller inside the dialog
                 .focusProperties { exit = { FocusRequester.Cancel } }

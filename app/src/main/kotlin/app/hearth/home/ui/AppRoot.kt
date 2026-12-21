@@ -153,6 +153,7 @@ fun AppRoot(vm: AppViewModel) {
                 val screen: @Composable () -> Unit = {
                 Box(Modifier.fillMaxSize()) {
                     Backdrop(d)
+                    FireWarmth()
                     BackHandler(enabled = vm.canBack()) { vm.back() }
                     Crossfade(vm.current, animationSpec = tween(if (d.settings.animations) 180 else 0), label = "screen") { s ->
                         ScreenSwitch(vm, s)

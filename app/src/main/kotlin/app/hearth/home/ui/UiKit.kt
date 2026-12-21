@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.unit.Dp
@@ -62,7 +63,37 @@ class Pal(
     val accent: Color, val onAccent: Color, val dark: Boolean,
     /** The one fill and edge of every secondary button, so circles, pills and hint keys all match. */
     val btn: Color, val btnEdge: Color,
+    /** Panels that must never be see-through: dialogs and tour cards. Firelight only; elsewhere the surface. */
+    val solid: Color = surface,
+    /** The Firelight palette this one was made from, in the Firelight alpha; null in the normal Hearth. */
+    val fire: app.hearth.home.ui.firelight.FirePal? = null,
 )
+
+/** True in the Firelight alpha (built with -Pfirelight=true). */
+val FIRELIGHT: Boolean = app.hearth.home.BuildConfig.FIRELIGHT
+
+/** Hearth's palette in Firelight's colours: warm, glass over the app's own screens, solid dialogs. */
+private fun firePalette(mode: ThemeMode, base: Color): Pal {
+    val f = app.hearth.home.ui.firelight.firePal(
+        when (mode) { ThemeMode.LIGHT -> app.hearth.home.ui.firelight.FireMode.Light; ThemeMode.AMOLED -> app.hearth.home.ui.firelight.FireMode.Amoled; else -> app.hearth.home.ui.firelight.FireMode.Dark },
+        if (mode == ThemeMode.LIGHT) androidx.compose.ui.graphics.lerp(base, Color.Black, 0.22f) else base,
+    )
+    val raised = when (f.mode) {
+        app.hearth.home.ui.firelight.FireMode.Light -> Color(0xFFE8DCCF)
+        app.hearth.home.ui.firelight.FireMode.Amoled -> Color(0xFF1E1410)
+        else -> Color(0xFF3A2418)
+    }
+    return Pal(f.bg, f.glass, raised, f.text, f.sub, f.line, f.accent, f.onAccent, f.isDark, f.glass, f.line, solid = f.solid, fire = f)
+}
+
+/**
+ * The palette inside a focused item in the Firelight alpha: its text turns dark on the cream fill (light on the dark fill
+ * of the Light theme). FocusBox hands it to its content, so whatever reads LocalPal there stays readable.
+ */
+fun Pal.onFocus(): Pal {
+    val f = fire ?: return this
+    return Pal(bg, surface, surface2, f.onFocus, f.onFocusSub, line, f.onFocusAccent, onAccent, f.mode == app.hearth.home.ui.firelight.FireMode.Light, btn, btnEdge, solid, f)
+}
 
 val accentNames = listOf("Amber", "Mint", "Blue", "Violet", "Pink", "Red", "Orange", "Yellow", "Lime", "Cyan", "Grey")
 val accentColors = listOf(
@@ -73,6 +104,7 @@ val accentColors = listOf(
 fun palette(mode: ThemeMode, accent: Int, systemDark: Boolean): Pal {
     val m = if (mode == ThemeMode.SYSTEM) (if (systemDark) ThemeMode.DARK else ThemeMode.LIGHT) else mode
     val base = accentColors[accent.coerceIn(0, accentColors.size - 1)]
+    if (FIRELIGHT) return firePalette(m, base)
     return when (m) {
         ThemeMode.LIGHT -> {
             val a = androidx.compose.ui.graphics.lerp(base, Color.Black, 0.22f)
@@ -140,9 +172,12 @@ fun Label(
     text: String, modifier: Modifier = Modifier, size: Int = 16, color: Color? = null,
     weight: FontWeight = FontWeight.Normal, maxLines: Int = 1,
 ) {
+    // Firelight: big titles in the serif
+    val serif = LocalPal.current.fire != null && size >= 22 && weight >= FontWeight.SemiBold
     Text(
         text, modifier = modifier, color = color ?: LocalPal.current.text, fontSize = size.sp, fontWeight = weight,
         maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        fontFamily = if (serif) app.hearth.home.ui.firelight.LocalFireSerif.current else null,
     )
 }
 
@@ -154,6 +189,8 @@ fun SubLabel(text: String, modifier: Modifier = Modifier, size: Int = 14, maxLin
 @Composable
 fun Modifier.lift(elevation: Dp, shape: Shape, tint: Color = Color.Black): Modifier {
     if (elevation <= 0.dp) return this
+    // Firelight: glass shows a shadow under it as a dark smudge, so only the focus glow (an accent shadow) is drawn
+    if (LocalPal.current.fire != null && tint == Color.Black) return this
     val e = if (LocalPal.current.dark) elevation * 1.6f else elevation
     return this.shadow(e, shape, clip = false, ambientColor = tint, spotColor = tint)
 }
@@ -203,8 +240,14 @@ fun FocusBox(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .lift(elev, shape, if (focused && elevate) p.accent.copy(alpha = 0.45f) else Color.Black)
             .clip(shape)
-            .background(if (plain) Color.Transparent else if (focused && !keepFill) p.surface2 else rest, shape)
-            .then(if (plain) Modifier else if (focused) Modifier.border(2.dp, if (keepFill) p.text else p.accent, shape) else if (edge != null) Modifier.border(1.dp, edge, shape) else Modifier)
+            .background(if (plain) Color.Transparent else if (focused && !keepFill) (p.fire?.focusFill ?: p.surface2) else rest, shape)
+            .then(
+                if (plain) Modifier
+                // Firelight: the cream fill, a thin ring and the glow (the accent shadow of lift)
+                else if (focused && p.fire != null) Modifier.border(if (keepFill) 2.dp else 1.dp, if (keepFill) p.fire.focusFill else p.fire.ring, shape)
+                else if (focused) Modifier.border(2.dp, if (keepFill) p.text else p.accent, shape)
+                else if (edge != null) Modifier.border(1.dp, edge, shape) else Modifier,
+            )
             .focusRequester(own)
             .onFocusChanged {
                 focused = it.isFocused
@@ -213,8 +256,10 @@ fun FocusBox(
             // no indication: FocusBox draws its own focus, and the default one laid a dark rectangle over the whole focused row
             .combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = { app.hearth.home.Sounds.select(); onClick() }, onLongClick = onLongClick),
         contentAlignment = contentAlignment,
-        content = content,
-    )
+    ) {
+        // Firelight: on the cream fill the content reads a dark palette
+        if (focused && !plain && !keepFill && p.fire != null) CompositionLocalProvider(LocalPal provides p.onFocus()) { content() } else content()
+    }
 }
 
 enum class BtnKind { Normal, Primary, Danger }
@@ -260,10 +305,11 @@ fun HButton(
         if (enabled) onClick else ({}), modifier.then(sizeMod).then(if (enabled) Modifier else Modifier.alpha(0.4f)), RoundedCornerShape(50), background = fill, onFocus = onFocus, onLongClick = onLongClick,
         edge = null,
     ) {
+        val fg = if (kind == BtnKind.Normal) LocalPal.current.text else fg
         if (stacked) {
             Column(Modifier.align(Alignment.Center).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (icon != null) SvgIcon(icon, color = fg)
-                if (label != null) Label(label, size = 12, color = p.sub)
+                if (label != null) Label(label, size = 12, color = LocalPal.current.sub)
             }
         } else {
             Row(
@@ -415,12 +461,12 @@ internal fun HintKey(key: String, inert: Boolean) {
     val size = Modifier.heightIn(min = 40.dp).widthIn(min = 40.dp)
     if (act != null) {
         // focusable, so the accent outline shows when the D-pad reaches it
-        FocusBox(act, size, shape, background = p.btn) {
-            HintGlyph(key, Modifier.align(Alignment.Center).padding(horizontal = 8.dp), p.text)
+        FocusBox(act, size, shape, background = p.fire?.hintKey ?: p.btn) {
+            HintGlyph(key, Modifier.align(Alignment.Center).padding(horizontal = 8.dp), if (p.fire != null) p.fire.onHintKey else p.text)
         }
     } else {
-        Box(size.lift(3.dp, shape).clip(shape).background(p.btn).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-            HintGlyph(key, Modifier, p.text)
+        Box(size.lift(3.dp, shape).clip(shape).background(p.fire?.hintKey ?: p.btn).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            HintGlyph(key, Modifier, if (p.fire != null) p.fire.onHintKey else p.text)
         }
     }
 }
@@ -444,7 +490,7 @@ fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) 
     if (compact && !LocalController.current) return  // a phone held upright is used by touch: the hint keys would only take space
     val side = if (compact) 16.dp else 28.dp
     val room = LocalScreenSize.current.width.value - 2 * side.value
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+    Row(Modifier.fillMaxWidth().fireBar().height(56.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
         HintItems(fitHints(hints, room), inert)
     }
 }
@@ -535,4 +581,32 @@ fun favColor(): Color = if (LocalPal.current.dark) Color(0xFFF2D14B) else Color(
 @Composable
 fun FavStar(modifier: Modifier = Modifier, size: Dp = 18.dp) {
     SvgIcon(Icons.star, modifier, size, favColor(), stroke = 1.2f, filled = true)
+}
+
+/** Firelight: the hint bar sits on a dark warm band with a thin warm line on top. Nothing in the normal Hearth. */
+@Composable
+fun Modifier.fireBar(): Modifier {
+    val f = LocalPal.current.fire ?: return this
+    val band = if (f.isDark) Color(0x8C140804) else Color(0x66FFFFFF)
+    return this.background(band).drawBehind { drawRect(f.line, size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
+}
+
+/** Firelight: the warm light rising from the bottom of the screen. Nothing in the normal Hearth. */
+@Composable
+fun FireWarmth() {
+    val f = LocalPal.current.fire ?: return
+    if (f.warmth <= 0f) return
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            drawRect(
+                androidx.compose.ui.graphics.Brush.radialGradient(
+                    0f to Color(0xFFE0702E).copy(alpha = f.warmth),
+                    0.6f to Color(0xFF8A3A1A).copy(alpha = f.warmth / 3f),
+                    1f to Color.Transparent,
+                    center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 1.1f),
+                    radius = maxOf(size.width, size.height) * 0.95f,
+                ),
+            )
+        },
+    )
 }

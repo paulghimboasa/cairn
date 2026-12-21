@@ -110,13 +110,13 @@ private fun ReorderScreen(vm: AppViewModel) {
                     background = if (isHeld) p.accent.copy(alpha = 0.28f) else p.surface, onFocus = { cur = s.id },
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Label((i + 1).toString(), Modifier.width(32.dp), 17, p.sub)
+                        Label((i + 1).toString(), Modifier.width(32.dp), 17, LocalPal.current.sub)
                         Column(Modifier.weight(1f)) {
                             Label(s.name, size = 19, weight = FontWeight.Medium)
                             SubLabel(if (isHeld) "Picked up. Move it with up and down, A drops it" else (counted(d.games[s.id].orEmpty().size, "game")), maxLines = 1)
                         }
-                        Label("▲", Modifier.clip(RoundedCornerShape(50)).clickable { vm.moveSystem(s.id, -1) }.padding(horizontal = 14.dp, vertical = 8.dp), 16, p.sub)
-                        Label("▼", Modifier.clip(RoundedCornerShape(50)).clickable { vm.moveSystem(s.id, 1) }.padding(horizontal = 14.dp, vertical = 8.dp), 16, p.sub)
+                        Label("▲", Modifier.clip(RoundedCornerShape(50)).clickable { vm.moveSystem(s.id, -1) }.padding(horizontal = 14.dp, vertical = 8.dp), 16, LocalPal.current.sub)
+                        Label("▼", Modifier.clip(RoundedCornerShape(50)).clickable { vm.moveSystem(s.id, 1) }.padding(horizontal = 14.dp, vertical = 8.dp), 16, LocalPal.current.sub)
                     }
                 }
             }
@@ -585,14 +585,14 @@ private fun GameCards(
             grid2.forEach { rowItems ->
                 Row(Modifier.padding(top = 8.dp)) {
                     rowItems.forEach { (k, v) ->
-                        Column(Modifier.weight(1f)) { Label(k, size = 12, color = p.sub); Label(v, size = 15, maxLines = 1) }
+                        Column(Modifier.weight(1f)) { Label(k, size = 12, color = LocalPal.current.sub); Label(v, size = 15, maxLines = 1) }
                     }
                     if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
             if (!summary.isNullOrBlank()) {
-                Label(summary, Modifier.padding(top = 12.dp), 15, p.text.copy(alpha = 0.85f), maxLines = 3)
-                Label("More", Modifier.clip(RoundedCornerShape(50)).clickable { vm.dialog = Dlg.Info(g.title, summary) }.padding(vertical = 4.dp), 14, p.accent, FontWeight.SemiBold)
+                Label(summary, Modifier.padding(top = 12.dp), 15, LocalPal.current.text.copy(alpha = 0.85f), maxLines = 3)
+                Label("More", Modifier.clip(RoundedCornerShape(50)).clickable { vm.dialog = Dlg.Info(g.title, summary) }.padding(vertical = 4.dp), 14, LocalPal.current.accent, FontWeight.SemiBold)
             }
             // Play exists only here: a phone held upright has no controller
             Row(Modifier.padding(top = 14.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -621,8 +621,8 @@ private fun GameCards(
                         MetaColumns(meta, if (small) 15 else 16)
                     }
                     if (!summary.isNullOrBlank()) {
-                        Label(summary, Modifier.padding(top = if (small) 6.dp else 10.dp), 15, p.text.copy(alpha = 0.85f), maxLines = 4)
-                        Label("More", Modifier.clip(RoundedCornerShape(50)).clickable { vm.dialog = Dlg.Info(g.title, summary) }.padding(vertical = 2.dp), 14, p.accent, FontWeight.SemiBold)
+                        Label(summary, Modifier.padding(top = if (small) 6.dp else 10.dp), 15, LocalPal.current.text.copy(alpha = 0.85f), maxLines = 4)
+                        Label("More", Modifier.clip(RoundedCornerShape(50)).clickable { vm.dialog = Dlg.Info(g.title, summary) }.padding(vertical = 2.dp), 14, LocalPal.current.accent, FontWeight.SemiBold)
                     }
                     Spacer(Modifier.weight(1f))
                     if (details.isNotEmpty()) {
@@ -812,7 +812,7 @@ fun SearchScreen(vm: AppViewModel) {
             LaunchedEffect(Unit) { delay(150); runCatching { field.requestFocus() } }
             Column(Modifier.fillMaxSize().padding(horizontal = pad)) {
                 Box(Modifier.fillMaxWidth().lift(2.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 14.dp)) {
-                    if (vm.query.isEmpty()) Label("Type a title", size = 18, color = p.sub)
+                    if (vm.query.isEmpty()) Label("Type a title", size = 18, color = LocalPal.current.sub)
                     androidx.compose.foundation.text.BasicTextField(
                         value = vm.query, onValueChange = { vm.query = it },
                         singleLine = true,
@@ -828,7 +828,7 @@ fun SearchScreen(vm: AppViewModel) {
             val keyboard = @Composable {
                 Column(Modifier.width(keysW)) {
                     Box(Modifier.fillMaxWidth().lift(2.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Label(if (vm.query.isEmpty()) "Type a title" else vm.query, size = 18, color = if (vm.query.isEmpty()) p.sub else p.text, maxLines = 1)
+                        Label(if (vm.query.isEmpty()) "Type a title" else vm.query, size = 18, color = if (vm.query.isEmpty()) LocalPal.current.sub else LocalPal.current.text, maxLines = 1)
                     }
                     Spacer(Modifier.height(6.dp))
                     // a compact keyboard: five rows and a button row fit even on a short landscape screen
@@ -1236,7 +1236,7 @@ private fun SetupSide(labels: List<String>, step: Int) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (j <= step) p.accent else p.sub.copy(alpha = 0.25f)))
                     Spacer(Modifier.width(10.dp))
-                    Label(name, size = 14, color = if (j == step) p.text else if (j < step) p.sub else p.sub.copy(alpha = 0.6f), weight = if (j == step) FontWeight.SemiBold else FontWeight.Normal)
+                    Label(name, size = 14, color = if (j == step) LocalPal.current.text else if (j < step) LocalPal.current.sub else LocalPal.current.sub.copy(alpha = 0.6f), weight = if (j == step) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
         }

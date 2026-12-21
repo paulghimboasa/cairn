@@ -80,6 +80,21 @@ jobs:
             app/build/outputs/apk/qam/release/*.apk
           if-no-files-found: error
 
+      # Pictures of the Firelight look (FirelightShotsTest), on the run's page, to check by eye.
+      - name: Draw the Firelight pictures
+        if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+        continue-on-error: true
+        run: gradle -Pfirelight=true testStandardDebugUnitTest --tests "app.hearth.home.FirelightShotsTest" --stacktrace
+
+      - uses: actions/upload-artifact@v6
+        if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+        continue-on-error: true
+        with:
+          name: hearth-firelight-pictures
+          path: |
+            app/build/screens/*.png
+            app/build/reports/tests/
+
       # A permanent release for every version number. An existing one is never touched, so older versions stay available.
       - name: Create the release for this version
         if: github.event_name != 'pull_request'

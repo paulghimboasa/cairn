@@ -176,12 +176,12 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
             @Composable
             fun Details(modifier: Modifier) {
                 Column(modifier) {
-                    if (last != null) Label("Last played  " + last, size = 14, color = p.sub)
+                    if (last != null) Label("Last played  " + last, size = 14, color = LocalPal.current.sub)
                     if (meta.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
-                        if (compact) meta.forEach { (k, v) -> Label(k, size = 12, color = p.sub); Label(v, size = 15, maxLines = 2) } else MetaColumns(meta)
+                        if (compact) meta.forEach { (k, v) -> Label(k, size = 12, color = LocalPal.current.sub); Label(v, size = 15, maxLines = 2) } else MetaColumns(meta)
                     }
-                    if (!m?.summary.isNullOrBlank()) Label(m?.summary ?: "", Modifier.padding(top = 10.dp), 15, p.text.copy(alpha = 0.88f), maxLines = if (compact) 6 else 3)
+                    if (!m?.summary.isNullOrBlank()) Label(m?.summary ?: "", Modifier.padding(top = 10.dp), 15, LocalPal.current.text.copy(alpha = 0.88f), maxLines = if (compact) 6 else 3)
                     SubLabel(info, Modifier.padding(top = 10.dp), 14, 1)
                 }
             }
@@ -382,7 +382,7 @@ private fun ShowcaseLandscape(
                 Label(g.title, size = 28, weight = FontWeight.SemiBold, maxLines = 1)
                 SubLabel(info, Modifier.padding(bottom = 4.dp), 14, 1)
                 val summary = m?.summary
-                if (!summary.isNullOrBlank() && boxH > 330.dp) Label(summary, Modifier.fillMaxWidth(0.7f).padding(bottom = 8.dp), 14, p.text.copy(alpha = 0.85f), maxLines = 2)
+                if (!summary.isNullOrBlank() && boxH > 330.dp) Label(summary, Modifier.fillMaxWidth(0.7f).padding(bottom = 8.dp), 14, LocalPal.current.text.copy(alpha = 0.85f), maxLines = 2)
                 else Spacer(Modifier.height(6.dp))
             }
             FocusBox(
@@ -420,7 +420,7 @@ private fun ShowcaseLandscape(
                                         AsyncImage(cover, null, Modifier.fillMaxSize().blur(24.dp, BlurredEdgeTreatment.Unbounded), contentScale = ContentScale.Crop)
                                         AsyncImage(cover, x.title, Modifier.fillMaxHeight().aspectRatio(ratioValue(ratio)).align(Alignment.Center), contentScale = ContentScale.Crop)
                                     }
-                                    else -> Label(x.title, Modifier.align(Alignment.Center).padding(16.dp), 20, p.sub, maxLines = 3)
+                                    else -> Label(x.title, Modifier.align(Alignment.Center).padding(16.dp), 20, LocalPal.current.sub, maxLines = 3)
                                 }
                                 LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(10.dp))
                                 if (xm?.favorite == true) FavStar(Modifier.align(Alignment.TopEnd).padding(10.dp), 20.dp)
@@ -508,7 +508,7 @@ private fun ShowcasePortrait(
                     FlowRowChips(meta)
                 }
                 val summary = m?.summary
-                if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = 10.dp), 15, p.text.copy(alpha = 0.88f), maxLines = 3)
+                if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = 10.dp), 15, LocalPal.current.text.copy(alpha = 0.88f), maxLines = 3)
                 Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     HButton({ vm.play(g) }, Modifier.weight(1f), label = "Play", kind = BtnKind.Primary, size = 50.dp)
                     HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, iconColor = if (fav) favColor() else null, size = 50.dp)

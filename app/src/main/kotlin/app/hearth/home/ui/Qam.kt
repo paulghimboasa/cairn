@@ -311,7 +311,7 @@ private fun RailButton(vm: AppViewModel, id: String, active: Boolean, req: Focus
             Modifier.size(44.dp).focusRequester(req), CircleShape,
             background = if (active) p.accent else p.btn, onFocus = { vm.qamTab = id },
         ) {
-            SvgIcon(QIcons.tab[id] ?: Icons.settings, Modifier.align(Alignment.Center), 22.dp, if (active) p.onAccent else p.sub)
+            SvgIcon(QIcons.tab[id] ?: Icons.settings, Modifier.align(Alignment.Center), 22.dp, if (active) p.onAccent else LocalPal.current.sub)
         }
         if (dot) Box(
             Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(9.dp).clip(CircleShape)
@@ -382,7 +382,7 @@ private fun QRow(
                 if (sub != null) Label(sub, size = 12, color = faint, maxLines = 2)
             }
             if (tag != null) Box(Modifier.clip(RoundedCornerShape(50)).background(p.line).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                Label(tag, size = 11, color = p.sub)
+                Label(tag, size = 11, color = LocalPal.current.sub)
             }
             if (value != null) Label(value, size = 13, color = faint)
             if (chevron) SvgIcon(QIcons.chevron, size = 16.dp, color = faint)
@@ -412,12 +412,12 @@ private fun InfoCard(title: String, value: String?, sub: String? = null, frac: F
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Label(title, Modifier.weight(1f), 15, weight = FontWeight.Medium)
-            if (value != null) Label(value, Modifier.padding(start = 8.dp), 13, p.sub)
+            if (value != null) Label(value, Modifier.padding(start = 8.dp), 13, LocalPal.current.sub)
         }
         if (frac != null) Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(p.line)) {
             Box(Modifier.fillMaxWidth(frac.coerceIn(0.02f, 1f)).fillMaxHeight().background(p.accent, RoundedCornerShape(50)))
         }
-        if (sub != null) Label(sub, size = 12, color = p.sub, maxLines = 2)
+        if (sub != null) Label(sub, size = 12, color = LocalPal.current.sub, maxLines = 2)
     }
     }
 }
@@ -475,7 +475,7 @@ private fun BatteryCard(ctx: Context) {
         ) {
             SvgIcon(Icons.battery, size = 20.dp)
             Label(if (c.pct >= 0) c.pct.toString() + "%" else "", size = 18, weight = FontWeight.SemiBold)
-            Label(text, Modifier.weight(1f), 13, p.sub)
+            Label(text, Modifier.weight(1f), 13, LocalPal.current.sub)
         }
     }
 }
@@ -527,11 +527,11 @@ private fun SliderRow(vm: AppViewModel, title: String, icon: List<String>, value
             Modifier.fillMaxWidth().heightIn(min = 60.dp), RoundedCornerShape(14.dp), background = p.btn, contentAlignment = Alignment.CenterStart,
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SvgIcon(icon, size = 22.dp, color = if (editing) p.accent else p.text)
+                SvgIcon(icon, size = 22.dp, color = if (editing) LocalPal.current.accent else LocalPal.current.text)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Label(title, size = 14, weight = FontWeight.Medium)
-                        Label(if (editing) "$value%  ·  A to confirm" else "$value%", size = 13, color = if (editing) p.accent else p.sub)
+                        Label(if (editing) "$value%  ·  A to confirm" else "$value%", size = 13, color = if (editing) LocalPal.current.accent else LocalPal.current.sub)
                     }
                     Row(
                         Modifier.fillMaxWidth().height(22.dp)
@@ -689,7 +689,7 @@ private fun LazyListScope.gameTab(vm: AppViewModel, d: AppData, close: () -> Uni
                     CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, sys?.artRatio ?: "2:3", Modifier.height(64.dp))
                     Column(Modifier.weight(1f)) {
                         Label(m?.titleOverride ?: g.title, size = 16, weight = FontWeight.SemiBold, maxLines = 2)
-                        Label(sysName + " · " + playedText(m?.lastPlayed ?: 0L), size = 12, color = p.sub, maxLines = 2)
+                        Label(sysName + " · " + playedText(m?.lastPlayed ?: 0L), size = 12, color = LocalPal.current.sub, maxLines = 2)
                     }
                 }
             }
@@ -738,7 +738,7 @@ private fun LazyListScope.appsTab(vm: AppViewModel, close: () -> Unit) {
             item {
                 val p = LocalPal.current
                 Box(Modifier.clip(RoundedCornerShape(50)).background(p.btn).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Label("Root · " + (if (n == 1) "1 app open" else "$n apps open"), size = 12, color = p.sub)
+                    Label("Root · " + (if (n == 1) "1 app open" else "$n apps open"), size = 12, color = LocalPal.current.sub)
                 }
             }
             if (vm.running.isEmpty()) {
@@ -754,7 +754,7 @@ private fun LazyListScope.appsTab(vm: AppViewModel, close: () -> Unit) {
                                 AppIcon(a.pkg, 36.dp)
                                 Column(Modifier.weight(1f)) {
                                     Label(a.label, size = 15, weight = FontWeight.Medium)
-                                    Label(a.memory + "  ·  " + a.ago, size = 12, color = p.sub)
+                                    Label(a.memory + "  ·  " + a.ago, size = 12, color = LocalPal.current.sub)
                                 }
                             }
                         }
@@ -847,7 +847,7 @@ private fun StepCard(n: Int, title: String, text: String, button: String, onClic
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Label(title, size = 15, weight = FontWeight.Medium)
-            Label(text, size = 12, color = p.sub, maxLines = 4)
+            Label(text, size = 12, color = LocalPal.current.sub, maxLines = 4)
         }
         CButton(button, onClick)
     }
@@ -865,11 +865,11 @@ private fun NotifRow(n: NItem, close: () -> Unit, onItem: (String, String?) -> U
                 AppIcon(n.pkg, 32.dp)
                 Column(Modifier.weight(1f)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Label(n.app, Modifier.weight(1f), 11, p.sub)
-                        Label(shortAgo(n.whenMs), Modifier.padding(start = 8.dp), 11, p.sub)
+                        Label(n.app, Modifier.weight(1f), 11, LocalPal.current.sub)
+                        Label(shortAgo(n.whenMs), Modifier.padding(start = 8.dp), 11, LocalPal.current.sub)
                     }
                     Label(if (n.hidden) "Contents hidden" else n.title, size = 13, weight = FontWeight.SemiBold)
-                    if (!n.hidden && n.text.isNotBlank()) Label(n.text, size = 12, color = p.sub, maxLines = 2)
+                    if (!n.hidden && n.text.isNotBlank()) Label(n.text, size = 12, color = LocalPal.current.sub, maxLines = 2)
                 }
             }
         }
@@ -891,23 +891,23 @@ private fun MediaCard(m: MediaInfo, onItem: (String, String?) -> Unit) {
             Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(p.line), contentAlignment = Alignment.Center) {
                 val art = m.art
                 if (art != null) Image(art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                else SvgIcon(QIcons.note, size = 24.dp, color = p.sub)
+                else SvgIcon(QIcons.note, size = 24.dp, color = LocalPal.current.sub)
             }
             Column(Modifier.weight(1f)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Label(m.app, Modifier.weight(1f), 11, p.sub)
-                    Label(if (m.playing) "Now playing" else "Paused", Modifier.padding(start = 8.dp), 11, p.sub)
+                    Label(m.app, Modifier.weight(1f), 11, LocalPal.current.sub)
+                    Label(if (m.playing) "Now playing" else "Paused", Modifier.padding(start = 8.dp), 11, LocalPal.current.sub)
                 }
                 Label(m.title, size = 14, weight = FontWeight.SemiBold)
-                if (m.artist.isNotBlank()) Label(m.artist, size = 12, color = p.sub)
+                if (m.artist.isNotBlank()) Label(m.artist, size = 12, color = LocalPal.current.sub)
             }
         }
         if (m.dur > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Label(clock(pos), size = 10, color = p.sub)
+            Label(clock(pos), size = 10, color = LocalPal.current.sub)
             Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(50)).background(p.line)) {
                 Box(Modifier.fillMaxWidth((pos.toFloat() / m.dur).coerceIn(0.02f, 1f)).fillMaxHeight().background(p.text, RoundedCornerShape(50)))
             }
-            Label(clock(m.dur), size = 10, color = p.sub)
+            Label(clock(m.dur), size = 10, color = LocalPal.current.sub)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             HButton({ Notifs.previous() }, icon = QIcons.prev, size = 40.dp, onFocus = { onItem("media", null) })

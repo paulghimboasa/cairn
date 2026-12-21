@@ -88,8 +88,8 @@ fun CoverArt(file: File?, title: String, ratio: String, modifier: Modifier = Mod
             )
         } else {
             Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Label(title.take(1).uppercase(), size = 30, color = p.accent, weight = FontWeight.SemiBold)
-                Label(title, size = 12, color = p.sub, maxLines = 3)
+                Label(title.take(1).uppercase(), size = 30, color = LocalPal.current.accent, weight = FontWeight.SemiBold)
+                Label(title, size = 12, color = LocalPal.current.sub, maxLines = 3)
             }
         }
     }
@@ -170,6 +170,11 @@ fun EmptyState(title: String, body: String, content: @Composable () -> Unit = {}
 /** The Hearth mark: a fireplace arch made of tiles with a flame. [flame] scales the flame from 0 (cold) to 1 (full). */
 @Composable
 fun Mark(size: Dp, flame: Float = 1f) {
+    // Firelight: the logo in one colour, white (dark brown on Light), from the shared kit
+    LocalPal.current.fire?.let { f ->
+        app.hearth.home.ui.firelight.FireMark(app.hearth.home.ui.firelight.FireApp.Hearth, f, size, flame = flame)
+        return
+    }
     Box(Modifier.size(size)) {
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(app.hearth.home.R.drawable.ic_mark_arch),
