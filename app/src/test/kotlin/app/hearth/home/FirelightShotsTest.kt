@@ -53,6 +53,7 @@ import org.robolectric.annotation.GraphicsMode
  * build/screens: tiles, buttons, rows, hints and a dialog, each with one item focused, in Dark, Light and AMOLED.
  * Run with -Pfirelight=true; the workflow does that on the firelight-kit branch and puts the pictures on the run's page.
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-mdpi", application = android.app.Application::class)
