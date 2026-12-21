@@ -37,6 +37,11 @@ androidComponents {
     }
 }
 
+// The Firelight alpha: built with -Pfirelight=true (the workflow does that on the firelight-kit branch only). It is its own
+// app, "Hearth Firelight alpha" 0.2.9.9 with the package app.hearth.home.firelight, so it installs beside the normal one, talks to the
+// other Firelight alphas, and never updates itself from the normal releases.
+val firelight = providers.gradleProperty("firelight").orNull == "true"
+
 android {
     namespace = "app.hearth.home"
     compileSdk = 35
@@ -47,6 +52,12 @@ android {
         targetSdk = 35
         versionCode = (System.getenv("VERSION_CODE") ?: "26").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "0.2.1"
+        if (firelight) {
+            applicationIdSuffix = ".firelight"
+            versionName = "0.2.9.9"
+        }
+        buildConfigField("boolean", "FIRELIGHT", "$firelight")
+        manifestPlaceholders["appLabel"] = if (firelight) "Hearth Firelight alpha" else "@string/app_name"
         buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
         // "owner/repo" of the GitHub repository that hosts the releases. The release workflow sets it.
         buildConfigField("String", "GITHUB_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: "OWNER/REPO"}\"")

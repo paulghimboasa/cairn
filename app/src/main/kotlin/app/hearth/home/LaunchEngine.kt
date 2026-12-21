@@ -97,7 +97,7 @@ object LaunchEngine {
 
     /** Cauldron opens on Hearth's own Starting picture, so the usual slide between two apps is switched off: one picture, no movement. */
     private fun startQuietly(ctx: Context, i: Intent, pkg: String) {
-        if (pkg == "app.hearth.cauldron") ctx.startActivity(i, android.app.ActivityOptions.makeCustomAnimation(ctx, 0, 0).toBundle())
+        if (pkg == "app.hearth.cauldron" || pkg == "app.hearth.cauldron.firelight") ctx.startActivity(i, android.app.ActivityOptions.makeCustomAnimation(ctx, 0, 0).toBundle())
         else ctx.startActivity(i)
     }
 

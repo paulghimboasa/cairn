@@ -232,7 +232,10 @@ object Catalog {
                 note = "Frontends report that a game cannot be started from outside on recent Android, so Hearth opens Redream's own game list.",
             ),
             EmulatorDef(
-                id = "cauldron", name = "Cauldron", packages = listOf("app.hearth.cauldron"), labels = listOf("Cauldron"),
+                id = "cauldron", name = "Cauldron",
+                // the Firelight alpha starts the Cauldron Firelight alpha when it is there, else the normal Cauldron
+                packages = if (BuildConfig.FIRELIGHT) listOf("app.hearth.cauldron.firelight", "app.hearth.cauldron") else listOf("app.hearth.cauldron"),
+                labels = listOf("Cauldron"),
                 spec = LaunchSpec(
                     activity = "com.swordfish.lemuroid.app.shared.game.ExternalGameLauncherActivity",
                     // the colours are Hearth's current ones: Cauldron paints its Starting screen with them, whatever its own theme is
