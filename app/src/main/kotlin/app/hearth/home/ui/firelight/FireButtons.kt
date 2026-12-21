@@ -27,7 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-// Firelight kit, part 9 of 16: buttons and list rows. Same file in all four apps, see FireSpec.kt.
+// Firelight kit, part 9 of 24: buttons and list rows. Same file in all four apps, see FireSpec.kt.
 // These only draw. They are never focusable themselves: the app puts its own focus handling in [modifier] and tells
 // them whether they are [focused], so each app keeps exactly the focus behaviour it has today.
 
@@ -62,6 +62,8 @@ fun FireButton(
     style: FireButtonStyle = FireButtonStyle.Glass,
     icon: List<String>? = null,
     animate: Boolean = true,
+    /** 44; 48 for the big actions of a game page and the pause menu. */
+    height: androidx.compose.ui.unit.Dp = 44.dp,
     onTap: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(50)
@@ -79,8 +81,8 @@ fun FireButton(
     }
     Row(
         modifier
-            .fireFocus(focused, FireFocusKind.Dense, 22.dp, pal, animate)
-            .height(44.dp)
+            .fireFocus(focused, FireFocusKind.Dense, height / 2, pal, animate)
+            .height(height)
             .clip(shape)
             .then(fill)
             .fireTap(label, onTap)

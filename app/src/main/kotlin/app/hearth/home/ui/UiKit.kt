@@ -164,7 +164,7 @@ val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 fun HearthTheme(data: AppData, content: @Composable () -> Unit) {
     val sysDark = isSystemInDarkTheme()
     val pal = palette(data.settings.theme, data.settings.accent, sysDark)
-    CompositionLocalProvider(LocalPal provides pal, LocalAnim provides data.settings.animations) { content() }
+    CompositionLocalProvider(LocalPal provides pal, LocalAnim provides data.settings.animations, app.hearth.home.ui.firelight.LocalFireSerif provides app.hearth.home.ui.firelight.hearth.HearthFraunces) { content() }
 }
 
 @Composable
