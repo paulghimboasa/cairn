@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+**Kindling:** one word for moving on.
+- Setup: the welcome screen's button now says "Next", like every other step. Optional steps keep "Skip", and the last step keeps "Start Hearth". Cauldron and Wildfire use the same labels.
+
 ## 0.2.1
 **Kindling:** small fixes and polish.
 - Card view: moving between games plays the move sound again, also when the list wraps from the last game to the first.

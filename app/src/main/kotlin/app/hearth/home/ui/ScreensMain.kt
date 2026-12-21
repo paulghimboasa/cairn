@@ -1089,7 +1089,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                     if (compactScreen) Mark(64.dp)
                     Label("Hearth", size = 34, weight = FontWeight.SemiBold)
                     SubLabel("Your retro games, gathered in one warm place. Hearth starts your emulators, keeps your library tidy and fetches artwork. Everything stays on your device.", Modifier.padding(vertical = 8.dp), 17, 4)
-                    CButton("Start", { next() }, Modifier.focusRequester(fr), primary = true)
+                    CButton("Next", { next() }, Modifier.focusRequester(fr), primary = true)
                 }
                 "files" -> {
                     Label("Allow access to your files", size = 26, weight = FontWeight.SemiBold)
