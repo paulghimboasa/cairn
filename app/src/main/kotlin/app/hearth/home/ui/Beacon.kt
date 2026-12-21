@@ -232,7 +232,7 @@ fun MainBar(
         // a handheld with a small, almost square screen: icon buttons for Apps and Search, then the controller hints that fit
         // (the menu and the view button sit behind Start)
         val room = LocalScreenSize.current.width.value - 32f - (if (showApps) 52f else 0f) - 52f
-        Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").fireBar().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showApps) HButton(apps.onClick, icon = apps.icon)
             HButton(search.onClick, Modifier.tourTarget(vm, "search"), icon = search.icon)
             Spacer(Modifier.weight(1f))
@@ -246,7 +246,7 @@ fun MainBar(
         }
     } else {
         val room = LocalScreenSize.current.width.value - 56f - (if (showApps) 114f else 0f) - (if (view != null) 52f else 0f) - 8f
-        Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").height(56.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").fireBar().height(56.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showApps) HButton(apps.onClick, Modifier.tourTarget(vm, "apps"), icon = apps.icon, label = apps.label)
             if (view != null) HButton(view.onClick, icon = view.icon)
             Spacer(Modifier.weight(1f))

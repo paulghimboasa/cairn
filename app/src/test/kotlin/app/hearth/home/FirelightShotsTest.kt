@@ -23,7 +23,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.hearth.home.ui.FireWarmth
@@ -69,7 +71,7 @@ class FirelightShotsTest {
     @get:Rule(order = 1)
     val rule = createComposeRule()
 
-    private fun shot(name: String, mode: ThemeMode, content: @Composable () -> Unit) {
+    private fun shot(name: String, mode: ThemeMode, focus: String, content: @Composable () -> Unit) {
         Sounds.enabled = false
         rule.setContent {
             CompositionLocalProvider(LocalPal provides palette(mode, 0, true)) {
@@ -79,6 +81,8 @@ class FirelightShotsTest {
                 }
             }
         }
+        rule.waitForIdle()
+        rule.onNodeWithText(focus).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("build/screens/$name.png")
     }
@@ -146,9 +150,11 @@ class FirelightShotsTest {
         }
     }
 
-    @Test fun homeDark() = shot("home_dark", ThemeMode.DARK) { Home() }
-    @Test fun homeLight() = shot("home_light", ThemeMode.LIGHT) { Home() }
-    @Test fun homeAmoled() = shot("home_amoled", ThemeMode.AMOLED) { Home() }
-    @Test fun rowsDark() = shot("rows_dark", ThemeMode.DARK) { Rows() }
-    @Test fun rowsLight() = shot("rows_light", ThemeMode.LIGHT) { Rows() }
+    @Test fun homeDark() = shot("home_dark", ThemeMode.DARK, "Super Metroid") { Home() }
+    @Test fun homeLight() = shot("home_light", ThemeMode.LIGHT, "Super Metroid") { Home() }
+    @Test fun homeAmoled() = shot("home_amoled", ThemeMode.AMOLED, "Super Metroid") { Home() }
+    @Test fun rowsDark() = shot("rows_dark", ThemeMode.DARK, "Theme") { Rows() }
+    @Test fun buttonDark() = shot("button_dark", ThemeMode.DARK, "Cancel") { Rows() }
+    @Test fun tileDarkSecond() = shot("tile_dark_psp", ThemeMode.DARK, "PSP") { Home() }
+    @Test fun rowsLight() = shot("rows_light", ThemeMode.LIGHT, "Theme") { Rows() }
 }
