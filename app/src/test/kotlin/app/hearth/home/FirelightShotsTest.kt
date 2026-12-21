@@ -74,6 +74,9 @@ class FirelightShotsTest {
     private fun shot(name: String, mode: ThemeMode, focus: String, content: @Composable () -> Unit) {
         Sounds.enabled = false
         rule.setContent {
+            // controller use: Android leaves touch mode, so items can take focus as on a handheld
+            val input = androidx.compose.ui.platform.LocalInputModeManager.current
+            LaunchedEffect(Unit) { input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
             CompositionLocalProvider(LocalPal provides palette(mode, 0, true)) {
                 Box(Modifier.fillMaxSize().background(LocalPal.current.bg)) {
                     FireWarmth()
