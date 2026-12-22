@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import app.hearth.home.AppViewModel
+import app.hearth.home.ui.firelight.hearth.LocalFire
 import app.hearth.home.InputBus
 import app.hearth.home.Pad
 import coil.compose.AsyncImage
@@ -167,28 +168,8 @@ fun EmptyState(title: String, body: String, content: @Composable () -> Unit = {}
     }
 }
 
-/** The Hearth mark: a fireplace arch made of tiles with a flame. [flame] scales the flame from 0 (cold) to 1 (full). */
+/** The Hearth mark: a fireplace arch made of tiles with a flame, in one colour (white, dark brown on Light). [flame] scales the flame from 0 (cold) to 1 (full). */
 @Composable
 fun Mark(size: Dp, flame: Float = 1f) {
-    // Firelight: the logo in one colour, white (dark brown on Light), from the shared kit
-    LocalPal.current.fire?.let { f ->
-        app.hearth.home.ui.firelight.FireMark(app.hearth.home.ui.firelight.FireApp.Hearth, f, size, flame = flame)
-        return
-    }
-    Box(Modifier.size(size)) {
-        androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(app.hearth.home.R.drawable.ic_mark_arch),
-            contentDescription = "Hearth",
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (flame > 0f) androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(app.hearth.home.R.drawable.ic_mark_flame),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                scaleX = flame; scaleY = flame
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 37f / 48f)
-                alpha = (0.55f + 0.45f * flame).coerceIn(0f, 1f)
-            },
-        )
-    }
+    app.hearth.home.ui.firelight.FireMark(app.hearth.home.ui.firelight.FireApp.Hearth, LocalFire.current, size, flame = flame)
 }

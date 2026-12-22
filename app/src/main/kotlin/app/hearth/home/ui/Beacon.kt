@@ -159,7 +159,7 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
     LaunchedEffect(at) { if (at >= 0) state.animateScrollToItem((at - 1).coerceAtLeast(0)) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         val showKeys = !compact || LocalController.current
-        if (showKeys) { HintKey("L1", false); Spacer(Modifier.width(4.dp)) }
+        if (showKeys) { HintKey("L1", false, dim = true); Spacer(Modifier.width(4.dp)) }
         // a LazyRow clips to its own bounds, and the focused tab grows 3% with a 2 dp ring: without room around the tabs the outer part of the ring is cut off
         LazyRow(Modifier.weight(1f, fill = false), state = state, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(tabs, key = { _, s -> s.first }) { _, tab ->
@@ -167,14 +167,14 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
                 FocusBox(
                     { vm.switchPlatform(tab.first) },
                     Modifier.heightIn(min = 40.dp), RoundedCornerShape(50),
-                    background = if (on) p.surface2 else Color.Transparent, elevate = false,
+                    background = if (on) p.fire.text.copy(alpha = 0.14f) else null,
                     onLongClick = { if (!tab.first.startsWith("__")) vm.open(Screen.SystemEdit(tab.first)) },
                 ) {
                     Label(tab.second, Modifier.align(Alignment.Center).padding(horizontal = 18.dp), 16, if (on) LocalPal.current.text else LocalPal.current.sub, if (on) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }
         }
-        if (showKeys) { Spacer(Modifier.width(4.dp)); HintKey("R1", false) }
+        if (showKeys) { Spacer(Modifier.width(4.dp)); HintKey("R1", false, dim = true) }
     }
 }
 
@@ -231,12 +231,11 @@ fun MainBar(
     if (compact && LocalController.current) {
         // a handheld with a small, almost square screen: icon buttons for Apps and Search, then the controller hints that fit
         // (the menu and the view button sit behind Start)
-        val room = LocalScreenSize.current.width.value - 32f - (if (showApps) 52f else 0f) - 52f
         Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").fireBar().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showApps) HButton(apps.onClick, icon = apps.icon)
             HButton(search.onClick, Modifier.tourTarget(vm, "search"), icon = search.icon)
             Spacer(Modifier.weight(1f))
-            BarHints(vm, fitHints(hints, room), inert)
+            BarHints(vm, hints, inert)
         }
     } else if (compact) {
         Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -245,12 +244,11 @@ fun MainBar(
             }
         }
     } else {
-        val room = LocalScreenSize.current.width.value - 56f - (if (showApps) 114f else 0f) - (if (view != null) 52f else 0f) - 8f
         Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").fireBar().height(56.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showApps) HButton(apps.onClick, Modifier.tourTarget(vm, "apps"), icon = apps.icon, label = apps.label)
             if (view != null) HButton(view.onClick, icon = view.icon)
             Spacer(Modifier.weight(1f))
-            BarHints(vm, fitHints(hints, room), inert)
+            BarHints(vm, hints, inert)
         }
     }
 }
@@ -258,9 +256,7 @@ fun MainBar(
 /** The controller hints of the bottom bar. The tour can ring them as one group; the space after the last one stays outside. */
 @Composable
 private fun BarHints(vm: AppViewModel, hints: List<Pair<String, String>>, inert: Set<String>) {
-    Row(Modifier.tourTarget(vm, "hints"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HintItems(hints, inert)
-    }
+    HintItems(hints, inert, Modifier.tourTarget(vm, "hints"))
 }
 
 /** Date, genre, developer and publisher as small label and value columns. */

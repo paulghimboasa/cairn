@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,23 +34,16 @@ import app.hearth.home.ui.LocalPal
  *  3. Then move whole screens onto the layouts of Hearth's kit, one at a time, as docs/FIRELIGHT-MOVE.md lists them.
  */
 
-/** The Firelight palette for Hearth's palette: its theme picks Dark, Light or AMOLED, and its accent tints the glow. */
-fun Pal.fire(): FirePal = firePal(
-    when {
-        !dark -> FireMode.Light
-        bg == Color.Black -> FireMode.Amoled
-        else -> FireMode.Dark
-    },
-    accent,
-)
-
 /** The Firelight palette of the screen being drawn. */
 val LocalFire = staticCompositionLocalOf { firePal(FireMode.Dark) }
+
+/** True inside an item that has focus. FocusBox sets it, so the kit's parts inside one know how to draw themselves. */
+val LocalItemFocused = compositionLocalOf { false }
 
 /** Gives [content] the Firelight palette of [pal] and Firelight's type (Fraunces for titles). */
 @Composable
 fun ProvideFire(pal: Pal = LocalPal.current, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalFire provides pal.fire()) { HearthFireType(content) }
+    CompositionLocalProvider(LocalFire provides pal.fire) { HearthFireType(content) }
 }
 
 /** What an item sits on when it is not focused. */
@@ -59,6 +53,8 @@ enum class FireSurface { Glass, Solid, None }
  * Firelight's drawing of one focusable item, in place of the app's own background, border, shadow and ring: the focus
  * glow ([FireFocusKind.Grow] for tiles and cards, [FireFocusKind.Dense] for rows, keys, tabs and buttons), the cream
  * fill when [focused], and glass, solid or nothing otherwise. It draws only; it never takes or moves focus.
+ * [rest] is another fill while not focused (a quiet active tab). [keep] is a fill that stays when focused (the accent of a
+ * main action); its ring is cream then, so the focus shows.
  */
 @Composable
 fun Modifier.fireItem(
@@ -67,15 +63,19 @@ fun Modifier.fireItem(
     radius: Dp = 12.dp,
     surface: FireSurface = FireSurface.Glass,
     animate: Boolean = true,
+    rest: Color? = null,
+    keep: Color? = null,
 ): Modifier {
     val pal = LocalFire.current
     val shape = RoundedCornerShape(radius)
     return this
-        .fireFocus(focused, kind, radius, pal, animate)
+        .fireFocus(focused, kind, radius, if (keep != null) pal.copy(innerRing = pal.focusFill) else pal, animate)
         .clip(shape)
         .then(
             when {
+                keep != null -> Modifier.background(keep, shape)
                 focused -> Modifier.background(pal.focusFill, shape)
+                rest != null -> Modifier.background(rest, shape)
                 surface == FireSurface.Glass -> Modifier.fireGlass(pal, shape)
                 surface == FireSurface.Solid -> Modifier.fireSolid(pal, shape)
                 else -> Modifier

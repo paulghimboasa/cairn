@@ -98,13 +98,13 @@ private fun TourLibrary(systems: List<TourSystem>, demo: Boolean, sel: Int, show
     val p = LocalPal.current
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface2).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            HintKey("L1", true)
+            HintKey("L1", true, dim = true)
             systems.forEachIndexed { i, sys ->
                 Box(Modifier.clip(RoundedCornerShape(50)).background(if (i == sel) p.line else androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 12.dp, vertical = 7.dp)) {
                     Label(sys.name + " (" + sys.count + ")", size = 15, color = if (i == sel) LocalPal.current.text else LocalPal.current.sub, weight = if (i == sel) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
-            HintKey("R1", true)
+            HintKey("R1", true, dim = true)
             Spacer(Modifier.weight(1f))
             if (demo) Pill("Demo")
         }
