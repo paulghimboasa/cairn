@@ -156,7 +156,10 @@ fun AppRoot(vm: AppViewModel) {
                 androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides airSpec,
             ) {
                 val canBack = (vm.stack.size > 1 || (vm.settingsDetail && vm.current is Screen.Settings)) && vm.dialog == null
-                CompositionLocalProvider(LocalBack provides (if (canBack) ({ vm.back(); Unit }) else null)) {
+                CompositionLocalProvider(
+                    LocalBack provides (if (canBack) ({ vm.back(); Unit }) else null),
+                    LocalBackTap provides (if (vm.canBack()) ({ vm.back(); Unit }) else null),
+                ) {
                 val screen: @Composable () -> Unit = {
                 Box(Modifier.fillMaxSize()) {
                     Backdrop(d)

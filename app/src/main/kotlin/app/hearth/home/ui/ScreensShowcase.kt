@@ -385,20 +385,10 @@ private fun ShowcaseLandscape(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxH = this.maxHeight
         val rowH = (boxH * 0.48f).coerceIn(110.dp, 200.dp)
-        val logo = remember(m?.logo) { fileOf(m?.logo) }
         Column(Modifier.fillMaxSize().padding(vertical = 6.dp), verticalArrangement = Arrangement.Bottom) {
             Column(Modifier.padding(horizontal = 28.dp)) {
-                // the game's logo in the kit's fixed box when there is one, else its name in the serif
-                val aspect = remember(logo) { logo?.let { logoRatio(it) } }
-                FireLogoBox(
-                    g.title, p.fire, 420.dp, 62.dp, Modifier.padding(bottom = 6.dp), titleSize = 36f, logoAspect = aspect,
-                    logo = if (logo == null) null else ({
-                        AsyncImage(
-                            coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(logo).transformations(TrimTransformation).build(),
-                            g.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
-                        )
-                    }),
-                )
+                // the name in words: the cover right below already carries the logo
+                FireLogoBox(g.title, p.fire, 420.dp, 62.dp, Modifier.padding(bottom = 6.dp), titleSize = 36f)
                 SubLabel(info, Modifier.padding(bottom = 4.dp), 14, 1)
                 val summary = m?.summary
                 if (!summary.isNullOrBlank() && boxH > 330.dp) Label(summary, Modifier.fillMaxWidth(0.7f).padding(bottom = 8.dp), 14, LocalPal.current.text.copy(alpha = 0.85f), maxLines = 2)

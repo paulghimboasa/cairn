@@ -1137,6 +1137,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                         )
                     }
                     // a Hearth folder from an earlier install or an earlier try is offered, so it is not created twice
+                    val made = remember(d.settings.romRoot, access) { vm.hearthFolder() != null }
                     val found = remember(d.settings.romRoot, access) { vm.storageChoices().filter { java.io.File(it.second).isDirectory && it.second != d.settings.romRoot } }
                     // the choices as cards, two to a row, in the same order as before; Next stands under them
                     class Choice(val title: String, val sub: String, val act: () -> Unit)
@@ -1148,7 +1149,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                                 vm.rescan()
                             }
                         })
-                        if (found.isEmpty()) add(Choice("Create a Hearth folder", "One empty folder for every platform") { vm.dialog = Dlg.CreateFolder })
+                        if (!made) add(Choice("Create a Hearth folder", "One empty folder for every platform") { vm.dialog = Dlg.CreateFolder })
                     }
                     Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                         choices.chunked(2).forEachIndexed { r, row ->

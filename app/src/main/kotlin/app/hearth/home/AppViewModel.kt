@@ -429,6 +429,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return out
     }
 
+    /** The Hearth ROM folder when it is there already, on any storage. Hearth then no longer offers to create it. */
+    fun hearthFolder(): String? = storageChoices().map { it.second }.firstOrNull { File(it).isDirectory }
+
     /**
      * Makes the Hearth ROM folder with one empty subfolder per catalog platform. Existing folders stay as they are, nothing is copied or deleted.
      * It sets up no platforms and no emulators: that happens when games show up and the folder is scanned.

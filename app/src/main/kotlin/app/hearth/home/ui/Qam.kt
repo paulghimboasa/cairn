@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireSpec
 import app.hearth.home.ui.firelight.FireIcons
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
@@ -290,16 +291,23 @@ fun QamPanel(vm: AppViewModel) {
             } else {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).fillMaxHeight()) {
-                        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp), horizontalArrangement = Arrangement.End) { StatusBar() }
-                        QamHeader(title, sub, Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+                        // the title and the clock share one line, as on the canvas
+                        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
+                            QamHeader(title, sub, Modifier.weight(1f))
+                            Box(Modifier.padding(start = 12.dp, top = 6.dp)) { StatusBar() }
+                        }
                         QamContent(vm, d, tab, Modifier.weight(1f).tourTarget(vm, "qam-content"), close, nAccess, onItem)
                         HintBar(hints)
                     }
-                    Column(
-                        Modifier.width(64.dp).fillMaxHeight().padding(top = 16.dp).tourTarget(vm, "qam-rail").onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
+                    Column(Modifier.width(64.dp).fillMaxHeight()) {
+                      Column(
+                        Modifier.fillMaxWidth().weight(1f).padding(top = 16.dp).tourTarget(vm, "qam-rail").onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         tabs.forEach { (id, _) -> RailButton(vm, id, id == tab, reqs[id]!!, dots[id] == true) }
+                      }
+                      // the band of the hints runs on under the tabs, to the edge of the screen
+                      Box(Modifier.fillMaxWidth().height(FireSpec.BAR).fireBar())
                     }
                 }
             }
@@ -307,9 +315,9 @@ fun QamPanel(vm: AppViewModel) {
     }
 }
 
-/** The dark glass of the quick menu, as the kit's FireQuickPanel draws it: opaque enough that nothing behind it shows through its text. */
+/** The dark glass of the quick menu, as the kit's FireQuickPanel draws it: but solid, so nothing behind it shows through its text. */
 private fun Modifier.quickPanel(f: FirePal, sheet: Boolean): Modifier = this
-    .background(when (f.mode) { FireMode.Amoled -> f.solid; FireMode.Light -> Color(0xF7FBF4EC); FireMode.Dark -> Color(0xF71E0F09) })
+    .background(when (f.mode) { FireMode.Amoled -> f.solid; FireMode.Light -> Color(0xFFFBF4EC); FireMode.Dark -> Color(0xFF1E0F09) })
     .drawBehind { if (sheet) drawRect(f.line, size = Size(size.width, 1.dp.toPx())) else drawRect(f.line, size = Size(1.dp.toPx(), size.height)) }
 
 @Composable

@@ -2,6 +2,7 @@
 
 package app.hearth.home.ui
 
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import app.hearth.home.ui.firelight.hearth.LocalOnSolid
@@ -159,6 +160,9 @@ fun dlgMax(wanted: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp = m
 
 /** Lets any screen show an on-screen back button for touch use. Null when there is nothing to go back to. */
 val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** What a tap on the B hint does. Also set where no back arrow is shown but B still works: home (B opens the Library), the setup and the Quick Access Menu. */
+val LocalBackTap = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 fun HearthTheme(data: AppData, content: @Composable () -> Unit) {
@@ -463,7 +467,10 @@ internal fun HintKey(key: String, inert: Boolean, /** The quiet badge beside tab
             FireHintKey(key, p.fire, Modifier.fireFocus(LocalItemFocused.current, FireFocusKind.Dense, FireSpec.PILL_RADIUS, p.fire, LocalAnim.current), dim, size = badge)
         }
     } else {
-        Box(size, contentAlignment = Alignment.Center) { FireHintKey(key, p.fire, dim = dim, size = badge) }
+        // for a finger only: the D-pad does not stop here, so the way the focus moves stays the same
+        val tap = if (key == "B" && !inert) LocalBackTap.current else null
+        val touch = if (tap == null) Modifier else Modifier.focusProperties { canFocus = false }.clip(RoundedCornerShape(50)).clickable { tap() }
+        Box(size.then(touch), contentAlignment = Alignment.Center) { FireHintKey(key, p.fire, dim = dim, size = badge) }
     }
 }
 
