@@ -519,6 +519,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleFavorite(g: GameEntry) { editMeta(g.id) { it.copy(favorite = !it.favorite, favoriteAt = System.currentTimeMillis()) }; syncShared() }
+    /** Sets how often a game was played back to zero. When it was last played stays, so Recent and Continue do not change. */
+    fun resetPlays(g: GameEntry) {
+        editMeta(g.id) { it.copy(plays = 0) }
+        say("Times played is back to zero")
+    }
+
     fun setHidden(g: GameEntry, hidden: Boolean) { editMeta(g.id) { it.copy(hidden = hidden, hiddenAt = System.currentTimeMillis()) }; syncShared() }
 
     /**

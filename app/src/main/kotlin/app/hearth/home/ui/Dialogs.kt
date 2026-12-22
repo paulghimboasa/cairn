@@ -188,6 +188,10 @@ private fun GameMenu(vm: AppViewModel, g: GameEntry) {
             vm.dialog = Dlg.Text("Name of the game (empty restores \"$orig\")", g.title) { v -> vm.renameGame(g, v) }
         }
         SettingRow("Cover art") { vm.dialog = Dlg.Cover(g) }
+        val plays = m?.plays ?: 0
+        if (plays > 0) SettingRow("Reset times played", if (plays == 1) "Played once" else "Played $plays times") {
+            vm.dialog = Dlg.Confirm("Reset times played?", "\"" + g.title + "\" starts again at zero. It stays in Recent and keeps its artwork and settings.", true) { vm.resetPlays(g) }
+        }
         if (!isApp) SettingRow("Launch method", "Now: " + vm.methodOf(g).label + ". Change it if the game does not start") { vm.dialog = Dlg.LaunchMethod(g, g.systemId) }
         if (!isApp && d.settings.perGameEmulator) {
             SettingRow("Emulator", if (m?.emulatorId == null) "Platform default" else null, emu?.name) { vm.dialog = Dlg.Emulator(g.systemId, g.id) }

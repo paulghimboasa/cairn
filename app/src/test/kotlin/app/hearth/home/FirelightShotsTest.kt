@@ -460,7 +460,7 @@ class FirelightShotsTest {
     /** A library like the canvas's: eight entries, one platform without an emulator, a game played two hours ago. */
     private fun library(settings: (Settings) -> Settings = { it }): AppData {
         val counts = listOf(
-            Triple("gba", "Game Boy Advance", 48), Triple("snes", "SNES", 112), Triple("ps1", "PlayStation", 36),
+            Triple("gba", "Game Boy Advance", 48), Triple("snes", "SNES", 112), Triple("psx", "PlayStation", 36),
             Triple("n64", "Nintendo 64", 22), Triple("psp", "PSP", 14), Triple("switch", "Switch", 9),
         )
         val titles = listOf("Chrono Trigger", "Donkey Kong Country 2", "EarthBound", "F-Zero", "Final Fantasy VI", "Kirby Super Star", "Mega Man X", "Secret of Mana", "Super Metroid")

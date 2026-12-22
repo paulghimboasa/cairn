@@ -502,7 +502,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 FireEmberDot(last > 0, p.fire)
                                 BasicText(
-                                    if (last <= 0) "Not played yet" else if ((m?.plays ?: 0) > 1) "Played " + m?.plays + " times" else "Played once",
+                                    if (last <= 0) "Not played yet" else when (val n = m?.plays ?: 0) { 0 -> "Last played"; 1 -> "Played once"; else -> "Played $n times" },
                                     Modifier.padding(start = 8.dp).weight(1f), style = fireText(FireType.SMALL, p.sub), maxLines = 1,
                                 )
                                 if (last > 0) BasicText(agoText(last), style = fireText(FireType.SMALL, p.sub), maxLines = 1)
