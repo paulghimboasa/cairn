@@ -101,9 +101,9 @@ private fun firePalette(mode: ThemeMode, base: Color): Pal {
         if (mode == ThemeMode.LIGHT) androidx.compose.ui.graphics.lerp(base, Color.Black, 0.22f) else base,
     )
     val raised = when (f.mode) {
-        FireMode.Light -> Color(0xFFE8DCCF)
-        FireMode.Amoled -> Color(0xFF1E1410)
-        else -> Color(0xFF3A2418)
+        FireMode.Light -> f.tint(Color(0xFFE8DCCF))
+        FireMode.Amoled -> f.tint(Color(0xFF1E1410))
+        else -> f.tint(Color(0xFF3A2418))
     }
     return Pal(f.bg, f.glass, raised, f.text, f.sub, f.line, f.accent, f.onAccent, f.isDark, f.glass, f.line, solid = f.solid, fire = f)
 }

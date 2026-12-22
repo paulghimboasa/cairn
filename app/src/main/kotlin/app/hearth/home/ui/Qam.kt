@@ -225,7 +225,8 @@ fun QamPanel(vm: AppViewModel) {
     }
     // B: first back to the tab rail, then close
     DisposableEffect(tab) {
-        vm.qamToRail = { if (!railFocused) { runCatching { reqs[tab]?.requestFocus() }; true } else false }
+        // with a finger nothing in the menu has the focus, so there is no rail to go back to: B and Android's back gesture close it
+        vm.qamToRail = { if (hasFocus && !railFocused) { runCatching { reqs[tab]?.requestFocus() }; true } else false }
         onDispose { vm.qamToRail = null; vm.qamCancel = null }
     }
     val close = { vm.qam = false }
@@ -294,7 +295,9 @@ fun QamPanel(vm: AppViewModel) {
                         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp), horizontalArrangement = Arrangement.End) { StatusBar() }
                         QamHeader(title, sub, Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
                         QamContent(vm, d, tab, Modifier.weight(1f).tourTarget(vm, "qam-content"), close, nAccess, onItem)
-                        HintBar(hints)
+                        // a tap on the B hint closes the menu, or stops changing a slider
+                        val tapBack = { app.hearth.home.Sounds.back(); val stop = vm.qamCancel; if (stop != null) stop() else close() }
+                        androidx.compose.runtime.CompositionLocalProvider(LocalBackTap provides tapBack, LocalBack provides (if (LocalBack.current != null) tapBack else null)) { HintBar(hints) }
                     }
                     Column(
                         Modifier.width(64.dp).fillMaxHeight().padding(top = 16.dp).tourTarget(vm, "qam-rail").onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
@@ -310,7 +313,7 @@ fun QamPanel(vm: AppViewModel) {
 
 /** The dark glass of the quick menu, as the kit's FireQuickPanel draws it: opaque enough that nothing behind it shows through its text. */
 private fun Modifier.quickPanel(f: FirePal, sheet: Boolean): Modifier = this
-    .background(when (f.mode) { FireMode.Amoled -> f.solid; FireMode.Light -> Color(0xF7FBF4EC); FireMode.Dark -> Color(0xF71E0F09) })
+    .background(when (f.mode) { FireMode.Amoled -> f.solid; FireMode.Light -> f.tint(Color(0xF7FBF4EC)); FireMode.Dark -> f.tint(Color(0xF71E0F09)) })
     .drawBehind { if (sheet) drawRect(f.line, size = Size(size.width, 1.dp.toPx())) else drawRect(f.line, size = Size(1.dp.toPx(), size.height)) }
 
 @Composable
@@ -870,9 +873,10 @@ private fun StepCard(n: Int, title: String, text: String, button: String, onClic
 @Composable
 private fun NotifRow(n: NItem, close: () -> Unit, onItem: (String, String?) -> Unit) {
     val p = LocalPal.current
+    val ctx = LocalContext.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FocusBox(
-            { close(); Notifs.open(n) }, Modifier.weight(1f).heightIn(min = 56.dp), RoundedCornerShape(18.dp),
+            { close(); Notifs.open(ctx, n) }, Modifier.weight(1f).heightIn(min = 56.dp), RoundedCornerShape(18.dp),
             background = p.btn, onFocus = { onItem("row", n.key) }, contentAlignment = Alignment.CenterStart,
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
