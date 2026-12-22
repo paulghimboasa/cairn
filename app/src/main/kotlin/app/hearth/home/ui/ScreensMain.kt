@@ -1262,7 +1262,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                     val choices = buildList {
                         // two of them: Hearth asks which one to keep, it never chooses by itself
                         if (there.size > 1) add(Choice("Two Hearth folders found", "Choose which one to keep") { vm.dialog = Dlg.TwoFolders })
-                        else found.forEach { pl -> add(Choice("Use the Hearth folder", "It is on: " + pl.label + ". Only what is missing is added") { vm.useSuite(pl.dir) }) }
+                        else found.forEach { pl -> add(Choice("Use the Hearth folder", "The one on " + pl.at + ". Only what is missing is added") { vm.useSuite(pl.dir) }) }
                         add(Choice(if (d.settings.romRoot.isBlank()) "Choose a folder" else "Choose another", "Open the folder picker") {
                             vm.pickFolder?.invoke { path ->
                                 vm.useRoms(path)

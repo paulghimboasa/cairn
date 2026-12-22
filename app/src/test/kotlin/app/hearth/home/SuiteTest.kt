@@ -196,6 +196,8 @@ class SuiteTest {
     /** Hearth with [data], allowed to read files, after its start. */
     private fun hearth(data: AppData): AppViewModel {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
+        org.robolectric.shadows.ShadowEnvironment.addExternalDir("storage")
+        Backup.oldDir().deleteRecursively()
         File(context.filesDir, "appdata.json").writeText(kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(AppData.serializer(), data))
         org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.AppOpsManager::class.java))
             .setMode("android:manage_external_storage", android.os.Process.myUid(), context.packageName, android.app.AppOpsManager.MODE_ALLOWED)

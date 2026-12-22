@@ -23,7 +23,10 @@ object Suite {
     }
 
     /** A Hearth folder that is there. */
-    data class Place(val label: String, val dir: File)
+    data class Place(val label: String, val dir: File) {
+        /** After "on": "internal storage", "the SD card", "SD card 2". */
+        val at: String get() = if (label == "Internal storage") "internal storage" else if (label == "SD card") "the SD card" else label
+    }
 
     private fun File.under(root: File) = path.equals(root.path, true) || path.startsWith(root.path + "/", true)
     fun storageOf(path: String): Storage? = storages().firstOrNull { File(path).under(it.root) }
