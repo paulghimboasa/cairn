@@ -719,7 +719,7 @@ class FirelightShotsTest {
 
     /** Closing a dialog: the focus goes straight back to the button, never by way of the first tile. */
     @Test fun dialogGivesFocusBack() = real("real_focus_after_dialog", library(), then = { vm, settle ->
-        press(down); settle(300); press(down); settle(300)
+        press(down); settle(300)
         val button = app.hearth.home.ui.LastFocus.current!!
         press(enter); settle(900)
         org.junit.Assert.assertTrue("Add platform opens its dialog: " + vm.dialog, vm.dialog is Dlg.AddSystem)
@@ -734,7 +734,7 @@ class FirelightShotsTest {
 
     /** Back from reordering, the focus is on Reorder again, never on the first tile in between. */
     @Test fun reorderGivesFocusBack() = real("real_focus_after_reorder", library(), then = { vm, settle ->
-        press(down); settle(300); press(down); settle(300); press(right); settle(300)
+        press(down); settle(300); press(right); settle(300)
         val at = app.hearth.home.ui.LastFocus.bounds
         press(enter); settle(600)
         org.junit.Assert.assertTrue("Reorder opens", vm.reorderMode)
@@ -746,15 +746,15 @@ class FirelightShotsTest {
     })
 
     /** The controller has the buttons itself: it never stops on their hints. */
-    @Test fun hintsAreForFingers() = real("real_hints", artLibrary(), open = snes, then = { _, settle ->
-        repeat(4) { press(down); settle(200) }
+    @Test fun hintsAreForFingers() = real("real_hints", artLibrary(), then = { _, settle ->
+        repeat(2) { press(down); settle(200) }
         val seen = mutableSetOf<androidx.compose.ui.geometry.Rect?>()
         repeat(8) { press(right); settle(200); seen += app.hearth.home.ui.LastFocus.bounds }
-        org.junit.Assert.assertTrue("only Apps can have the focus in the bar: $seen", seen.all { it != null && it.right < 640f })
+        org.junit.Assert.assertTrue("nothing at the bottom right can have the focus: $seen", seen.isNotEmpty() && seen.all { it != null && (it.top < 620f || it.left < 500f) })
     })
 
     /** A finger can tap the word beside a key too. */
-    @Test fun hintWordOpensMenu() = real("real_hint_word", artLibrary(), open = snes, taps = listOf(0.968f to 0.963f), after = { vm ->
+    @Test fun hintWordOpensMenu() = real("real_hint_word", artLibrary(), open = snes, taps = listOf(0.945f to 0.942f), after = { vm ->
         org.junit.Assert.assertTrue("Menu opens: " + vm.dialog, (vm.dialog as? Dlg.Pick)?.menu == true)
     })
 

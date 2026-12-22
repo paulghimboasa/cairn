@@ -1,11 +1,7 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.fireSideFade
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -210,11 +206,7 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
         // held sideways it never grows past five entries; what does not fit fades out at the end it continues
         CompositionLocalProvider(LocalBringIntoViewSpec provides clear) { LazyRow(
             Modifier.weight(1f, fill = false).then(if (compact) Modifier else Modifier.widthIn(max = TABS_WIDTH)).height(46.dp).fireGlass(p.fire, RoundedCornerShape(50)).clip(RoundedCornerShape(50))
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-                    drawContent()
-                    if (fadeStart > 0f) drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 1f - fadeStart), Color.Black), 0f, fadePx), blendMode = BlendMode.DstIn)
-                    if (fadeEnd > 0f) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Black.copy(alpha = 1f - fadeEnd)), size.width - fadePx, size.width), blendMode = BlendMode.DstIn)
-                }, state = state,
+                .fireSideFade({ fadeStart }, { fadeEnd }, TABS_FADE), state = state,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             itemsIndexed(tabs, key = { _, s -> s.first }) { i, tab ->
