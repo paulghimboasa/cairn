@@ -428,12 +428,20 @@ class FirelightShotsTest {
         java.io.File(context.filesDir, "appdata.json").let { f ->
             if (data == null) f.delete() else f.writeText(kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(AppData.serializer(), data))
         }
+        // the simulated device: storage without access for Hearth (so it never scans), a 24-hour clock, 82 % battery
+        org.robolectric.shadows.ShadowEnvironment.addExternalDir("storage")
+        org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.AppOpsManager::class.java))
+            .setMode("android:manage_external_storage", android.os.Process.myUid(), context.packageName, android.app.AppOpsManager.MODE_IGNORED)
+        android.provider.Settings.System.putString(context.contentResolver, android.provider.Settings.System.TIME_12_24, "24")
+        @Suppress("DEPRECATION")
+        context.sendStickyBroadcast(android.content.Intent(android.content.Intent.ACTION_BATTERY_CHANGED).putExtra("level", 82).putExtra("scale", 100))
+        val clock = java.util.Calendar.getInstance().apply { set(2026, 0, 15, 16, 48, 0) }.timeInMillis
         val vm = AppViewModel(context)
         vm.controller = true
         rule.setContent {
             val input = androidx.compose.ui.platform.LocalInputModeManager.current
             androidx.compose.runtime.LaunchedEffect(Unit) { input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
-            AppRoot(vm)
+            androidx.compose.runtime.CompositionLocalProvider(app.hearth.home.ui.LocalClock provides { clock }) { AppRoot(vm) }
         }
         // the app's own short waits (the splash, the first focus) run on the main looper and on the test's clock
         fun settle(ms: Long) {
@@ -441,6 +449,8 @@ class FirelightShotsTest {
             rule.mainClock.advanceTimeBy(ms)
             rule.waitForIdle()
         }
+        // which emulators are installed is read on another thread: wait for it
+        for (i in 1..100) { if (data == null || vm.isInstalled(sampleEmulator())) break; Thread.sleep(50) }
         settle(1500)
         if (open != null) { rule.runOnUiThread { open(vm) }; settle(1000) }
         settle(500)

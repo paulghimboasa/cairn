@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.Modifier
@@ -97,16 +98,20 @@ fun SvgIcon(paths: List<String>, modifier: Modifier = Modifier, size: Dp = 20.dp
     }
 }
 
+/** The time the clock in the header shows. The picture tests set a fixed one, so a picture only changes when the screen does. */
+val LocalClock = staticCompositionLocalOf<() -> Long> { { System.currentTimeMillis() } }
+
 /** Clock and battery level, refreshed twice a minute. */
 @Composable
 fun StatusBar() {
+    val now = LocalClock.current
     val ctx = LocalContext.current
     val p = LocalPal.current
     var time by remember { mutableStateOf("") }
     var level by remember { mutableStateOf(-1) }
     LaunchedEffect(Unit) {
         while (true) {
-            time = android.text.format.DateFormat.getTimeFormat(ctx).format(Date())
+            time = android.text.format.DateFormat.getTimeFormat(ctx).format(Date(now()))
             level = batteryLevel(ctx)
             delay(30_000)
         }

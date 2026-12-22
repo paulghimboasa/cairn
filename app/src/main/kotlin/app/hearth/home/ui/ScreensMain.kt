@@ -236,9 +236,9 @@ private fun PlatformsNormal(vm: AppViewModel) {
         } else Column(Modifier.fillMaxSize()) {
           Box(Modifier.weight(1f)) {
            if (grid) {
-            // the canvas's tiles at Hearth's own size: four to a row on a handheld, the Continue tile two wide
+            // the canvas's tiles at Hearth's own size: four to a row on a handheld, three on a 4:3 one (four would split the longer names), the Continue tile two wide
             val wide = LocalScreenSize.current.width
-            val columns = if (wide < 600.dp) (if (upright()) 2 else 3) else if (wide < 1000.dp) 4 else 5
+            val columns = if (wide < 700.dp) (if (upright()) 2 else 3) else if (wide < 1000.dp) 4 else 5
             val tileH = if (columns == 5) 150.dp else 122.dp
             LazyVerticalGrid(
                 GridCells.Fixed(columns), Modifier.fillMaxSize(),
