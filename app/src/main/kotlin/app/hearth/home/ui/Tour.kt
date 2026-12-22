@@ -156,9 +156,12 @@ private fun TourLibrary(systems: List<TourSystem>, demo: Boolean, sel: Int, show
     }
 }
 
-/** Marks an element that the tour can ring. It only reports its place while the tour is open. */
+/** What the Start menu opens above: the Menu button, or "Start Menu" and its key. */
+private val MENU_MARKS = setOf("menu", "hint-Start", "key-Start")
+
+/** Marks an element that the tour can ring, and "Start Menu" for the menu that opens above it. It only reports its place while one of them is open. */
 fun Modifier.tourTarget(vm: AppViewModel, key: String): Modifier =
-    if (vm.dialog !is Dlg.Tour && vm.dialog !is Dlg.QamTour) this else this.onGloballyPositioned { vm.tourTargets[key] = it.boundsInRoot() }
+    if (vm.dialog !is Dlg.Tour && vm.dialog !is Dlg.QamTour && !((vm.dialog as? Dlg.Pick)?.menu == true && key in MENU_MARKS)) this else this.onGloballyPositioned { vm.tourTargets[key] = it.boundsInRoot() }
 
 /**
  * The rings around [rects]: [pad] wider on every side, less when two would touch, and never past the screen edge.

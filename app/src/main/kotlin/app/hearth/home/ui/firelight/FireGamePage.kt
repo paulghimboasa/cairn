@@ -1,5 +1,12 @@
 package app.hearth.home.ui.firelight
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +41,10 @@ object FireLogoSpec {
     /** The logo box of a game page: as wide as the Play row. */
     val PAGE_W = 520.dp
     val PAGE_H = 120.dp
+    /** The logo box of a game page held upright, centred: at most this wide and high, and at most [UPRIGHT_SHARE] of the screen's width. */
+    val UPRIGHT_W = 420.dp
+    val UPRIGHT_H = 150.dp
+    const val UPRIGHT_SHARE = 0.76f
     /** The logo box of Cauldron's pause menu. */
     val PAUSE_W = 420.dp
     val PAUSE_H = 56.dp
@@ -45,7 +56,8 @@ object FireLogoSpec {
  * The fixed box of a game's logo, anchored at the bottom left. It keeps its height with or without a logo, so nothing
  * below it moves. [logo] draws the picture filling the box with ContentScale.Fit and Alignment.BottomStart, trimmed of
  * its margins; [logoAspect] is its width by its height. Without a logo, or one narrower than [minAspect], the serif
- * [title] takes its place.
+ * [title] takes its place. [center] (a page held upright) puts it at the bottom centre instead; the picture then uses
+ * Alignment.BottomCenter.
  */
 @Composable
 fun FireLogoBox(
@@ -57,13 +69,14 @@ fun FireLogoBox(
     titleSize: Float = 68f,
     logoAspect: Float? = null,
     minAspect: Float = 0f,
+    center: Boolean = false,
     logo: (@Composable BoxScope.() -> Unit)? = null,
 ) {
-    Box(modifier.size(width, height), contentAlignment = Alignment.BottomStart) {
+    Box(modifier.size(width, height), contentAlignment = if (center) Alignment.BottomCenter else Alignment.BottomStart) {
         if (logo != null && logoAspect != null && logoAspect >= minAspect) logo()
         else BasicText(
             title,
-            style = fireTitle(titleSize.sp, pal.text).copy(lineHeight = (titleSize * 0.95f).sp, letterSpacing = (-0.03).em),
+            style = fireTitle(titleSize.sp, pal.text).copy(lineHeight = (titleSize * 0.95f).sp, letterSpacing = (-0.03).em, textAlign = if (center) TextAlign.Center else TextAlign.Start),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -78,6 +91,8 @@ data class FireFact(val label: String, val value: String)
  * Options, Favorite), a status line with an ember, and the cover at the right. The picture behind it is the app's, sharp
  * (FireBackdrop with the artwork unblurred). With artwork and no need for the cover, pass [cover] null: the text gets
  * the room. Hints: A Play, X Options, Y Favorite, B Back.
+ *
+ * This is the page held sideways. Held upright it is [FireGameUpright] below the same header.
  */
 @Composable
 fun FireGamePage(
@@ -128,6 +143,81 @@ fun FireGamePage(
             if (cover != null) cover()
         }
         FireBottomBar(pal, hints)
+    }
+}
+
+/**
+ * The veil over the picture of a game page held upright: clear at the top, so the picture shows, and darker towards the
+ * bottom, so the words read on any artwork. It takes the place of an even veil over the whole picture.
+ */
+@Composable
+fun FireUprightVeil(pal: FirePal, modifier: Modifier = Modifier) {
+    val low = if (pal.isDark) 0.72f else 0.86f
+    Box(modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to pal.bg.copy(alpha = 0f), 0.64f to pal.bg.copy(alpha = low), 1f to pal.bg.copy(alpha = 0.97f))))
+}
+
+/**
+ * A game's page held upright, below the header: the logo big and centred a bit below the middle, some space, then in the
+ * middle of the line when it was last played ([status]), the facts and the summary, and at the very bottom, near the
+ * thumb, the buttons (Play as wide as it gets, the star, the menu). On a short screen the logo moves closer to the text;
+ * when even that is not enough, everything above the buttons scrolls. Without artwork [cover] stands above the logo,
+ * drawn at the height it is given. Behind it all goes [FireUprightVeil].
+ *
+ * [logoBox] gets the width and height of the logo box: a [FireLogoBox] with center = true.
+ */
+@Composable
+fun FireGameUpright(
+    facts: List<FireFact>,
+    summary: String?,
+    status: String?,
+    pal: FirePal,
+    modifier: Modifier = Modifier,
+    /** The ember of the status line: lit when the game was played. */
+    lit: Boolean = true,
+    side: Dp = 16.dp,
+    logoBox: @Composable (Dp, Dp) -> Unit,
+    cover: (@Composable (Dp) -> Unit)? = null,
+    buttons: @Composable RowScope.() -> Unit,
+) {
+    Column(modifier.fillMaxSize().padding(start = side, end = side, bottom = 16.dp)) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val room = maxHeight
+            val logoW = minOf(maxWidth * FireLogoSpec.UPRIGHT_SHARE, FireLogoSpec.UPRIGHT_W)
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = room), horizontalAlignment = Alignment.CenterHorizontally) {
+                // what is left over goes above the logo, and a little of it between the logo and the text
+                Spacer(Modifier.weight(0.84f))
+                if (cover != null) {
+                    cover((room * 0.42f).coerceIn(150.dp, 340.dp))
+                    Spacer(Modifier.height(12.dp))
+                }
+                logoBox(logoW, FireLogoSpec.UPRIGHT_H)
+                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.weight(0.16f))
+                if (status != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FireEmberDot(lit, pal)
+                        BasicText(status, style = fireText(FireType.SMALL, pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                // four facts do not fit beside each other: two and two
+                facts.chunked(if (facts.size == 4) 2 else 3).forEach { line ->
+                    Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        line.forEach { f ->
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                BasicText(f.label, style = fireText(FireType.CAPS, pal.sub), maxLines = 1)
+                                Spacer(Modifier.height(2.dp))
+                                BasicText(f.value, style = fireText(FireType.ROW, pal.text, FontWeight.SemiBold).copy(textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                if (!summary.isNullOrBlank()) BasicText(
+                    summary, Modifier.padding(top = 16.dp, start = 8.dp, end = 8.dp),
+                    style = fireText(15.sp, pal.text.copy(alpha = 0.88f), FontWeight.Normal).copy(lineHeight = 21.5.sp, textAlign = TextAlign.Center), maxLines = 3, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = buttons)
     }
 }
 

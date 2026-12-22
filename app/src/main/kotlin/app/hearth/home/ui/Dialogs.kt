@@ -10,6 +10,7 @@ import app.hearth.home.ui.firelight.fireSolid
 import app.hearth.home.ui.firelight.fireFocus
 import app.hearth.home.ui.firelight.FireSpec
 import app.hearth.home.ui.firelight.FireMenuPanel
+import app.hearth.home.ui.firelight.FireMenuScrim
 import app.hearth.home.ui.firelight.FireFocusKind
 import app.hearth.home.ui.firelight.FireBarTrack
 import androidx.compose.foundation.background
@@ -122,7 +123,9 @@ fun DialogHost(vm: AppViewModel) {
     }
     val screen = LocalScreenSize.current
     val dens = androidx.compose.ui.platform.LocalDensity.current
-    val menu = dlg is Dlg.Pick && dlg.menu && !LocalCompact.current
+    val menu = dlg is Dlg.Pick && dlg.menu
+    // what opened the menu: the Menu button on a phone used by touch, "Start Menu" in the hints everywhere else
+    val byButton = LocalCompact.current && !LocalController.current
     // the menu of a game or an app opens beside it; without a known place, or on a narrow screen, it sits in the middle like a dialog
     val popup = (dlg is Dlg.GameMenu || dlg is Dlg.AppMenu) && !LocalCompact.current
     var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
@@ -138,15 +141,27 @@ fun DialogHost(vm: AppViewModel) {
         Modifier.fillMaxSize(),
     ) {
       // the dimmed layer behind the card, not around it: around it, it would merge the card's TalkBack titles into its own, which crashes
-      Box(Modifier.matchParentSize().background(if (menu || popup) p.fire.scrim.copy(alpha = p.fire.scrim.alpha * 0.55f) else p.fire.scrim)
+      val close = Modifier
             .focusProperties { canFocus = false }
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (dlg is Dlg.SetupSystem) vm.cancelSetup(dlg.systemId) else if (dlg is Dlg.Tip) vm.closeTip(dlg) else vm.dialog = null })
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (dlg is Dlg.SetupSystem) vm.cancelSetup(dlg.systemId) else if (dlg is Dlg.Tip) vm.closeTip(dlg) else vm.dialog = null }
+      if (menu) {
+          var at by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+          val opener = vm.tourTargets[if (byButton) "menu" else "hint-Start"]?.translate(-at)
+          val key = if (byButton) opener else vm.tourTargets["key-Start"]?.translate(-at)
+          // the word beside the Start key gets a little air at its end
+          val air = if (byButton) 0f else with(dens) { 10.dp.toPx() }
+          FireMenuScrim(p.fire, opener?.let { it.copy(right = it.right + air) }, key, Modifier.matchParentSize().onGloballyPositioned { at = it.positionInRoot() }.then(close))
+      } else Box(Modifier.matchParentSize().background(if (popup) p.fire.scrim.copy(alpha = p.fire.scrim.alpha * 0.55f) else p.fire.scrim).then(close))
       // cards and menus keep clear of the camera as a whole; the dimmed layer fills the screen
       Box(Modifier.fillMaxSize().padding(LocalCameraSides.current).onGloballyPositioned { origin = it.positionInRoot() }, contentAlignment = Alignment.Center) {
       androidx.compose.runtime.CompositionLocalProvider(LocalOnSolid provides true) {
         if (menu) {
-            // below the header, as high as its entries; a long one ends above the hints
-            FireMenuPanel(dlg.title, p.fire, Modifier.align(Alignment.TopEnd).padding(vertical = FireSpec.HEADER - FireSpec.EDGE).then(inside)) { PickDialog(vm, dlg) }
+            // right above what opened it, in line with the right edge of the content; a long one grows up to the header
+            val below = if (byButton) MENU_BUTTON_TOP else (FireSpec.BAR + FireSpec.HINT_KEY) / 2
+            FireMenuPanel(
+                dlg.title, p.fire,
+                Modifier.align(Alignment.BottomEnd).padding(top = LocalTopInset.current + FireSpec.HEADER - FireSpec.EDGE, bottom = below, end = sidePad() - FireSpec.EDGE).then(inside),
+            ) { PickDialog(vm, dlg) }
             return@CompositionLocalProvider
         }
         val shape = RoundedCornerShape(if (popup) 18.dp else FireSpec.CARD_RADIUS)
@@ -301,7 +316,7 @@ private fun LaunchMethodDialog(vm: AppViewModel, m: Dlg.LaunchMethod) {
 @Composable
 private fun PickDialog(vm: AppViewModel, pick: Dlg.Pick) {
     val fr = rememberAutoFocus()
-    if (!pick.menu || LocalCompact.current) DTitle(pick.title)
+    if (!pick.menu) DTitle(pick.title)
     LazyColumn(Modifier.heightIn(max = dlgMax(360.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         itemsIndexed(pick.options) { i, name ->
             SettingRow(name, null, if (i == pick.selected) "✓" else null, if (i == pick.selected.coerceIn(0, pick.options.lastIndex)) Modifier.focusRequester(fr) else Modifier, icon = pick.icons?.getOrNull(i)) {

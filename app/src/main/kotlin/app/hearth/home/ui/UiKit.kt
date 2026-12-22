@@ -515,7 +515,7 @@ private fun HintItem(k: String, v: String, inert: Set<String>) {
     Row(LocalTourMark.current("hint-$k"), verticalAlignment = Alignment.CenterVertically) {
         k.split("/").forEachIndexed { n, part ->
             if (n > 0) Spacer(Modifier.width(4.dp))
-            HintKey(part, part in inert)
+            Box(LocalTourMark.current("key-$part")) { HintKey(part, part in inert) }
         }
         // a label starting with ~ is shown struck through
         if (v.isNotEmpty()) BasicText(

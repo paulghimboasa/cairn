@@ -207,6 +207,8 @@ fun openMenu(vm: AppViewModel, viewIcon: List<String>?, onView: (() -> Unit)?, e
             else -> extras.firstOrNull { it.label == n }?.icon ?: Icons.more
         }
     }
+    // the places of an earlier screen do not count: what opened the menu reports its own again
+    vm.tourTargets.clear()
     vm.dialog = Dlg.Pick("Menu", items, -1, icons, menu = true) { i ->
         when (val n = items[i]) {
             "Settings" -> vm.open(Screen.Settings)
@@ -217,6 +219,9 @@ fun openMenu(vm: AppViewModel, viewIcon: List<String>?, onView: (() -> Unit)?, e
         }
     }
 }
+
+/** From the bottom of the screen to the top of the buttons in the narrow bottom bar: 16 below them, 56 high. */
+internal val MENU_BUTTON_TOP = 72.dp
 
 class BarAction(val label: String, val icon: List<String>, val onClick: () -> Unit)
 

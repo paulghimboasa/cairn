@@ -1,6 +1,8 @@
 package app.hearth.home.ui
 
-import kotlinx.coroutines.launch
+import app.hearth.home.ui.firelight.FireFact
+import app.hearth.home.ui.firelight.FireUprightVeil
+import app.hearth.home.ui.firelight.FireGameUpright
 import app.hearth.home.ui.firelight.fireFocus
 import app.hearth.home.ui.firelight.FireSpec
 import app.hearth.home.ui.firelight.FireLogoBox
@@ -80,7 +82,7 @@ internal fun fileOf(path: String?): File? = path?.let { File(it) }?.takeIf { it.
 
 /** The picture behind a screen: a hero (or the cover when there is no hero), blurred or sharp, with a scrim so text stays readable. */
 @Composable
-internal fun Backdrop(hero: File?, blur: Int) {
+internal fun Backdrop(hero: File?, blur: Int, /** An even veil over the whole picture, so text reads on any artwork. */ veil: Boolean = true) {
     val p = LocalPal.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // Without a picture this is the plain warm room. The picture keeps its own resolution (no shrinking to a small size). The blur setting
@@ -94,8 +96,7 @@ internal fun Backdrop(hero: File?, blur: Int) {
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 modifier = Modifier.fillMaxSize(),
             )
-            // one even veil over the whole picture, so text reads on any artwork
-            Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.42f else 0.72f)))
+            if (veil) Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.42f else 0.72f)))
         }),
     )
 }
@@ -144,12 +145,16 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
 
     Box(Modifier.fillMaxSize()) {
         // the game page shows its picture sharp
-        Backdrop(hero, 0)
+        Backdrop(hero, 0, veil = !upright())
+        // held upright the picture stays clear at the top and gets darker towards the words
+        if (upright() && hero != null) FireUprightVeil(p.fire)
         Frame(
             "", listOf("A" to "Play", "Y" to (if (m?.favorite == true) "~Favorite" else "Favorite"), "B" to "Back"),
             headerCenter = { SubLabel(sys?.name ?: "", size = 15, maxLines = 1) }, status = !upright(), hasTrailing = false,
         ) {
             val fav = m?.favorite == true
+            val times = m?.plays ?: 0
+            val played = listOfNotNull(if (last != null) "Played " + last else "Not played yet", if (times > 1) "$times times" else null, info).joinToString("  ·  ")
             @Composable
             fun Title() {
                 if (logo != null) {
@@ -189,13 +194,30 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
                     if (!m?.summary.isNullOrBlank()) Label(m?.summary ?: "", Modifier.padding(top = 10.dp), 15, LocalPal.current.text.copy(alpha = 0.88f), maxLines = if (compact) 6 else 3)
                     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         FireEmberDot(last != null, p.fire)
-                        val times = m?.plays ?: 0
-                        SubLabel(listOfNotNull(if (last != null) "Played " + last else "Not played yet", if (times > 1) "$times times" else null, info).joinToString("  ·  "), size = 13, maxLines = 1)
+                        SubLabel(played, size = 13, maxLines = 1)
                     }
                 }
             }
 
-            if (compact) {
+            if (upright()) {
+                FireGameUpright(
+                    meta.map { (k, v) -> FireFact(k, v) }, m?.summary, played, p.fire, lit = last != null,
+                    logoBox = { w, h ->
+                        FireLogoBox(g.title, p.fire, w, h, titleSize = 46f, logoAspect = if (logo == null) null else 1f, center = true, logo = {
+                            // trimmed of its empty margins, as big as the box allows
+                            AsyncImage(
+                                coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(logo).transformations(TrimTransformation).build(),
+                                g.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter,
+                            )
+                        })
+                    },
+                    cover = if (hero == null && cover != null) ({ h -> CoverArt(cover, g.title, sys?.artRatio ?: "2:3", Modifier.height(h), radius = 20.dp) }) else null,
+                ) {
+                    HButton({ vm.play(g) }, Modifier.weight(1f).focusRequester(fr), icon = FireIcons.play, iconFilled = true, label = "Play", kind = BtnKind.Page, size = 50.dp)
+                    HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, iconColor = if (fav) favColor() else null, size = 50.dp)
+                    HButton({ vm.dialog = Dlg.GameMenu(g) }, icon = Icons.more, size = 50.dp)
+                }
+            } else if (compact) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (hero == null && cover != null) CoverArt(cover, g.title, sys?.artRatio ?: "2:3", Modifier.height(170.dp))
                     Title()
@@ -334,7 +356,7 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
                 }
             } else if (g != null) {
                 val ratio = if (special) d.settings.favCoverShape else (sys?.artRatio ?: "2:3")
-                if (upright()) ShowcasePortrait(vm, s.systemId, games, at, { idx = it }, ratio, lastGame?.id, fr)
+                if (upright()) ShowcasePortrait(vm, games, at, { idx = it }, ratio, lastGame?.id, fr)
                 else ShowcaseLandscape(vm, s.systemId, games, at, { idx = it }, ratio, lastGame?.id, special, fr)
             }
         }
@@ -472,7 +494,7 @@ private fun ShowcaseLandscape(
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ShowcasePortrait(
-    vm: AppViewModel, /** The list on screen, for remembering the selected game. */ place: String, games: List<GameEntry>, at: Int, onAt: (Int) -> Unit, ratio: String, lastId: String?,
+    vm: AppViewModel, games: List<GameEntry>, at: Int, onAt: (Int) -> Unit, ratio: String, lastId: String?,
     fr: androidx.compose.ui.focus.FocusRequester,
 ) {
     val d by vm.data.collectAsState()
@@ -491,11 +513,6 @@ private fun ShowcasePortrait(
             try { if (kotlin.math.abs(pager.currentPage - at) > 2) pager.scrollToPage(at) else pager.animateScrollToPage(at) } finally { jumping = false }
         }
     }
-    val input = androidx.compose.ui.platform.LocalInputModeManager.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val anim = LocalAnim.current
-    // a side cover that was tapped is on its way to the middle: further taps wait, so a game is never opened twice
-    val sliding = remember { mutableStateOf(false) }
     val meta = listOfNotNull(
         vm.emulatorFor(g)?.name, regionOfPath(g.path), if (g.discs > 1) g.discs.toString() + " discs" else null, fileLine(g.path)?.takeIf { !isPcGame(vm, g) },
     )
@@ -535,21 +552,9 @@ private fun ShowcasePortrait(
                     Box(
                         (if (page == at) Modifier.tourTarget(vm, "game") else Modifier).graphicsLayer { val sc = 1f - 0.14f * off; scaleX = sc; scaleY = sc; alpha = 1f - 0.45f * off }
                             .clickable {
-                                if (sliding.value) return@clickable
-                                if (page == at) vm.openGame(x)
-                                else if (input.inputMode != androidx.compose.ui.input.InputMode.Touch) onAt(page)
-                                else {
-                                    // a finger: the cover slides to the middle, then the game opens. Swiping meanwhile stops both
-                                    sliding.value = true
-                                    scope.launch {
-                                        try {
-                                            if (anim) pager.animateScrollToPage(page) else pager.scrollToPage(page)
-                                            onAt(page)
-                                            vm.focusMemory[place] = x.id
-                                            vm.openGame(x)
-                                        } finally { sliding.value = false }
-                                    }
-                                }
+                                // a cover at the side only comes to the middle; the one resting in the middle opens its game
+                                if (page != at) onAt(page)
+                                else if (pager.currentPage == page && !pager.isScrollInProgress) vm.openGame(x)
                             },
                     ) {
                         CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(coverH), radius = 14.dp)

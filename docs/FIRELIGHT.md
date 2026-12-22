@@ -39,7 +39,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireKeys.kt` | Hearth's key rows and sizes, `FireKey`. |
 | `FireDialog.kt` | `FireScrim`, `FireDialogCard`. |
 | `FireStates.kt` | `FireLoadingLine`, `FireMessage`, `FireStateScreen` (empty and error), `FireDimMark`, `FireCoal`. |
-| `FireMenus.kt` | `FireMenuPanel` (Start menu), `FirePopupMenu` (the small menu next to an item). |
+| `FireMenus.kt` | `FireMenuPanel` (Start menu) with `FireMenuScrim` behind it, `FirePopupMenu` (the small menu next to an item). |
 | `FireSetup.kt` | `FireSetupFrame`, `FireOptionCard`, `fireSetupFlame`. |
 | `FireSplash.kt` | `FireSplashSpec` (Hearth's timing and sizes) and `FireSplashFrame`; each app's logo animation goes inside. |
 | `FireTour.kt` | `FireTourVeil` (dimmed layer with a hole 12 larger than the item) and `FireTourCard`. |
@@ -49,7 +49,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireCards.kt` | `FireCard`, `FireSettingsHome` (the first page of Settings), `FireSettingsBottomRow`. |
 | `FireQuick.kt` | `FireQuickPanel`, `FireQuickTabs`, `FireSliderCard`, `FireToggleTile`, `FireQuickRow`, `FireSwitch`, `FireStepper`, `FireBarTrack`. |
 | `FireField.kt` | `FireField` (search, address, find), `FireKeyGrid`, `FireSearchScreen`. |
-| `FireGamePage.kt` | `FireGamePage`, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
+| `FireGamePage.kt` | `FireGamePage`, held upright `FireGameUpright` over `FireUprightVeil`, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
 | `FireStarting.kt` | `FireStarting`: the Starting screen of the handover. |
 | `FireSettings.kt` | `FireSettingsPage` (the pages behind the cards), `FireSettingRow`, `FireSettingGroup`, `FireSettingValue`, `FireSwatches`, `FireSettingBar`, `FireAboutPanel`, `fireSettingsTabs`; `FireLicences`. |
 
@@ -92,7 +92,7 @@ data (`FirelightShotsTest`): compare a changed layout with its board before it s
 | App icons | not code: each app's launcher icon (to be drawn) |
 | Dialog, Picker, Permission, Update | `FireScrim` and `FireDialogCard` (pickers: `FireRow` with `ember`) |
 | Search | `FireSearchScreen` with `FireKeyGrid` |
-| Start menu | `FireMenuPanel` with `FireRow` |
+| Start menu | `FireMenuPanel` with `FireRow`, over `FireMenuScrim` |
 | Loading line and a message | `FireLoadingLine`, `FireMessage` |
 | Empty and error screens | `FireStateScreen` with `FireDimMark` or `FireCoal` |
 | Long-press menu | `FirePopupMenu` with `FireRow` |
@@ -182,10 +182,12 @@ Hearth moved first. What it found that holds for every app:
 - **Say the state, not the action** ("Connected", "On", "Off"); **don't offer what is already done** (no "Create
   folder" once it exists); **no game logo right above its own cover** (show the name as text; the logo stays on the
   game page and the pause menu).
-- **Taps on touch:** a tap on a game that isn't selected selects and opens it; upright, a side cover slides to the
-  middle first. Only on touch (`LocalInputModeManager`), so the controller path is untouched. Cauldron's library
-  stays as it is (Paul's decision): there the first tap selects a game and the second starts it, so a wrong tap never
-  starts a game.
+- **Taps on touch:** held sideways, one tap on a game selects and opens it. In Showcase held upright a tap on a cover at
+  the side only brings it to the middle; a tap on the cover resting in the middle opens its game. The controller path is
+  untouched. Cauldron's library stays as it is (Paul's decision): there the first tap selects a game and the second
+  starts it, so a wrong tap never starts a game.
+- **A row that slides to a game passes the ones between:** they must not count as selected. In Showcase held upright this
+  stopped the row halfway, on the wrong game (Hearth's `ShowcasePortrait`, `jumping`; Cauldron has the same code).
 
 ## Screen layout
 
@@ -256,7 +258,13 @@ setup steps still to come are coals.
 - **Home and lists:** as today, in Firelight's surfaces and focus. Hearth's Continue tile is the focused one at start.
 - **Game page:** artwork sharp, the game's logo (or the serif title), details, Play, Options, Favorite. No cover when
   there is artwork; the cover only stands in when there is none.
-- **Game logos** sit in a fixed box, bottom-left, trimmed of their margins: 520 × 120 on the game page (as wide as the
+- **Game page held upright** (`FireGameUpright`, `FireUprightVeil`): the logo big and centred a bit below the middle
+  (without a logo the serif title), some space, then centred the line when it was last played, the facts and up to
+  three lines of the summary, and at the very bottom, near the thumb, Play as wide as it gets, the star and the menu.
+  The picture is clear at the top and darkens towards the bottom. On a short screen the logo moves closer to the text.
+- **Showcase and card view held upright:** the cover takes the room there is and keeps its size from game to game; Play,
+  the star and the menu are at the bottom, near the thumb (Hearth: `ShowcasePortrait`, `GameCards`).
+- **Game logos** sit in a fixed box, bottom-left (held upright bottom-centre, 420 × 150), trimmed of their margins: 520 × 120 on the game page (as wide as the
   Play row), 420 × 56 in the pause menu. A logo narrower than about 2.5 times its height shows the serif title in the
   pause menu instead. The box keeps its height with or without a logo, so nothing below it moves.
 - **Settings:** the first page is cards, one card per page, as many as the app needs (Hearth has eight). The canvas
@@ -319,10 +327,11 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
 - **Search (Hearth, Cauldron, Wildfire):** the field takes the header's place. Hearth's own keys, shared by all three:
   keys on the left, results beside them (below them on a screen held upright). Without a controller on a narrow
   screen the phone's keyboard opens instead, as Hearth does today. Ember is for typing into web pages and other apps.
-- **Start menus:** a panel on the right, 360 wide, 12 below the header and from the right edge. It ends right below
-  its last entry; only a menu too long for the space between the header and the hint bar fills it completely
-  (`FireMenuPanel` does this; place it at the top end of that space). Glass over the app's own screens, solid over a
-  game or a web page. List rows with an icon. Start or B closes it.
+- **Start menus** open where they are opened from, at the bottom right: held sideways right above "Start Menu" in the hint
+  bar, held upright right above the Menu button, 12 from it and in line with the right edge of the content. 360 wide, as
+  high as the entries; a longer menu grows upwards, at most to the header (`FireMenuPanel` at the bottom end of that
+  space). `FireMenuScrim` dims the rest and leaves "Start Menu" or the button lit, with a ring around the key or button.
+  Glass over the app's own screens, solid over a game or a web page. List rows with an icon. Start or B closes it.
 - **Closing by touch, without a crash:** never put the click that closes a dialog or menu on `FireScrim` with the
   dialog or menu inside it, nor on any box around `FireDialogCard` or `FireMenuPanel`. Both set a `paneTitle`, and
   Compose crashes with "merge function called on unmergeable property PaneTitle" (Hearth did, opening its Start menu).

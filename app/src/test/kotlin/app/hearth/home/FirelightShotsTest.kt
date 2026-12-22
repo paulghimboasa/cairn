@@ -1,5 +1,7 @@
 package app.hearth.home
 
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.foundation.Canvas
@@ -209,7 +211,7 @@ class FirelightShotsTest {
     @Test fun partStart() = board("part_start", art = true) { pal ->
         Home(pal, -1)
         Box(Modifier.fillMaxSize().background(pal.scrim.copy(alpha = 0.35f))) {
-            FireMenuPanel("Menu", pal, Modifier.align(Alignment.TopEnd).padding(vertical = 56.dp)) {
+            FireMenuPanel("Menu", pal, Modifier.align(Alignment.BottomEnd).padding(top = 44.dp, bottom = 48.dp, end = 16.dp)) {
                 FireRow("Theme and look", pal, true, icon = FireIcons.theme)
                 FireRow("Settings", pal, false, icon = FireIcons.settings)
                 FireRow("Switch to Cauldron", pal, false, icon = FireIcons.home)
@@ -466,6 +468,8 @@ class FirelightShotsTest {
         name: String, data: AppData?,
         /** The space a camera takes at the left and the right of a screen held sideways, in Hearth's units. */
         camera: Pair<Int, Int>? = null,
+        /** Tapped by a finger one after the other, as shares of the screen's width and height. */
+        taps: List<Pair<Float, Float>> = emptyList(),
         /** Pressed on the D-pad before the picture is taken. */
         keys: List<androidx.compose.ui.input.key.Key> = emptyList(),
         open: ((AppViewModel) -> Unit)? = null,
@@ -502,6 +506,7 @@ class FirelightShotsTest {
         settle(1500)
         if (open != null) { rule.runOnUiThread { open(vm) }; settle(1000) }
         for (k in keys) { rule.onRoot().performKeyInput { pressKey(k) }; settle(400) }
+        for ((x, y) in taps) { rule.onRoot().performTouchInput { click(Offset(width * x, height * y)) }; settle(1200) }
         // pictures load on another thread
         repeat(6) { Thread.sleep(50); settle(200) }
         rule.onRoot().captureRoboImage("build/screens/$name.png")
@@ -565,6 +570,18 @@ class FirelightShotsTest {
             ("snes-2" to d.meta["snes-2"]!!.copy(cover = picture("c2", 200, 300, hues[2]), hero = picture("h2", 640, 360, hues[2]), summary = "A boy, his bat and three friends set out to stop a star that fell on a quiet town.")))
     }
 
+    /** EarthBound with a drawn logo: two bars and a disc, with empty margins around them. */
+    private fun AppData.withLogo(): AppData {
+        val file = java.io.File(java.io.File(org.robolectric.RuntimeEnvironment.getApplication().filesDir, "art").apply { mkdirs() }, "logo2.png")
+        val b = android.graphics.Bitmap.createBitmap(640, 400, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(b)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.color = 0xFFFFD76A.toInt(); cv.drawRoundRect(60f, 90f, 580f, 210f, 30f, 30f, paint)
+        paint.color = 0xFF8C2B1C.toInt(); cv.drawRoundRect(120f, 225f, 520f, 290f, 16f, 16f, paint); cv.drawCircle(320f, 150f, 44f, paint)
+        file.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return copy(meta = meta + ("snes-2" to meta["snes-2"]!!.copy(logo = file.path)))
+    }
+
     private fun sampleEmulator() = EmulatorDef(id = "sample", name = "Cauldron", packages = listOf(org.robolectric.RuntimeEnvironment.getApplication().packageName))
 
     @Test fun realStart() = real("real_start", null)
@@ -593,6 +610,23 @@ class FirelightShotsTest {
     @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realHomeArt43() = real("real_home_art_43", artLibrary())
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneHome() = real("real_phone_home", artLibrary { it.copy(controllerMode = 2) })
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcase() = real("real_phone_showcase", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }, open = snes)
+    // a finger: a cover at the side only comes to the middle, the one in the middle opens its game's page
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcaseSide() {
+        var v: AppViewModel? = null
+        real("real_phone_showcase_side", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }, taps = listOf(0.97f to 0.35f)) { vm -> v = vm; snes(vm) }
+        org.junit.Assert.assertTrue("a tap at the side must not open a game: " + v!!.current, v!!.current is Screen.Games)
+        org.junit.Assert.assertNotEquals("the cover at the side comes to the middle", "snes-2", v!!.focusMemory["snes"])
+    }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcaseOpen() {
+        var v: AppViewModel? = null
+        real("real_phone_showcase_open", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }, taps = listOf(0.97f to 0.35f, 0.5f to 0.35f)) { vm -> v = vm; snes(vm) }
+        org.junit.Assert.assertTrue("a tap in the middle opens the game: " + v!!.current, v!!.current is Screen.Game)
+    }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneGamePage() = real("real_phone_game_page", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }.withLogo()) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneGamePageLight() = real("real_phone_game_page_light", artLibrary { it.copy(controllerMode = 2, gameStyle = 1, theme = ThemeMode.LIGHT) }) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneGamePageNoArt() = real("real_phone_game_page_no_art", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }.let { d -> d.copy(meta = d.meta + ("snes-2" to d.meta["snes-2"]!!.copy(hero = null))) }) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
+    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realGamePageUpright() = real("real_game_page_upright", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }.withLogo()) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneMenu() = real("real_phone_menu", artLibrary { it.copy(controllerMode = 2) }) { vm -> snes(vm); vm.dialog = Dlg.Pick("Menu", listOf("Settings", "Platform settings", "Add platform"), -1, listOf(FireIcons.settings, FireIcons.apps, FireIcons.addPlatform), menu = true) {} }
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneCards() = real("real_phone_cards", artLibrary { it.copy(controllerMode = 2, gameCards = true) }, open = snes)
     // a camera in the display, held sideways: at the left, and turned the other way at the right
     @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realCardsCamera() = real("real_cards_camera", artLibrary { it.copy(gameCards = true) }, camera = 50 to 0, open = snes)
