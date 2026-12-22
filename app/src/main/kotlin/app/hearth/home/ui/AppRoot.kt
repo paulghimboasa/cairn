@@ -15,7 +15,6 @@ import app.hearth.home.ui.firelight.FireLoadingLine
 import app.hearth.home.ui.firelight.FireBackdrop
 import app.hearth.home.ui.firelight.FireApp
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -23,7 +22,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -112,7 +110,7 @@ fun AppRoot(vm: AppViewModel) {
         kotlinx.coroutines.delay(25000)
         vm.nextTip(true)?.let { vm.dialog = it }
     }
-    val qamOpen: (() -> Unit)? = if (BuildConfig.QAM && d.settings.qam) ({ vm.toggleQam() }) else null
+    val qamOpen: (() -> Unit)? = if ((BuildConfig.QAM || LocalFakeQam.current) && d.settings.qam) ({ vm.toggleQam() }) else null
     HearthTheme(d) {
         val p = LocalPal.current
         // a simulated screen shape (Settings, System) is drawn centred on black
@@ -189,19 +187,6 @@ fun AppRoot(vm: AppViewModel) {
                         ScreenSwitch(vm, s)
                     }
                     QamPanel(vm)
-                    // a swipe in from the middle of the right edge opens the Quick Access Menu. Android uses the same swipe for Back,
-                    // so this part of the edge is excluded from its gesture; Android allows at most 200 units of height per edge
-                    if (BuildConfig.QAM && d.settings.qam && !vm.qam && vm.current !is Screen.FirstRun) {
-                        Box(
-                            Modifier.align(Alignment.CenterEnd).height(200.dp).width(14.dp).tourTarget(vm, "qam-edge")
-                                .systemGestureExclusion().pointerInput(Unit) {
-                                var dx = 0f
-                                detectHorizontalDragGestures(
-                                    onDragStart = { dx = 0f }, onDragEnd = { if (dx < -40f) vm.toggleQam() }, onHorizontalDrag = { _: androidx.compose.ui.input.pointer.PointerInputChange, a: Float -> dx += a },
-                                )
-                            },
-                        )
-                    }
                     DialogHost(vm)
                     Overlays(vm)
                     if (vm.setupSplash) SetupSplash(vm)

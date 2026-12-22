@@ -125,7 +125,7 @@ data class Settings(
     val appsGrid: Boolean = true,
     /** Package of the icon pack used for the apps list, "" for the icons Android gives each app. */
     val iconPack: String = "",
-    /** The Quick Access Menu (Select, or a swipe in from the middle of the right edge). Off until the player turns it on. */
+    /** The Quick Access Menu (Select, or the round button at the top right). Off until the player turns it on. */
     val qam: Boolean = false,
     /** Keeps the screen on while Hearth is open. Set from the Quick Access Menu. */
     val keepAwake: Boolean = false,

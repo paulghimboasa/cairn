@@ -1,5 +1,6 @@
 package app.hearth.home.ui.firelight
 
+import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ClipOp
@@ -74,13 +75,13 @@ fun Modifier.fireFocusFill(focused: Boolean, pal: FirePal, shape: Shape, animate
 }
 
 /**
- * A name on one line that may be cut off with "…": while its item has focus it scrolls by once, after a short wait, so
- * all of it can be read. Only with [animate]; a name that fits stays as it is. For names in lists, rows and tiles; a
+ * A name on one line that may be cut off with "…": while its item has focus it scrolls by, after a short wait, and
+ * again after a pause of 2.5 seconds, so all of it can be read. Only with [animate]; a name that fits stays as it is. For names in lists, rows and tiles; a
  * large title that stands alone takes the whole width and a second line instead.
  */
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.fireLongName(focused: Boolean, animate: Boolean): Modifier =
-    if (focused && animate) this.basicMarquee(iterations = 1, initialDelayMillis = 900) else this
+    if (focused && animate) this.basicMarquee(Int.MAX_VALUE, MarqueeAnimationMode.Immediately, 2500, 900) else this
 
 /**
  * The Firelight focus of one item, the same in every app. Put it first in the item's modifier chain, before its clip and

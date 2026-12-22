@@ -106,7 +106,7 @@ fun DialogHost(vm: AppViewModel) {
     }
     // The tour and its tips are drawn over the real screen, not in a dialog box
     val overlayMod = Modifier
-        .focusProperties { exit = { FocusRequester.Cancel } }
+        .focusProperties { exit = { if (vm.dialogLetsGo) FocusRequester.Default else FocusRequester.Cancel } }
         .focusRequester(dialogFr)
         .onFocusChanged { hasFocus = it.hasFocus }
         .focusGroup()
@@ -133,7 +133,7 @@ fun DialogHost(vm: AppViewModel) {
     // keeps the controller inside the dialog
     val inside = Modifier
         .pointerInput(Unit) { detectTapGestures { } }
-        .focusProperties { exit = { FocusRequester.Cancel } }
+        .focusProperties { exit = { if (vm.dialogLetsGo) FocusRequester.Default else FocusRequester.Cancel } }
         .focusRequester(dialogFr)
         .onFocusChanged { hasFocus = it.hasFocus }
         .focusGroup()

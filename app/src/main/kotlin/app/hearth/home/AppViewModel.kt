@@ -104,7 +104,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val back = focusBeforeDialog
                 focusBeforeDialog = null
                 // asked for at once, before the dialog is taken out of the tree, so the focus never lands on the first item on the way back
-                if (back != null && stack.lastOrNull() == screenBeforeDialog) runCatching { back.requestFocus() }
+                if (back != null && stack.lastOrNull() == screenBeforeDialog) {
+                    // a dialog keeps the focus inside while it is open: it has to let go first, or this does nothing and the focus falls on the first item
+                    dialogLetsGo = true
+                    runCatching { back.requestFocus() }
+                    dialogLetsGo = false
+                }
                 if (back != null) viewModelScope.launch { delay(160); if (dialogState == null && stack.lastOrNull() == screenBeforeDialog) runCatching { back.requestFocus() } }
             }
             dialogState = v
@@ -145,6 +150,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var query by mutableStateOf("")
     /** True while the platform chooser is in reorder mode. */
     var reorderMode by mutableStateOf(false)
+    /** Reordering was opened with the button under the platforms: the focus goes back there afterwards. */
+    var reorderFromButton = false
     /** The Quick Access Menu is open, and which tab: quick, game, apps, activity or shortcuts. */
     /** True while a controller is in use: a gamepad is connected, or a gamepad key was pressed. It decides the hints and wording, not the layout. */
     var controller by mutableStateOf(false)
@@ -187,6 +194,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val focusMemory = HashMap<String, String>()
     /** When the last dialog closed, in milliseconds. Settings ignores focus moves for a moment after that. */
     var dialogClosedAt = 0L
+    /** True for the moment a closing dialog hands the focus back: the only time it may leave the dialog. */
+    var dialogLetsGo = false
+        private set
     private var focusBeforeDialog: androidx.compose.ui.focus.FocusRequester? = null
     private var screenBeforeDialog: Screen? = null
 
@@ -264,6 +274,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return if (data.value.settings.startScreen == 1 && sys != null) listOf(Screen.Platforms, Screen.Games(sys)) else listOf(Screen.Platforms)
     }
 
+    /**
+     * Without the platforms that are gone: one that was removed, or Favorites and Recent once they are hidden. The first platform takes
+     * their place; with none left it is the platform chooser.
+     */
+    private fun onlyShown(s: List<Screen>): List<Screen> {
+        val ids = cycleIds()
+        val first = data.value.systems.firstOrNull()?.id
+        return s.mapNotNull { x -> if (x is Screen.Games && !x.hidden && x.systemId !in ids) first?.let { Screen.Games(it) } else x }.ifEmpty { listOf(Screen.Platforms) }
+    }
+
+    /** L1 and R1: the platform before or after [from] in the bar. From one that is not in the bar it goes to the first platform. */
+    fun stepPlatform(from: String, forward: Boolean) {
+        val ids = cycleIds()
+        val at = ids.indexOf(from)
+        if (at < 0) (data.value.systems.firstOrNull()?.id ?: ids.firstOrNull())?.let { switchPlatform(it) }
+        else if (ids.size > 1) switchPlatform(ids[(at + (if (forward) 1 else ids.size - 1)) % ids.size])
+    }
+
+    /** Where the platform bar was scrolled to (item and offset), kept from one platform to the next. */
+    var tabsPlace = 0 to 0
+
     /** Platform ids in the order L1 and R1 cycle through: Favorites and Recent (when shown), then the platforms. */
     fun cycleIds(): List<String> {
         val st = data.value.settings
@@ -324,7 +355,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (settingsDetail && current is Screen.Settings) { settingsDetail = false; return true }
         // in the first-run setup B goes one step back (the controller calls this directly, not Android's back handler)
         if (current is Screen.FirstRun && firstRunStep > 0) { firstRunStep -= 1; return true }
-        if (stack.size > 1) { stack = stack.dropLast(1); return true }
+        if (stack.size > 1) { stack = onlyShown(stack.dropLast(1)); return true }
         // on the platform chooser B opens the game launcher
         if (current is Screen.Platforms) return openLauncher()
         return false
@@ -886,7 +917,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- quick access menu ----------
 
-    /** Select or the edge swipe: opens or closes the menu. Does nothing while it is switched off or during setup. */
+    /** Select or the round button: opens or closes the menu. Does nothing while it is switched off or during setup. */
     fun toggleQam() {
         if (!BuildConfig.QAM || !data.value.settings.qam || current is Screen.FirstRun || setupSplash) return
         if (qam) { qam = false; return }
@@ -1704,6 +1735,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startQamTour() {
         set { it.copy(qamTourDone = true) }
+        tourTargets.clear() // places from another screen do not count
         dialog = Dlg.QamTour
         qamTourGo(0)
     }

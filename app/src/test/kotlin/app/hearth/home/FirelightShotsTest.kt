@@ -69,6 +69,7 @@ class FirelightShotsTest {
             }
         }
         rule.waitForIdle()
+        after?.invoke(vm)
         rule.onRoot().captureRoboImage("build/screens/$name.png")
     }
 
@@ -472,6 +473,10 @@ class FirelightShotsTest {
         taps: List<Pair<Float, Float>> = emptyList(),
         /** Pressed on the D-pad before the picture is taken. */
         keys: List<androidx.compose.ui.input.key.Key> = emptyList(),
+        /** Runs before the picture is taken, with a way to let time pass. */
+        then: ((AppViewModel, (Long) -> Unit) -> Unit)? = null,
+        /** Checked when the picture is taken. */
+        after: ((AppViewModel) -> Unit)? = null,
         open: ((AppViewModel) -> Unit)? = null,
     ) {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
@@ -493,6 +498,7 @@ class FirelightShotsTest {
             androidx.compose.runtime.LaunchedEffect(Unit) { input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
             androidx.compose.runtime.CompositionLocalProvider(app.hearth.home.ui.LocalClock provides { clock },
                 app.hearth.home.ui.LocalFakeCamera provides camera?.let { it.first.dp to it.second.dp },
+                app.hearth.home.ui.LocalFakeQam provides true,
             ) { AppRoot(vm) }
         }
         // the app's own short waits (the splash, the first focus) run on the main looper and on the test's clock
@@ -506,9 +512,11 @@ class FirelightShotsTest {
         settle(1500)
         if (open != null) { rule.runOnUiThread { open(vm) }; settle(1000) }
         for (k in keys) { rule.onRoot().performKeyInput { pressKey(k) }; settle(400) }
+        then?.invoke(vm) { settle(it) }
         for ((x, y) in taps) { rule.onRoot().performTouchInput { click(Offset(width * x, height * y)) }; settle(1200) }
         // pictures load on another thread
         repeat(6) { Thread.sleep(50); settle(200) }
+        after?.invoke(vm)
         rule.onRoot().captureRoboImage("build/screens/$name.png")
     }
 
@@ -705,6 +713,88 @@ class FirelightShotsTest {
     }
 
     // ---- dialogs and menus
+    private fun press(k: androidx.compose.ui.input.key.Key) = rule.onRoot().performKeyInput { pressKey(k) }
+    private val down = androidx.compose.ui.input.key.Key.DirectionDown
+    private val enter = androidx.compose.ui.input.key.Key.Enter
+
+    /** Closing a dialog: the focus goes straight back to the button, never by way of the first tile. */
+    @Test fun dialogGivesFocusBack() = real("real_focus_after_dialog", library(), then = { vm, settle ->
+        press(down); settle(300); press(down); settle(300)
+        val button = app.hearth.home.ui.LastFocus.current!!
+        press(enter); settle(900)
+        org.junit.Assert.assertTrue("Add platform opens its dialog: " + vm.dialog, vm.dialog is Dlg.AddSystem)
+        rule.runOnUiThread { runCatching { button.requestFocus() } }; settle(32)
+        org.junit.Assert.assertNotSame("an open dialog keeps the focus", button, app.hearth.home.ui.LastFocus.current)
+        rule.runOnUiThread { vm.dialog = null }
+        for (i in 0..30) {
+            org.junit.Assert.assertSame("the focus is on the button at step $i", button, app.hearth.home.ui.LastFocus.current)
+            settle(16)
+        }
+    })
+
+    /** Back from reordering, the focus is on Reorder again, never on the first tile in between. */
+    @Test fun reorderGivesFocusBack() = real("real_focus_after_reorder", library(), then = { vm, settle ->
+        press(down); settle(300); press(down); settle(300); press(right); settle(300)
+        val at = app.hearth.home.ui.LastFocus.bounds
+        press(enter); settle(600)
+        org.junit.Assert.assertTrue("Reorder opens", vm.reorderMode)
+        val row = app.hearth.home.ui.LastFocus.current
+        rule.runOnUiThread { vm.reorderMode = false }
+        val seen = mutableListOf<androidx.compose.ui.geometry.Rect?>()
+        for (i in 0..30) { settle(16); if (app.hearth.home.ui.LastFocus.current !== row) seen += app.hearth.home.ui.LastFocus.bounds }
+        org.junit.Assert.assertEquals("only the button had the focus", setOf(at), seen.toSet())
+    })
+
+    /** The controller has the buttons itself: it never stops on their hints. */
+    @Test fun hintsAreForFingers() = real("real_hints", artLibrary(), open = snes, then = { _, settle ->
+        repeat(4) { press(down); settle(200) }
+        val seen = mutableSetOf<androidx.compose.ui.geometry.Rect?>()
+        repeat(8) { press(right); settle(200); seen += app.hearth.home.ui.LastFocus.bounds }
+        org.junit.Assert.assertTrue("only Apps can have the focus in the bar: $seen", seen.all { it != null && it.right < 640f })
+    })
+
+    /** A finger can tap the word beside a key too. */
+    @Test fun hintWordOpensMenu() = real("real_hint_word", artLibrary(), open = snes, taps = listOf(0.968f to 0.963f), after = { vm ->
+        org.junit.Assert.assertTrue("Menu opens: " + vm.dialog, (vm.dialog as? Dlg.Pick)?.menu == true)
+    })
+
+    // ---- the button of the Quick Access Menu
+    private val quick: (Settings) -> Settings = { it.copy(qam = true) }
+    @Test fun realQuickButton() = real("real_quick_button", artLibrary(quick), open = snes)
+    @Test fun realQuickButtonLight() = real("real_quick_button_light", artLibrary { quick(it).copy(theme = ThemeMode.LIGHT) }, open = snes)
+    @Test fun realQuickButtonHome() = real("real_quick_button_home", artLibrary(quick))
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneQuickButton() = real("real_phone_quick_button", artLibrary { quick(it).copy(controllerMode = 2) }, open = snes)
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneQuickButtonHome() = real("real_phone_quick_button_home", artLibrary { quick(it).copy(controllerMode = 2) })
+    @Test fun realQuickButtonTour() = real("real_quick_button_tour", artLibrary(quick)) { vm -> snes(vm); vm.startQamTour() }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneQuickButtonTour() = real("real_phone_quick_button_tour", artLibrary { quick(it).copy(controllerMode = 2) }) { vm -> snes(vm); vm.startQamTour() }
+
+    // ---- more platforms than the bar holds
+    private fun many(settings: (Settings) -> Settings = { it }): AppData = artLibrary(settings).let { d ->
+        d.copy(systems = d.systems + listOf("nes" to "NES", "gb" to "Game Boy", "dc" to "Dreamcast").map { (id, name) -> SystemCfg(id, name, "/roms/$id", listOf("zip"), "sample") })
+    }
+    @Test fun realTabsStart() = real("real_tabs_start", many(quick), open = snes)
+    @Test fun realTabsMiddle() = real("real_tabs_middle", many(quick), open = snes, then = { vm, settle ->
+        repeat(3) { InputBus.events.tryEmit(Pad.R1); settle(500) }
+        org.junit.Assert.assertEquals(Screen.Games("psp"), vm.current)
+    })
+    @Test fun realTabsEnd() = real("real_tabs_end", many(quick)) { vm -> vm.open(Screen.Games("dc")) }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneTabs() = real("real_phone_tabs", many { quick(it).copy(controllerMode = 2) }) { vm -> vm.open(Screen.Games("n64")) }
+    @Test fun realTabsFocus() = real("real_tabs_focus", many(quick), open = snes, then = { _, settle ->
+        repeat(2) { press(androidx.compose.ui.input.key.Key.DirectionUp); settle(300) }
+        repeat(4) { press(right); settle(300) }
+    })
+
+    /** Removing the platform that is open: the first one opens, and L1 and R1 go on from there. */
+    @Test fun removedPlatform() = real("real_removed_platform", many()) { vm ->
+        vm.open(Screen.Games("snes")); vm.open(Screen.SystemEdit("snes"))
+        vm.removeSystem("snes")
+        org.junit.Assert.assertEquals(listOf(Screen.Platforms, Screen.Games("gba")), vm.stack)
+        vm.stepPlatform("gba", true)
+        org.junit.Assert.assertEquals(Screen.Games("psx"), vm.current)
+        vm.switchPlatform("not there"); vm.stepPlatform("not there", true)
+        org.junit.Assert.assertEquals(Screen.Games("gba"), vm.current)
+    }
+
     @Test fun realMenu() = real("real_menu", library()) { vm -> vm.dialog = Dlg.Pick("Menu", listOf("Settings", "Change view", "Add platform"), -1, listOf(FireIcons.settings, FireIcons.apps, FireIcons.addPlatform), menu = true) {} }
     @Test fun realGameMenu() = real("real_game_menu", artLibrary { it.copy(gameGrid = true) }) { vm -> snes(vm); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ vm.dialog = Dlg.GameMenu(vm.gameById("snes-2")!!) }, 700) }
     @Test fun realPick() = real("real_pick", library()) { vm -> vm.dialog = Dlg.Pick("Sort games by", listOf("Name", "Last played", "Most played"), 1) {} }

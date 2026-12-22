@@ -2,6 +2,7 @@
 
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireIcons
 import app.hearth.home.ui.firelight.fireFocusShare
 import app.hearth.home.ui.firelight.fireMix
 import app.hearth.home.ui.firelight.fireInk
@@ -161,6 +162,8 @@ fun cameraStart(): Dp = LocalCameraSides.current.calculateStartPadding(androidx.
 @Composable
 fun cameraEnd(): Dp = LocalCameraSides.current.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
 
+/** For the pictures of the tests, which run on the standard edition: shows the Quick Access Menu's button there too. */
+val LocalFakeQam = staticCompositionLocalOf { false }
 /** Only for the picture tests: the camera's space at the left and the right of a screen held sideways, in units. */
 val LocalFakeCamera = staticCompositionLocalOf<Pair<Dp, Dp>?> { null }
 
@@ -480,32 +483,32 @@ private fun padFor(key: String): app.hearth.home.Pad? = when (key) {
     else -> null
 }
 
-/** A button badge, drawn by the kit in the kit's size. The area to tap, and the item a controller can stop on, is at least 40. */
+/** A button badge, drawn by the kit in the kit's size. The area to tap is at least 40; a controller never stops on it. */
 @Composable
-internal fun HintKey(key: String, inert: Boolean, /** The quiet badge beside tabs. */ dim: Boolean = false) {
+internal fun HintKey(key: String, inert: Boolean, /** The quiet badge beside tabs. */ dim: Boolean = false, /** False when something around the key takes the tap. */ tappable: Boolean = true) {
     val p = LocalPal.current
-    val back = LocalBack.current
+    val badge = if (dim) FireSpec.HINT_KEY_COMPACT else FireSpec.HINT_KEY
+    val act = if (tappable) hintAction(key, inert) else null
+    Box(Modifier.heightIn(min = 40.dp).widthIn(min = 40.dp).fingerOnly(act), contentAlignment = Alignment.Center) { FireHintKey(key, p.fire, dim = dim, size = badge) }
+}
+
+/** What a tap on a hint does: the same as the button on the controller. A has none, it acts on the item that has the focus. */
+@Composable
+private fun hintAction(key: String, inert: Boolean): (() -> Unit)? {
+    val back = LocalBackTap.current
     val pad = padFor(key)
-    val act: (() -> Unit)? = when {
+    return when {
         inert -> null
         pad != null -> ({ app.hearth.home.InputBus.events.tryEmit(pad); Unit })
         key == "B" -> back
         else -> null
     }
-    val size = Modifier.heightIn(min = 40.dp).widthIn(min = 40.dp)
-    val badge = if (dim) FireSpec.HINT_KEY_COMPACT else FireSpec.HINT_KEY
-    if (act != null) {
-        // focusable, so the ring shows when the D-pad reaches it
-        FocusBox(act, size, RoundedCornerShape(50), plain = true, contentAlignment = Alignment.Center) {
-            FireHintKey(key, p.fire, Modifier.fireFocus(LocalItemFocused.current, FireFocusKind.Dense, FireSpec.PILL_RADIUS, p.fire, LocalAnim.current), dim, size = badge)
-        }
-    } else {
-        // for a finger only: the D-pad does not stop here, so the way the focus moves stays the same
-        val tap = if (key == "B" && !inert) LocalBackTap.current else null
-        val touch = if (tap == null) Modifier else Modifier.focusProperties { canFocus = false }.clip(RoundedCornerShape(50)).clickable { tap() }
-        Box(size.then(touch), contentAlignment = Alignment.Center) { FireHintKey(key, p.fire, dim = dim, size = badge) }
-    }
 }
+
+/** For a finger only: the controller never stops here, it has the button itself. */
+@Composable
+private fun Modifier.fingerOnly(act: (() -> Unit)?): Modifier = if (act == null) this else
+    this.focusProperties { canFocus = false }.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { app.hearth.home.Sounds.select(); act() }
 
 @Composable
 fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) {
@@ -527,10 +530,12 @@ fun HintItems(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()
 private fun HintItem(k: String, v: String, inert: Set<String>) {
     val f = LocalPal.current.fire
     // centred, so the badge and its word share one centre line. The space to the next hint is outside the tour's ring
-    Row(LocalTourMark.current("hint-$k"), verticalAlignment = Alignment.CenterVertically) {
+    // one key: its word can be tapped too. Two keys ("L1/R1") are tapped one by one
+    val one = '/' !in k
+    Row(LocalTourMark.current("hint-$k").fingerOnly(if (one) hintAction(k, k in inert) else null), verticalAlignment = Alignment.CenterVertically) {
         k.split("/").forEachIndexed { n, part ->
             if (n > 0) Spacer(Modifier.width(4.dp))
-            Box(LocalTourMark.current("key-$part")) { HintKey(part, part in inert) }
+            Box(LocalTourMark.current("key-$part")) { HintKey(part, part in inert, tappable = !one) }
         }
         // a label starting with ~ is shown struck through
         if (v.isNotEmpty()) BasicText(
@@ -578,6 +583,12 @@ fun Frame(
             if (!compact && onSearch != null) {
                 if (status) Spacer(Modifier.width(12.dp))
                 HButton(onSearch, LocalTourMark.current("search"), icon = Icons.search, size = 44.dp)
+            }
+            // the Quick Access Menu, on the screens with a search: beside it, or alone at the end on a narrow screen, where the menu comes from below
+            val quick = LocalQamOpen.current
+            if (quick != null && onSearch != null) {
+                Spacer(Modifier.width(if (compact) 8.dp else 10.dp))
+                HButton(quick, LocalTourMark.current("qam-button"), icon = if (compact) FireIcons.quickMenuUpright else FireIcons.quickMenu, size = 44.dp)
             }
             // held upright the time and the battery are in the strip beside the camera
             if (status && !upright()) {

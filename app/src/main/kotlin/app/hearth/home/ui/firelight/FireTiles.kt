@@ -123,7 +123,7 @@ object FireIconTileSpec {
  * A tile with an icon or a [picture] over a bar with the name, as the Continue card: an app, a running app, a site. The
  * picture always keeps its own background; focused, only the bar turns to the colour of focus. A one-colour icon in the
  * bar ([leading]) flips with the text (see [fireLightOutline]), a coloured one stays as it is. Give the tile its whole
- * height in [modifier]; the bar takes its part of it. A name that is too long scrolls by once. Grow focus.
+ * height in [modifier]; the bar takes its part of it. A name that is too long scrolls by. Grow focus.
  */
 @Composable
 fun FireIconTile(

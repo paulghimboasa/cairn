@@ -1,5 +1,20 @@
 package app.hearth.home.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.animateScrollBy
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.snapshotFlow
 import app.hearth.home.ui.firelight.FireCameraStrip
 import android.content.Context
 import android.content.Intent
@@ -132,7 +147,7 @@ fun CameraStrip() {
 fun StatusBar() {
     val p = LocalPal.current
     val (time, level) = timeAndBattery()
-    // display only: Select and the swipe from the right edge open the Quick Access Menu
+    // display only: Select and the round button beside it open the Quick Access Menu
     FireStatus(time, level, p.fire)
 }
 
@@ -144,12 +159,19 @@ private fun batteryLevel(ctx: Context): Int {
     return if (l < 0 || s <= 0) -1 else l * 100 / s
 }
 
+/** The widest the platform bar gets on a wide screen: Favorites, Recent and three platforms. */
+private val TABS_WIDTH = 384.dp
+private val TABS_FADE = 34.dp
+
 /** Platform tabs. L1 and R1 switch the platform, and a finger can tap a tab. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
     val p = LocalPal.current
     val compact = LocalCompact.current
-    val state = rememberLazyListState()
+    // the bar stays where it was when the platform changes: the new screen starts from the place the last one left
+    val state = rememberLazyListState(vm.tabsPlace.first, vm.tabsPlace.second)
+    LaunchedEffect(state) { snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }.collect { (i, o) -> vm.tabsPlace = i to o } }
     val tabs = vm.cycleIds().map { id ->
         when (id) {
             "__fav" -> id to "Favorites"
@@ -158,13 +180,41 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
         }
     }
     val at = tabs.indexOfFirst { it.first == activeId }
-    LaunchedEffect(at) { if (at >= 0) state.animateScrollToItem((at - 1).coerceAtLeast(0)) }
+    val anim = LocalAnim.current
+    val fadePx = with(LocalDensity.current) { TABS_FADE.toPx() }
+    // moves only as far as needed: the open platform always stands clear of the faded ends
+    LaunchedEffect(at, tabs.size) {
+        if (at < 0) return@LaunchedEffect
+        snapshotFlow { state.layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
+        if (state.layoutInfo.visibleItemsInfo.none { it.index == at }) state.scrollToItem(at)
+        val info = state.layoutInfo
+        val item = info.visibleItemsInfo.find { it.index == at } ?: return@LaunchedEffect
+        val start = item.offset - (if (at > 0) fadePx else 0f) - info.viewportStartOffset
+        val end = item.offset + item.size + (if (at < tabs.lastIndex) fadePx else 0f) - info.viewportEndOffset
+        val by = if (start < 0) start else if (end > 0) end else 0f
+        if (by != 0f) { if (anim) state.animateScrollBy(by) else state.scrollBy(by) }
+    }
+    val fadeStart by animateFloatAsState(if (state.canScrollBackward) 1f else 0f, tween(if (anim) 160 else 0), label = "tabsStart")
+    val fadeEnd by animateFloatAsState(if (state.canScrollForward) 1f else 0f, tween(if (anim) 160 else 0), label = "tabsEnd")
+    // with the D-pad on the bar, the item with the focus stays clear of the fade as well
+    val clear = remember(fadePx) {
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+                if (offset < fadePx) offset - fadePx else if (offset + size > containerSize - fadePx) offset + size - (containerSize - fadePx) else 0f
+        }
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         val showKeys = !compact || LocalController.current
         if (showKeys) { HintKey("L1", false, dim = true); Spacer(Modifier.width(2.dp)) }
         // the kit's tab row as a list of its own, so any number of platforms scrolls; the active tab is quiet unless it has focus
-        LazyRow(
-            Modifier.weight(1f, fill = false).height(46.dp).fireGlass(p.fire, RoundedCornerShape(50)).clip(RoundedCornerShape(50)), state = state,
+        // held sideways it never grows past five entries; what does not fit fades out at the end it continues
+        CompositionLocalProvider(LocalBringIntoViewSpec provides clear) { LazyRow(
+            Modifier.weight(1f, fill = false).then(if (compact) Modifier else Modifier.widthIn(max = TABS_WIDTH)).height(46.dp).fireGlass(p.fire, RoundedCornerShape(50)).clip(RoundedCornerShape(50))
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+                    drawContent()
+                    if (fadeStart > 0f) drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 1f - fadeStart), Color.Black), 0f, fadePx), blendMode = BlendMode.DstIn)
+                    if (fadeEnd > 0f) drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Black.copy(alpha = 1f - fadeEnd)), size.width - fadePx, size.width), blendMode = BlendMode.DstIn)
+                }, state = state,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             itemsIndexed(tabs, key = { _, s -> s.first }) { i, tab ->
@@ -182,7 +232,7 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
                     }
                 }
             }
-        }
+        } }
         if (showKeys) { Spacer(Modifier.width(2.dp)); HintKey("R1", false, dim = true) }
     }
 }

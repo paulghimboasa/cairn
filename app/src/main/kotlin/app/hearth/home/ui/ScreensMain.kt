@@ -159,7 +159,15 @@ private fun ReorderScreen(vm: AppViewModel) {
 private fun PlatformsNormal(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val p = LocalPal.current
-    val fr = rememberAutoFocus()
+    // back from reordering, the focus is on the button that opened it, at once; else on the first entry
+    val fromReorder = remember { vm.reorderFromButton.also { vm.reorderFromButton = false } }
+    val reorderFr = remember { FocusRequester() }
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (fromReorder) runCatching { reorderFr.requestFocus() }
+        delay(80)
+        runCatching { (if (fromReorder) reorderFr else fr).requestFocus() }
+    }
     val grid = d.settings.platformGrid
     val fav = remember(d.games, d.meta) { vm.favorites() }
     val rec = remember(d.games, d.meta) { vm.recent() }
@@ -313,7 +321,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
           // always the same place: centred, just above the bottom bar
           Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
               HButton({ vm.dialog = Dlg.AddSystem }, Modifier.tourTarget(vm, "add"), icon = Icons.addPlatform, label = "Add platform")
-              if (d.systems.size > 1) HButton({ vm.reorderMode = true }, label = "Reorder")
+              if (d.systems.size > 1) HButton({ vm.reorderFromButton = true; vm.reorderMode = true }, Modifier.focusRequester(reorderFr), label = "Reorder")
           }
         }
     }
@@ -491,13 +499,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             Pad.START -> openMenu(vm, if (cards) Icons.cards else if (grid) Icons.apps else Icons.list, { vm.cycleGameView() }, extras)
             Pad.SELECT -> {}
             Pad.L1, Pad.R1 -> {
-                if (!s.hidden) {
-                    val ids = vm.cycleIds()
-                    val at = ids.indexOf(s.systemId)
-                    if (at >= 0 && ids.size > 1) {
-                        vm.switchPlatform(ids[(at + (if (pad == Pad.R1) 1 else ids.size - 1)) % ids.size])
-                    }
-                }
+                if (!s.hidden) vm.stepPlatform(s.systemId, pad == Pad.R1)
             }
         }
     }

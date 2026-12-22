@@ -209,7 +209,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
 
             if (upright()) {
                 FireGameUpright(
-                    meta.map { (k, v) -> FireFact(k, v) }, m?.summary, played, p.fire, lit = last != null,
+                    meta.map { (k, v) -> FireFact(k, v) }, m?.summary, played, p.fire, lit = last != null, glass = hero != null,
                     // the same height as in Showcase: there Play sits above the row of buttons, or above the hints
                     bottom = if (compact && !LocalController.current) 96.dp else 14.dp,
                     logoBox = { w, h ->
@@ -217,7 +217,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
                             // trimmed of its empty margins, as big as the box allows
                             AsyncImage(
                                 coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(logo).transformations(TrimTransformation).build(),
-                                g.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter,
+                                g.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, alignment = Alignment.Center,
                             )
                         })
                     },
@@ -325,9 +325,7 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
             Pad.Y -> if (g != null) vm.toggleFavorite(g)
             Pad.START -> openMenu(vm, null, null, extras)
             Pad.L1, Pad.R1 -> {
-                val ids = vm.cycleIds()
-                val i = ids.indexOf(s.systemId)
-                if (i >= 0 && ids.size > 1) vm.switchPlatform(ids[(i + (if (pad == Pad.R1) 1 else ids.size - 1)) % ids.size])
+                vm.stepPlatform(s.systemId, pad == Pad.R1)
             }
             else -> {}
         }

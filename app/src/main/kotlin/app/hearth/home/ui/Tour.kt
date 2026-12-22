@@ -334,14 +334,14 @@ fun QamTourOverlay(vm: AppViewModel, cardMod: Modifier) {
     val touch = !LocalController.current
     val upright = LocalUpright.current
     LaunchedEffect(Unit) { InputBus.events.collect { pad -> if (pad == Pad.START) vm.endQamTour() } }
-    val key = when (step) { 0 -> "qam-edge"; 1 -> "qam-rail"; 2, 3 -> "qam-content"; else -> null }
+    val key = when (step) { 0 -> "qam-button"; 1 -> "qam-rail"; 2, 3 -> "qam-content"; else -> null }
     val dens = LocalDensity.current
     var origin by remember { mutableStateOf(Offset.Zero) }
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }.pointerInput(Unit) { detectTapGestures { } }) {
         val wPx = with(dens) { maxWidth.toPx() }
         val hPx = with(dens) { maxHeight.toPx() }
         // the menu's targets only count while it is open, so a ring never stays on a place that was left
-        val target = key?.let { k -> vm.tourTargets[k]?.takeIf { k == "qam-edge" || vm.qam }?.translate(-origin) }
+        val target = key?.let { k -> vm.tourTargets[k]?.takeIf { k == "qam-button" || vm.qam }?.translate(-origin) }
             // the tab buttons with the same air on every side, clear of the screen's edge
             ?.let { r -> if (key == "qam-rail") r.inflate(with(dens) { 6.dp.toPx() }) else r }
         val rings = if (target != null) tourRings(listOf(target), with(dens) { (if (key == "qam-rail") 4.dp else FireSpec.EDGE).toPx() }, 0f, wPx, hPx) else emptyList()
@@ -356,6 +356,11 @@ fun QamTourOverlay(vm: AppViewModel, cardMod: Modifier) {
         val place: Modifier = when {
             target == null -> Modifier.align(Alignment.Center)
             upright && vm.qam -> Modifier.align(Alignment.TopCenter).padding(top = 16.dp)
+            // the button is in the header: the card goes below it
+            step == 0 -> {
+                val x = (target.center.x - cardWpx / 2).coerceIn(edge + camL, maxOf(edge + camL, wPx - cardWpx - edge - camR))
+                Modifier.align(Alignment.TopStart).offset { IntOffset(x.toInt(), (target.bottom + gap).toInt()) }
+            }
             else -> {
                 val x = (target.left - gap - cardWpx).coerceIn(edge + camL, maxOf(edge + camL, wPx - cardWpx - edge - camR))
                 Modifier.align(Alignment.CenterStart).offset { IntOffset(x.toInt(), 0) }
@@ -370,8 +375,8 @@ fun QamTourOverlay(vm: AppViewModel, cardMod: Modifier) {
                 0 -> {
                     DTitle("The Quick Access Menu")
                     SubLabel(
-                        if (touch) "Swipe in from the marked part of the right edge to open it. The rest of the edge still goes back."
-                        else "Select opens it on every Hearth screen. By touch, swipe in from the marked part of the right edge.",
+                        if (touch) "The round button at the top right opens it."
+                        else "Select opens it on every Hearth screen. By touch, the round button at the top right does.",
                         size = 15, maxLines = 6,
                     )
                 }
