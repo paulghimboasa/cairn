@@ -1,5 +1,7 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.fireSetupFlame
+import app.hearth.home.ui.firelight.FireOptionCard
 import app.hearth.home.ui.firelight.fireCaps
 import app.hearth.home.ui.firelight.FireKey
 import app.hearth.home.ui.firelight.FireField
@@ -230,7 +232,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
                 else "Copy your games into the platform folders in " + d.settings.romRoot.substringAfter("/storage/").let { "…/" + it.substringAfter('/', it) } + ", then press Rescan. Hearth adds each platform it finds games for.",
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CButton("Rescan", { vm.rescan() }, Modifier.focusRequester(fr), primary = true)
+                    CButton("Rescan", { vm.rescan() }, Modifier.focusRequester(fr), page = true)
                     HButton({ vm.dialog = Dlg.AddSystem }, Modifier.tourTarget(vm, "add"), icon = Icons.addPlatform, label = "Add platform")
                 }
                 Spacer(Modifier.height(4.dp))
@@ -240,7 +242,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
             }
         } else if (tiles.isEmpty()) {
             EmptyState("No platforms yet", "Add a platform and point it at the folder with your games.") {
-                CButton("Add a platform", { vm.dialog = Dlg.AddSystem }, Modifier.focusRequester(fr), primary = true)
+                CButton("Add a platform", { vm.dialog = Dlg.AddSystem }, Modifier.focusRequester(fr), page = true)
             }
         } else Column(Modifier.fillMaxSize()) {
           Box(Modifier.weight(1f)) {
@@ -422,7 +424,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             ) {
                 if (!special && !s.hidden) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CButton("Platform settings", { vm.open(Screen.SystemEdit(s.systemId)) }, Modifier.focusRequester(fr), primary = true)
+                        CButton("Platform settings", { vm.open(Screen.SystemEdit(s.systemId)) }, Modifier.focusRequester(fr), page = true)
                         CButton("Scan again", { vm.rescan() })
                     }
                     Spacer(Modifier.height(4.dp))
@@ -917,7 +919,7 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
     Frame(
         sys.name, listOf("A" to "Select", "B" to "Back"),
         trailing = {
-            if (id != "android") CButton("Sync · " + games.size, { vm.syncSystem(id) }, primary = true)
+            if (id != "android") CButton("Sync · " + games.size, { vm.syncSystem(id) }, page = true)
         },
     ) {
         LazyColumn(Modifier.fillMaxSize().firePanel(), contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1103,28 +1105,31 @@ fun FirstRunScreen(vm: AppViewModel) {
       Row(Modifier.weight(1f).fillMaxWidth()) {
         // the arch on the left: its flame grows with every step that is done
         if (!compactScreen) SetupSide(stepLabels, step)
-        Column(Modifier.weight(1f).fillMaxHeight().padding(start = if (compactScreen) 24.dp else 12.dp, end = if (compactScreen) 24.dp else 48.dp), verticalArrangement = Arrangement.Center) {
-            Label(if (step == 0) "WELCOME" else if (steps[step] == "done") "ALL SET" else (if (steps[step] == "display") "OPTIONAL STEP " else "STEP ") + (step + 1) + " OF " + steps.size, size = 12, color = pal.accent, weight = FontWeight.SemiBold)
+        Column(Modifier.weight(1f).fillMaxHeight().padding(start = if (compactScreen) 24.dp else 40.dp, end = if (compactScreen) 24.dp else 40.dp), verticalArrangement = Arrangement.Center) {
+            BasicText(
+                if (step == 0) "WELCOME" else if (steps[step] == "done") "ALL SET" else (if (steps[step] == "display") "OPTIONAL STEP " else "STEP ") + (step + 1) + " OF " + steps.size,
+                style = fireCaps(pal.accent), maxLines = 1,
+            )
             Spacer(Modifier.height(8.dp))
             when (steps[step]) {
                 "welcome" -> {
                     if (compactScreen) Mark(64.dp)
-                    Label("Hearth", size = 34, weight = FontWeight.SemiBold)
-                    SubLabel("Your retro games, gathered in one warm place. Hearth starts your emulators, keeps your library tidy and fetches artwork. Everything stays on your device.", Modifier.padding(vertical = 8.dp), 17, 4)
-                    CButton("Next", { next() }, Modifier.focusRequester(fr), primary = true)
+                    Label("Hearth", size = 40, weight = FontWeight.SemiBold)
+                    SubLabel("Your retro games, gathered in one warm place. Hearth starts your emulators, keeps your library tidy and fetches artwork. Everything stays on your device.", Modifier.padding(vertical = 10.dp), 16, 4)
+                    CButton("Next", { next() }, Modifier.focusRequester(fr), page = true)
                 }
                 "files" -> {
-                    Label("Allow access to your files", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Hearth needs the \"All files\" permission to read your ROM folders. Nothing is uploaded.", Modifier.padding(vertical = 8.dp), 17, 3)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!access) CButton("Open the permission screen", { vm.requestStorageAccess() }, Modifier.focusRequester(fr), primary = true)
-                        else { Pill("Allowed", true); CButton("Next", { next() }, Modifier.focusRequester(fr), primary = true) }
+                    Label("Allow access to your files", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    SubLabel("Hearth needs the \"All files\" permission to read your ROM folders. Nothing is uploaded.", Modifier.padding(vertical = 10.dp), 16, 3)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (!access) CButton("Open the permission screen", { vm.requestStorageAccess() }, Modifier.focusRequester(fr), page = true)
+                        else { Pill("Allowed", true); CButton("Next", { next() }, Modifier.focusRequester(fr), page = true) }
                         if (!access) CButton("Skip for now", { next() })
                     }
                 }
                 "games" -> {
-                    Label("Where are your games?", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Pick the folder that holds one folder per platform, for example Roms/snes. Hearth adds a platform when its folder holds games. You can change everything later. No folder yet? Hearth can create one for you.", Modifier.padding(vertical = 8.dp), 16, 4)
+                    Label("Where are your games?", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    SubLabel("Pick the folder that holds one folder per platform, for example Roms/snes. Hearth adds a platform when its folder holds games.", Modifier.padding(vertical = 10.dp), 16, 4)
                     if (d.settings.romRoot.isNotBlank()) {
                         SubLabel(
                             d.settings.romRoot + "  ·  " + if (d.systems.isEmpty()) "folders ready, no games yet" else d.systems.size.toString() + " platforms",
@@ -1133,26 +1138,36 @@ fun FirstRunScreen(vm: AppViewModel) {
                     }
                     // a Hearth folder from an earlier install or an earlier try is offered, so it is not created twice
                     val found = remember(d.settings.romRoot, access) { vm.storageChoices().filter { java.io.File(it.second).isDirectory && it.second != d.settings.romRoot } }
-                    found.forEach { (label, path) ->
-                        SubLabel("Found an existing Hearth folder on $label: $path", Modifier.padding(bottom = 6.dp), 15, 2)
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        found.forEachIndexed { i, (label, path) ->
-                            CButton("Use the folder on $label", { vm.set { it.copy(romRoot = path) }; vm.rescan() }, if (i == 0) Modifier.focusRequester(fr) else Modifier, primary = d.settings.romRoot.isBlank())
-                        }
-                        CButton(if (d.settings.romRoot.isBlank()) "Choose a folder" else "Choose another", {
+                    // the choices as cards, two to a row, in the same order as before; Next stands under them
+                    class Choice(val title: String, val sub: String, val act: () -> Unit)
+                    val choices = buildList {
+                        found.forEach { (label, path) -> add(Choice("Use the folder on $label", path) { vm.set { it.copy(romRoot = path) }; vm.rescan() }) }
+                        add(Choice(if (d.settings.romRoot.isBlank()) "Choose a folder" else "Choose another", "Open the folder picker") {
                             vm.pickFolder?.invoke { path ->
                                 vm.set { it.copy(romRoot = path) }
                                 vm.rescan()
                             }
-                        }, if (found.isEmpty()) Modifier.focusRequester(fr) else Modifier, primary = d.settings.romRoot.isBlank() && found.isEmpty())
-                        if (found.isEmpty()) CButton("Create a Hearth folder", { vm.dialog = Dlg.CreateFolder })
-                        CButton("Next", { next() }, primary = d.settings.romRoot.isNotBlank())
+                        })
+                        if (found.isEmpty()) add(Choice("Create a Hearth folder", "One empty folder for every platform") { vm.dialog = Dlg.CreateFolder })
                     }
+                    Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                        choices.chunked(2).forEachIndexed { r, row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                                row.forEachIndexed { c, choice ->
+                                    FocusBox(choice.act, Modifier.weight(1f).then(if (r == 0 && c == 0) Modifier.focusRequester(fr) else Modifier), plain = true) {
+                                        FireOptionCard(choice.title, choice.sub, pal.fire, LocalItemFocused.current, Modifier.fillMaxWidth(), LocalAnim.current)
+                                    }
+                                }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    CButton("Next", { next() }, page = d.settings.romRoot.isNotBlank())
                 }
                 "import" -> {
-                    Label("Bring something over? (optional)", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Favorites, covers and launch commands can come from another frontend, or you can restore a Hearth backup. Platforms are scanned first, so Hearth knows your games. You can do this later under Settings, Backup.", Modifier.padding(vertical = 8.dp), 16, 4)
+                    Label("Bring something over? (optional)", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    SubLabel("Favorites, covers and launch commands can come from another frontend, or you can restore a Hearth backup. Platforms are scanned first, so Hearth knows your games. You can do this later under Settings, Backup.", Modifier.padding(vertical = 10.dp), 16, 4)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         SettingRow("ES-DE", "Pick the ES-DE folder. Favorites and covers come over", null, Modifier.focusRequester(fr)) { vm.pickFolder?.invoke { vm.importedInSetup = true; vm.importFrom("esde", it) } }
                         SettingRow("Pegasus", "Pick the folder with metadata.pegasus.txt. Launch commands come over") { vm.pickFolder?.invoke { vm.importedInSetup = true; vm.importFrom("pegasus", it) } }
@@ -1165,54 +1180,54 @@ fun FirstRunScreen(vm: AppViewModel) {
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    CButton("Next", { next() }, primary = true)
+                    CButton("Next", { next() }, page = true)
                 }
                 "art" -> {
                     val names = app.hearth.home.Scrapers.all.map { it.name }
-                    Label("Where should artwork come from?", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Libretro works without an account. The others need a free key. If the preferred source finds nothing, Hearth tries the next one. You can change this later under Settings, Artwork.", Modifier.padding(vertical = 8.dp), 16, 4)
+                    Label("Where should artwork come from?", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    SubLabel("Libretro works without an account. The others need a free key. If the preferred source finds nothing, Hearth tries the next one. You can change this later under Settings, Artwork.", Modifier.padding(vertical = 10.dp), 16, 4)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         DropRow(vm, "Preferred scraper", null, names, d.settings.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } }
                         app.hearth.home.ui.keyRows(vm, d.settings).forEach { r -> SettingRow(r.title, r.sub, r.state) { r.edit() } }
                     }
                     Spacer(Modifier.height(8.dp))
-                    CButton("Next", { next() }, Modifier.focusRequester(fr), primary = true)
+                    CButton("Next", { next() }, Modifier.focusRequester(fr), page = true)
                 }
                 "root" -> {
-                    Label("Root access (optional)", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Hearth can list your running apps and close them from a Switch button, which helps with a controller. This needs root. Hearth asks only when you press the button below, and uses root for nothing else.", Modifier.padding(vertical = 8.dp), 17, 5)
+                    Label("Root access (optional)", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    SubLabel("Hearth can list your running apps and close them from a Switch button, which helps with a controller. This needs root. Hearth asks only when you press the button below, and uses root for nothing else.", Modifier.padding(vertical = 10.dp), 16, 5)
                     if (d.settings.rootGranted) Pill("Granted. The Switch button is on.", true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!d.settings.rootGranted) CButton("Grant root", { vm.requestRoot { next() } }, Modifier.focusRequester(fr), primary = true)
-                        CButton(if (d.settings.rootGranted) "Next" else "Skip", { next() }, if (d.settings.rootGranted) Modifier.focusRequester(fr) else Modifier, primary = d.settings.rootGranted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (!d.settings.rootGranted) CButton("Grant root", { vm.requestRoot { next() } }, Modifier.focusRequester(fr), page = true)
+                        CButton(if (d.settings.rootGranted) "Next" else "Skip", { next() }, if (d.settings.rootGranted) Modifier.focusRequester(fr) else Modifier, page = d.settings.rootGranted)
                     }
                 }
                 "display" -> {
                     val ctxD = androidx.compose.ui.platform.LocalContext.current
                     var canWrite by remember { mutableStateOf(android.provider.Settings.System.canWrite(ctxD)) }
                     LaunchedEffect(step) { while (true) { canWrite = android.provider.Settings.System.canWrite(ctxD); delay(800) } }
-                    Label("Allow brightness control", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("The Quick Access Menu has a brightness slider. Android asks once for the \"Modify system settings\" permission. You can skip this and add it later in Settings.", Modifier.padding(vertical = 8.dp), 17, 4)
+                    Label("Allow brightness control", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    SubLabel("The Quick Access Menu has a brightness slider. Android asks once for the \"Modify system settings\" permission. You can skip this and add it later in Settings.", Modifier.padding(vertical = 10.dp), 16, 4)
                     ToggleRow("Quick Access Menu", "Select opens it. You can change this in Settings, Controls", d.settings.qam) { v -> vm.set { x -> x.copy(qam = v) } }
                     SettingRow("Modify system settings", "Needed for the brightness slider", if (canWrite) "Allowed" else "Not allowed") {
                         runCatching { ctxD.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:" + ctxD.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (canWrite) CButton("Next", { next() }, Modifier.focusRequester(fr), primary = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (canWrite) CButton("Next", { next() }, Modifier.focusRequester(fr), page = true)
                         else {
-                            CButton("Open the permission screen", { runCatching { ctxD.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:" + ctxD.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }, Modifier.focusRequester(fr), primary = true)
+                            CButton("Open the permission screen", { runCatching { ctxD.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:" + ctxD.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }, Modifier.focusRequester(fr), page = true)
                             CButton("Skip for now", { next() })
                         }
                     }
                 }
                 "look" -> {
-                    Label("Make it yours", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Pick a look. Everything else is in Settings, whenever you want it.", Modifier.padding(vertical = 8.dp), 17, 2)
+                    Label("Make it yours", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    SubLabel("Pick a look. Everything else is in Settings, whenever you want it.", Modifier.padding(vertical = 10.dp), 16, 2)
                     Segmented(listOf("Light", "Dark", "AMOLED", "System"), d.settings.theme.ordinal, { i -> vm.set { it.copy(theme = app.hearth.home.ThemeMode.values()[i]) } }, focus = fr)
                     Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CButton("Next", { next() }, primary = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CButton("Next", { next() }, page = true)
                         CButton("Skip", { next() })
                     }
                 }
@@ -1220,8 +1235,8 @@ fun FirstRunScreen(vm: AppViewModel) {
                     // the closing summary: what is done, and what is left for Settings. A row jumps back to its step.
                     val keyed = app.hearth.home.ui.keyRows(vm, d.settings).any { it.state == "Set" }
                     val gamesDone = d.settings.romRoot.isNotBlank() && d.systems.isNotEmpty()
-                    Label("The fire is lit.", size = 28, weight = FontWeight.SemiBold)
-                    SubLabel("Anything marked Later is in Settings whenever you want it.", Modifier.padding(vertical = 8.dp), 17, 2)
+                    Label("The fire is lit.", size = 32, weight = FontWeight.SemiBold)
+                    SubLabel("Anything marked Later is in Settings whenever you want it.", Modifier.padding(vertical = 10.dp), 16, 2)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         SettingRow("Files", if (vm.hasStorageAccess()) "All files access is allowed" else "Not allowed yet. Settings, System", if (vm.hasStorageAccess()) "Done" else "Later") { setStep(steps.indexOf("files")) }
                         SettingRow("Games", if (gamesDone) "Roms folder found, " + d.systems.size + " platforms" else "No games found yet. Settings, Library", if (gamesDone) "Done" else "Later") { setStep(steps.indexOf("games")) }
@@ -1229,8 +1244,8 @@ fun FirstRunScreen(vm: AppViewModel) {
                         SettingRow("Artwork", if (keyed) "Libretro and your own keys" else "Libretro only. Add SteamGridDB in Settings", if (keyed) "Done" else "Later") { setStep(steps.indexOf("art")) }
                     }
                     Spacer(Modifier.height(10.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CButton("Start Hearth", { vm.finishFirstRun() }, Modifier.focusRequester(fr), primary = true)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CButton("Start Hearth", { vm.finishFirstRun() }, Modifier.focusRequester(fr), page = true)
                         CButton("Use Hearth as home app", { vm.openHomeSettings() })
                     }
                 }
@@ -1244,21 +1259,20 @@ fun FirstRunScreen(vm: AppViewModel) {
 /** The left side of the setup: the tiled arch with a flame that grows with each step, and the list of steps. */
 @Composable
 private fun SetupSide(labels: List<String>, step: Int) {
-    val p = LocalPal.current
-    val last = (labels.size - 1).coerceAtLeast(1)
-    val flame by androidx.compose.animation.core.animateFloatAsState(0.32f + 0.68f * step / last, androidx.compose.animation.core.tween(500), label = "setupFlame")
+    val f = LocalPal.current.fire
+    val anim = LocalAnim.current
+    val flame by androidx.compose.animation.core.animateFloatAsState(fireSetupFlame(step, labels.size), androidx.compose.animation.core.tween(if (anim) 500 else 0), label = "setupFlame")
+    // the kit's panel at Hearth's own size: the logo, whose flame grows with each step, and the steps as embers
     Column(
-        Modifier.width(300.dp).fillMaxHeight().background(Brush.radialGradient(listOf(p.accent.copy(alpha = (0.10f + 0.015f * step).coerceAtMost(0.26f)), Color.Transparent))),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        Modifier.padding(start = FireSpec.EDGE, top = FireSpec.EDGE, bottom = FireSpec.EDGE).width(236.dp).fillMaxHeight().fireGlass(f, RoundedCornerShape(24.dp)),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
-        Mark(150.dp, flame)
-        Spacer(Modifier.height(14.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Mark(124.dp, flame)
+        Column {
             labels.forEachIndexed { j, name ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (j <= step) p.accent else p.sub.copy(alpha = 0.25f)))
-                    Spacer(Modifier.width(10.dp))
-                    Label(name, size = 14, color = if (j == step) LocalPal.current.text else if (j < step) LocalPal.current.sub else LocalPal.current.sub.copy(alpha = 0.6f), weight = if (j == step) FontWeight.SemiBold else FontWeight.Normal)
+                Row(Modifier.height(22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.width(10.dp), contentAlignment = Alignment.Center) { FireEmberDot(j <= step, f, size = if (j == step) 10.dp else 8.dp, strong = j == step) }
+                    Label(name, size = 14, color = if (j == step) f.text else if (j < step) f.sub else f.sub.copy(alpha = 0.55f), weight = if (j == step) FontWeight.Bold else FontWeight.Medium)
                 }
             }
         }

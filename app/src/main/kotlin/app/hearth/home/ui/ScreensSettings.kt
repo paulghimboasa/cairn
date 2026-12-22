@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import kotlinx.coroutines.delay
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
@@ -120,8 +121,11 @@ private fun SettingsHome(vm: AppViewModel, page: Int) {
     val p = LocalPal.current
     val fr = rememberAutoFocus()
     Frame("Settings", listOf("A" to "Open", "B" to "Back", "L1/R1" to "Page"), status = true, hasTrailing = false) {
+        val columns = if (LocalScreenSize.current.width >= 800.dp) 3 else 2
         LazyVerticalGrid(
-            GridCells.Fixed(if (LocalScreenSize.current.width >= 800.dp) 3 else 2), Modifier.fillMaxSize(),
+            GridCells.Fixed(columns), Modifier.fillMaxSize(),
+            // coming back from a page further down, its card has to be on screen to take the focus
+            state = rememberLazyGridState(if (page >= columns * 2) page else 0),
             contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
             horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
         ) {

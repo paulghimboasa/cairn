@@ -109,9 +109,17 @@ fun DialogHost(vm: AppViewModel) {
         .focusRequester(dialogFr)
         .onFocusChanged { hasFocus = it.hasFocus }
         .focusGroup()
-    if (dlg is Dlg.Tour) { TourOverlay(vm, overlayMod); return }
-    if (dlg is Dlg.QamTour) { QamTourOverlay(vm, overlayMod); return }
-    if (dlg is Dlg.Tip) { TipBanner(vm, dlg, overlayMod); return }
+    if (dlg is Dlg.Tour || dlg is Dlg.QamTour || dlg is Dlg.Tip) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalOnSolid provides true) {
+            when (dlg) {
+                is Dlg.Tour -> TourOverlay(vm, overlayMod)
+                is Dlg.QamTour -> QamTourOverlay(vm, overlayMod)
+                is Dlg.Tip -> TipBanner(vm, dlg, overlayMod)
+                else -> {}
+            }
+        }
+        return
+    }
     val screen = LocalScreenSize.current
     val dens = androidx.compose.ui.platform.LocalDensity.current
     val menu = dlg is Dlg.Pick && dlg.menu && !LocalCompact.current

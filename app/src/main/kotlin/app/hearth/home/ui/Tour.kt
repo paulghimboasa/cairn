@@ -1,5 +1,16 @@
 package app.hearth.home.ui
 
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.clipPath
+import app.hearth.home.ui.firelight.fireSolid
+import app.hearth.home.ui.firelight.fireFocus
+import app.hearth.home.ui.firelight.fireCaps
+import app.hearth.home.ui.firelight.FireSpec
+import app.hearth.home.ui.firelight.FireMissingCover
+import app.hearth.home.ui.firelight.FireFocusKind
+import app.hearth.home.ui.firelight.FireEmberDot
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.aspectRatio
@@ -59,29 +70,46 @@ import app.hearth.home.QAM_TOUR_STEPS
 
 private const val TOUR_STEPS = 5
 
+
+/** The top line of a tour card: which card it is, and the steps as embers. */
 @Composable
-private fun TourKicker(text: String) {
-    Label(text, Modifier.padding(bottom = 4.dp), 12, LocalPal.current.accent, FontWeight.SemiBold)
+private fun TourTop(text: String, step: Int, count: Int) {
+    val f = LocalPal.current.fire
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.text.BasicText(text, Modifier.weight(1f), style = fireCaps(f.accent), maxLines = 1)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(count) { i -> FireEmberDot(i <= step, f, size = 6.dp) } }
+    }
 }
 
+/**
+ * The dimmed layer of a tour: a hole around each of [holes], and round each item the kit's focus glow, a thin ring and a soft light outside
+ * its edge, because the real focus sits on the card's button meanwhile. [radii] are the corners of the items themselves.
+ */
 @Composable
-private fun TourDots(step: Int) {
-    val p = LocalPal.current
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        repeat(TOUR_STEPS) { i ->
-            Box(Modifier.height(6.dp).width(if (i == step) 20.dp else 6.dp).clip(RoundedCornerShape(50)).background(if (i == step) p.accent else p.line))
+private fun TourVeil(items: List<Rect>, holes: List<Rect>, radii: List<Float>) {
+    val f = LocalPal.current.fire
+    Canvas(Modifier.fillMaxSize()) {
+        val veil = androidx.compose.ui.graphics.Path().apply {
+            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            addRect(Rect(0f, 0f, size.width, size.height))
+            holes.forEachIndexed { i, h -> addRoundRect(androidx.compose.ui.geometry.RoundRect(h, CornerRadius(radii[i] + (items[i].left - h.left).coerceAtLeast(0f)))) }
+        }
+        drawPath(veil, f.scrim)
+        items.forEachIndexed { i, r ->
+            // the glow only outside the item, so it does not tint what is explained
+            val edge = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(r, CornerRadius(radii[i]))) }
+            clipPath(edge, androidx.compose.ui.graphics.ClipOp.Difference) {
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = f.glow.toArgb()
+                    maskFilter = android.graphics.BlurMaskFilter(FireSpec.GLOW.toPx(), android.graphics.BlurMaskFilter.Blur.NORMAL)
+                }
+                drawIntoCanvas { it.nativeCanvas.drawRoundRect(r.left, r.top, r.right, r.bottom, radii[i], radii[i], paint) }
+            }
+            drawRoundRect(f.ring, r.topLeft, r.size, CornerRadius(radii[i]), style = Stroke(1.5.dp.toPx()))
         }
     }
 }
 
-@Composable
-private fun TourRow(title: String, body: String) {
-    val p = LocalPal.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface2).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Label(title, size = 16, weight = FontWeight.SemiBold)
-        SubLabel(body, size = 14, maxLines = 3)
-    }
-}
 
 /** One platform in the tour bar: its name, how many games it has, and the titles shown as sample cards. */
 private data class TourSystem(val name: String, val count: Int, val titles: List<String>)
@@ -96,11 +124,11 @@ private val DEMO_SYSTEMS = listOf(
 @Composable
 private fun TourLibrary(systems: List<TourSystem>, demo: Boolean, sel: Int, showGames: Boolean, focusFirst: Boolean) {
     val p = LocalPal.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface2).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(FireSpec.ROW_RADIUS)).background(p.text.copy(alpha = 0.06f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             HintKey("L1", true, dim = true)
             systems.forEachIndexed { i, sys ->
-                Box(Modifier.clip(RoundedCornerShape(50)).background(if (i == sel) p.line else androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 12.dp, vertical = 7.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(50)).background(if (i == sel) p.text.copy(alpha = 0.14f) else Color.Transparent).padding(horizontal = 12.dp, vertical = 7.dp)) {
                     Label(sys.name + " (" + sys.count + ")", size = 15, color = if (i == sel) LocalPal.current.text else LocalPal.current.sub, weight = if (i == sel) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
@@ -115,9 +143,8 @@ private fun TourLibrary(systems: List<TourSystem>, demo: Boolean, sel: Int, show
                     val g = games.getOrNull(i)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (g != null) {
-                            val ring = if (focusFirst && i == 0) Modifier.border(2.dp, p.accent, RoundedCornerShape(10.dp)) else Modifier
-                            Box(Modifier.fillMaxWidth().aspectRatio(0.8f).clip(RoundedCornerShape(10.dp)).background(p.surface).then(ring), contentAlignment = Alignment.Center) {
-                                Label(g.take(1), size = 26, color = LocalPal.current.accent, weight = FontWeight.SemiBold)
+                            Box(Modifier.fillMaxWidth().aspectRatio(0.8f).fireFocus(focusFirst && i == 0, FireFocusKind.Grow, 10.dp, p.fire, false).clip(RoundedCornerShape(10.dp))) {
+                                FireMissingCover(g, p.fire, Modifier.fillMaxSize(), showTitle = false)
                             }
                             SubLabel(g, size = 11, maxLines = 1)
                         } else Spacer(Modifier.fillMaxWidth().aspectRatio(0.8f))
@@ -188,13 +215,9 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
             k to if (k == "hints") Rect(r.left, r.top, r.right - with(dens) { 12.dp.toPx() }, r.bottom) else r
         }
         val rects = marks.map { it.second }
-        val rings = tourRings(rects, with(dens) { 6.dp.toPx() }, with(dens) { 2.dp.toPx() }, wPx, hPx)
-        Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
-            drawRect(Color.Black.copy(alpha = 0.74f))
-            val radii = marks.mapIndexed { i, m -> if (m.first == "tile" || m.first == "game") CornerRadius(14.dp.toPx()) else CornerRadius(rings[i].height / 2) }
-            rings.forEachIndexed { i, r -> drawRoundRect(Color.Black, r.topLeft, r.size, radii[i], blendMode = BlendMode.Clear) }
-            rings.forEachIndexed { i, r -> drawRoundRect(p.accent, r.topLeft, r.size, radii[i], style = Stroke(2.dp.toPx())) }
-        }
+        val rings = tourRings(rects, with(dens) { FireSpec.EDGE.toPx() }, 0f, wPx, hPx)
+        val round = with(dens) { (if (d.settings.platformGrid || step != 1) FireSpec.TILE_RADIUS else FireSpec.ROW_RADIUS).toPx() }
+        TourVeil(rects, rings, marks.map { (k, r) -> if (k == "tile" || k == "game") minOf(round, r.height / 2) else r.height / 2 })
         val cardW = minOf(360.dp, maxWidth - 24.dp)
         val cardWpx = with(dens) { cardW.toPx() }
         val edge = with(dens) { 12.dp.toPx() }
@@ -210,13 +233,10 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
             else Modifier.align(Alignment.BottomStart).offset { IntOffset(x.toInt(), -(hPx - anchor.top + gapPx).toInt()) }
         }
         Column(
-            place.width(cardW).lift(24.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(p.solid).padding(16.dp).then(cardMod),
+            place.width(cardW).fireSolid(p.fire, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(20.dp).then(cardMod),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Label((step + 1).toString() + " OF " + TOUR_STEPS, size = 12, color = LocalPal.current.accent, weight = FontWeight.SemiBold)
-                TourDots(step)
-            }
+            TourTop((step + 1).toString() + " OF " + TOUR_STEPS, step, TOUR_STEPS)
             when (step) {
                 0 -> {
                     Mark(48.dp)
@@ -270,10 +290,10 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 if (step == 0) CButton("Skip", { vm.endTour() }) else CButton(if (last && empty) "Later" else "Back", { if (last && empty) vm.endTour() else vm.tourGo(step - 1) })
                 when {
-                    step == 0 -> CButton("Start the tour", { vm.tourGo(1) }, Modifier.focusRequester(fr), primary = true)
-                    last && empty -> CButton("Create folders", { vm.endTour(); vm.dialog = Dlg.CreateFolder }, Modifier.focusRequester(fr), primary = true)
-                    last -> CButton("Start playing", { vm.endTour() }, Modifier.focusRequester(fr), primary = true)
-                    else -> CButton("Next", { vm.tourGo(step + 1) }, Modifier.focusRequester(fr), primary = true)
+                    step == 0 -> CButton("Start the tour", { vm.tourGo(1) }, Modifier.focusRequester(fr), page = true)
+                    last && empty -> CButton("Create folders", { vm.endTour(); vm.dialog = Dlg.CreateFolder }, Modifier.focusRequester(fr), page = true)
+                    last -> CButton("Start playing", { vm.endTour() }, Modifier.focusRequester(fr), page = true)
+                    else -> CButton("Next", { vm.tourGo(step + 1) }, Modifier.focusRequester(fr), page = true)
                 }
             }
         }
@@ -301,15 +321,8 @@ fun QamTourOverlay(vm: AppViewModel, cardMod: Modifier) {
         val hPx = with(dens) { maxHeight.toPx() }
         // the menu's targets only count while it is open, so a ring never stays on a place that was left
         val target = key?.let { k -> vm.tourTargets[k]?.takeIf { k == "qam-edge" || vm.qam }?.translate(-origin) }
-        val rings = if (target != null) tourRings(listOf(target), with(dens) { 6.dp.toPx() }, with(dens) { 2.dp.toPx() }, wPx, hPx) else emptyList()
-        Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
-            drawRect(Color.Black.copy(alpha = if (vm.qam) 0.55f else 0.74f))
-            rings.forEach { r ->
-                val radius = CornerRadius(if (key == "qam-content") 14.dp.toPx() else minOf(r.width, r.height) / 2)
-                drawRoundRect(Color.Black, r.topLeft, r.size, radius, blendMode = BlendMode.Clear)
-                drawRoundRect(p.accent, r.topLeft, r.size, radius, style = Stroke(2.dp.toPx()))
-            }
-        }
+        val rings = if (target != null) tourRings(listOf(target), with(dens) { FireSpec.EDGE.toPx() }, 0f, wPx, hPx) else emptyList()
+        TourVeil(listOfNotNull(target), rings, listOfNotNull(target).map { r -> if (key == "qam-content") with(dens) { FireSpec.ROW_RADIUS.toPx() } else minOf(r.width, r.height) / 2 })
         val cardW = minOf(340.dp, maxWidth - 24.dp)
         val cardWpx = with(dens) { cardW.toPx() }
         val edge = with(dens) { 12.dp.toPx() }
@@ -324,17 +337,10 @@ fun QamTourOverlay(vm: AppViewModel, cardMod: Modifier) {
             }
         }
         Column(
-            place.width(cardW).lift(24.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(p.solid).padding(16.dp).then(cardMod),
+            place.width(cardW).fireSolid(p.fire, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(20.dp).then(cardMod),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Label("MENU " + (step + 1) + " OF " + QAM_TOUR_STEPS, size = 12, color = LocalPal.current.accent, weight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    repeat(QAM_TOUR_STEPS) { i ->
-                        Box(Modifier.height(6.dp).width(if (i == step) 20.dp else 6.dp).clip(RoundedCornerShape(50)).background(if (i == step) p.accent else p.line))
-                    }
-                }
-            }
+            TourTop("MENU " + (step + 1) + " OF " + QAM_TOUR_STEPS, step, QAM_TOUR_STEPS)
             when (step) {
                 0 -> {
                     DTitle("The Quick Access Menu")
@@ -372,8 +378,8 @@ fun QamTourOverlay(vm: AppViewModel, cardMod: Modifier) {
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 if (step == 0) CButton("Skip", { vm.endQamTour() }) else CButton("Back", { vm.qamTourGo(step - 1) })
-                if (last) CButton("Done", { vm.endQamTour() }, Modifier.focusRequester(fr), primary = true)
-                else CButton("Next", { vm.qamTourGo(step + 1) }, Modifier.focusRequester(fr), primary = true)
+                if (last) CButton("Done", { vm.endQamTour() }, Modifier.focusRequester(fr), page = true)
+                else CButton("Next", { vm.qamTourGo(step + 1) }, Modifier.focusRequester(fr), page = true)
             }
         }
     }
@@ -413,7 +419,7 @@ fun TipBanner(vm: AppViewModel, tip: Dlg.Tip, cardMod: Modifier) {
     Box(Modifier.fillMaxSize()) {
         Row(
             Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = if (compact) 96.dp else 72.dp).widthIn(max = 640.dp)
-                .lift(16.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(p.surface2).padding(horizontal = 16.dp, vertical = 12.dp).then(cardMod),
+                .fireSolid(p.fire, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(horizontal = 18.dp, vertical = 14.dp).then(cardMod),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -421,7 +427,7 @@ fun TipBanner(vm: AppViewModel, tip: Dlg.Tip, cardMod: Modifier) {
                 SubLabel(body, size = 14, maxLines = 3)
             }
             CButton("Later", { vm.closeTip(tip) })
-            CButton(actionLabel, action, Modifier.focusRequester(fr), primary = true)
+            CButton(actionLabel, action, Modifier.focusRequester(fr), page = true)
         }
     }
 }
