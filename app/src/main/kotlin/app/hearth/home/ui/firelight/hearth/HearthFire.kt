@@ -1,5 +1,9 @@
 package app.hearth.home.ui.firelight.hearth
 
+import app.hearth.home.ui.firelight.FireIconTileSpec
+import app.hearth.home.ui.firelight.FireIconTile
+import app.hearth.home.ui.firelight.fireFocusFill
+import app.hearth.home.ui.firelight.fireInk
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -224,7 +228,7 @@ fun FireHearthGames(
                             .height(if (on) 78.dp else 46.dp)
                             .fireFocus(on, FireFocusKind.Dense, FireSpec.ROW_RADIUS, pal, animate)
                             .clip(shape)
-                            .then(if (on) Modifier.background(pal.focusFill, shape) else Modifier)
+                            .fireFocusFill(on, pal, shape, animate)
                             .padding(horizontal = 18.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -395,45 +399,21 @@ fun FireHearthApps(
     }
 }
 
-/** One app of the apps screen: its icon over its name. Grow focus. */
+/** One app of the apps screen: its icon over a bar with its name. Grow focus. */
 @Composable
 fun HearthAppTile(label: String, pal: FirePal, focused: Boolean, modifier: Modifier = Modifier, animate: Boolean = true, icon: @Composable BoxScope.() -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        modifier.height(118.dp)
-            .fireFocus(focused, FireFocusKind.Grow, 18.dp, pal, animate)
-            .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
-            .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    FireIconTile(label, pal, focused, modifier.height(118.dp), animate = animate) {
         Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)), content = icon)
-        BasicText(label, style = fireText(FireType.SMALL, if (focused) pal.onFocus else pal.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** One card of Running apps: the app's last picture, its icon, its name and a line. Grow focus. */
+/** One card of Running apps: the app's last picture over a bar with its icon, its name and a line. Grow focus. */
 @Composable
 fun HearthRunningCard(app: HearthRunning, pal: FirePal, focused: Boolean, modifier: Modifier = Modifier, animate: Boolean = true, pictureHeight: androidx.compose.ui.unit.Dp = 170.dp, picture: @Composable BoxScope.() -> Unit, icon: @Composable BoxScope.() -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
-    Column(
-        modifier.fillMaxWidth()
-            .fireFocus(focused, FireFocusKind.Grow, 20.dp, pal, animate)
-            .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(Modifier.fillMaxWidth().height(pictureHeight).clip(RoundedCornerShape(12.dp)), content = picture)
-        Row(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)), content = icon)
-            Column {
-                BasicText(app.label, style = fireText(FireType.BODY, if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicText(app.sub, style = fireText(FireType.CAPS, if (focused) pal.onFocusSub else pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
+    FireIconTile(
+        app.label, pal, focused, modifier.fillMaxWidth().height(pictureHeight + FireIconTileSpec.BAR_TWO), sub = app.sub, radius = 20.dp, animate = animate,
+        leading = { Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)), content = icon) }, picture = picture,
+    )
 }
 
 /** A running app: its name and how much memory it takes and since when. */
@@ -517,7 +497,7 @@ fun ColumnScope.HearthQamApps(
         val on = i == focused
         FireQuickRow(a.label, pal, on, rowModifier(i), sub = a.sub, animate = animate,
             leading = { Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))) { icon(i) } },
-            trailing = { BasicText("Close", style = fireText(FireType.CAPS, if (on) pal.onFocusSub else pal.sub, FontWeight.SemiBold)) })
+            trailing = { BasicText("Close", style = fireText(FireType.CAPS, fireInk(on, pal.onFocusSub, pal.sub, animate), FontWeight.SemiBold)) })
     }
     Spacer(Modifier.weight(1f))
     FireButton("Close all", pal, focused == apps.size, rowModifier(apps.size).fillMaxWidth(), height = 40.dp, animate = animate)

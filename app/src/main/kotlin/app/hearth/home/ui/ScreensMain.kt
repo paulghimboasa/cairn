@@ -1,5 +1,8 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.fireLongName
+import app.hearth.home.ui.firelight.fireFocusFill
+import app.hearth.home.ui.firelight.fireInk
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
@@ -216,7 +219,13 @@ private fun PlatformsNormal(vm: AppViewModel) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-    if (showcase) Backdrop(hero, d.settings.bgBlur)
+    if (showcase) {
+        // as in the library: the background follows after a short pause, so moving on quickly does not flicker, and fades. The same picture does not fade
+        val anim = LocalAnim.current
+        var shownHero by remember { mutableStateOf(hero) }
+        LaunchedEffect(hero) { if (hero != shownHero) { if (anim) delay(300); shownHero = hero } }
+        androidx.compose.animation.Crossfade(shownHero, animationSpec = androidx.compose.animation.core.tween(if (anim) 300 else 0), label = "homeBg") { Backdrop(it, d.settings.bgBlur) }
+    }
     Frame(
         "Hearth",
         hints,
@@ -338,15 +347,15 @@ private fun ContinueCard(vm: AppViewModel, g: GameEntry, on: Boolean, modifier: 
     }
     BoxWithConstraints(
         modifier.fireFocus(on, FireFocusKind.Grow, FireSpec.TILE_RADIUS, f, LocalAnim.current).clip(shape)
-            .then(if (on) Modifier.background(f.focusFill, shape) else Modifier.fireGlass(f, shape)),
+            .fireFocusFill(on, f, shape, LocalAnim.current, Modifier.fireGlass(f, shape)),
     ) {
         val picture = minOf(maxWidth / WIDE, height - CONTINUE_WORDS)
         Column(Modifier.fillMaxSize()) {
             WidePicture(vm, g, sys?.artRatio ?: "2:3", Modifier.fillMaxWidth().height(picture))
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.Center) {
-                BasicText(caps.uppercase(), style = fireCaps(if (on) f.onFocusAccent else f.accent), maxLines = 1)
-                BasicText(g.title, Modifier.padding(top = 3.dp, bottom = 3.dp), style = fireTitle(22.sp, if (on) f.onFocus else f.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (sub.isNotEmpty()) BasicText(sub, style = fireText(FireType.SMALL, if (on) f.onFocusSub else f.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(caps.uppercase(), style = fireCaps(fireInk(on, f.onFocusAccent, f.accent, LocalAnim.current)), maxLines = 1)
+                BasicText(g.title, Modifier.padding(top = 3.dp, bottom = 3.dp), style = fireTitle(22.sp, fireInk(on, f.onFocus, f.text, LocalAnim.current)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (sub.isNotEmpty()) BasicText(sub, style = fireText(FireType.SMALL, fireInk(on, f.onFocusSub, f.sub, LocalAnim.current)), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -582,7 +591,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (m?.favorite == true) { FavStar(size = 15.dp); Spacer(Modifier.width(8.dp)) }
                                         BasicText(
-                                            g.title, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            g.title, Modifier.weight(1f, fill = false).fireLongName(LocalItemFocused.current, LocalAnim.current), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             style = if (tall) fireTitle(21.sp, q.text) else fireText(17.sp, q.text),
                                         )
                                     }
@@ -860,7 +869,7 @@ fun AppsScreen(vm: AppViewModel) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             AppIcon(a.pkg, 32.dp)
                             Spacer(Modifier.width(12.dp))
-                            Label(a.label, Modifier.weight(1f), 18)
+                            Label(a.label, Modifier.weight(1f).fireLongName(LocalItemFocused.current, LocalAnim.current), 18)
                             SubLabel(a.pkg, maxLines = 1, size = 12)
                         }
                     }
@@ -931,7 +940,7 @@ fun SearchScreen(vm: AppViewModel) {
                                 Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     if (resultsW >= 220.dp) CoverArt(remember(d.meta[g.id]?.cover) { vm.coverOf(g) }, g.title, d.systems.find { it.id == g.systemId }?.artRatio ?: "3:4", Modifier.height(46.dp), radius = 8.dp)
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        BasicText(g.title, style = fireText(FireType.ROW, q.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        BasicText(g.title, Modifier.fireLongName(LocalItemFocused.current, LocalAnim.current), style = fireText(FireType.ROW, q.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         BasicText(name, style = fireText(FireType.SMALL, q.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }

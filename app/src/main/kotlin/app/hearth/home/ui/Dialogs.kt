@@ -339,9 +339,9 @@ private fun LaunchHelpDialog(vm: AppViewModel, h: Dlg.LaunchHelp) {
     }
     Spacer(Modifier.height(14.dp))
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CButton("Try next method", { vm.tryNextMethod(h.game) }, Modifier.focusRequester(fr), primary = true)
-        CButton("Choose method", { vm.dialog = Dlg.LaunchMethod(h.game, h.game.systemId) })
         CButton("Close", { vm.dialog = null })
+        CButton("Choose method", { vm.dialog = Dlg.LaunchMethod(h.game, h.game.systemId) })
+        CButton("Try next method", { vm.tryNextMethod(h.game) }, Modifier.focusRequester(fr), primary = true)
     }
 }
 
@@ -352,8 +352,10 @@ private fun ConfirmDialog(vm: AppViewModel, c: Dlg.Confirm) {
     Column(Modifier.heightIn(max = dlgMax(260.dp)).verticalScroll(rememberScrollState())) { SubLabel(c.message, size = 16, maxLines = 30) }
     Spacer(Modifier.height(16.dp))
     DButtons {
-        CButton("Cancel", { vm.dialog = null }, Modifier.focusRequester(fr))
-        CButton("Confirm", { vm.dialog = null; c.action() }, primary = !c.danger, danger = c.danger)
+        // starts on the main action; on Cancel when something is lost or has to be read first
+        val main = !c.danger && !c.careful
+        CButton("Cancel", { vm.dialog = null }, if (main) Modifier else Modifier.focusRequester(fr))
+        HButton({ vm.dialog = null; c.action() }, if (main) Modifier.focusRequester(fr) else Modifier, label = "Confirm", size = 44.dp, kind = if (c.red) BtnKind.Red else if (c.danger) BtnKind.Danger else BtnKind.Primary)
     }
 }
 
@@ -488,11 +490,13 @@ private fun EmuRow(vm: AppViewModel, emu: EmulatorDef, current: String?, onPick:
 
 /** How to get an emulator that is not installed: its official GitHub release first, else Google Play, else a note that it is manual. */
 @Composable
-fun EmuGetAction(vm: AppViewModel, emu: EmulatorDef) {
+fun EmuGetAction(vm: AppViewModel, emu: EmulatorDef, /** The main action of a dialog. */ main: Boolean = false) {
+    val kind = if (main) BtnKind.Primary else BtnKind.Normal
+    val size = if (main) 44.dp else 40.dp
     val src = app.hearth.home.Installer.sources[emu.id]
     when {
-        src?.repo != null -> HButton({ vm.dialog = Dlg.InstallEmulator(emu.id) }, label = "Install", size = 40.dp)
-        src?.play != null -> HButton({ vm.openPlay(src.play) }, label = "Google Play", size = 40.dp)
+        src?.repo != null -> HButton({ vm.dialog = Dlg.InstallEmulator(emu.id) }, label = "Install", size = size, kind = kind)
+        src?.play != null -> HButton({ vm.openPlay(src.play) }, label = "Google Play", size = size, kind = kind)
         else -> Pill("Must be manually installed")
     }
 }
@@ -536,8 +540,8 @@ private fun EmuDetailDialog(vm: AppViewModel, id: String) {
     }
     Spacer(Modifier.height(14.dp))
     DButtons {
-        CButton("Close", { vm.dialog = null }, Modifier.focusRequester(fr), primary = installed)
-        if (!installed) EmuGetAction(vm, e)
+        CButton("Close", { vm.dialog = null }, Modifier.focusRequester(fr))
+        if (!installed) EmuGetAction(vm, e, main = true)
     }
 }
 
@@ -566,7 +570,7 @@ private fun InstallEmulatorDialog(vm: AppViewModel, id: String) {
                 Spacer(Modifier.height(6.dp))
                 SubLabel("Google Play can install it instead.", size = 14)
                 Spacer(Modifier.height(6.dp))
-                CButton("Open Google Play", { vm.dialog = null; vm.openPlay(play) }, Modifier.focusRequester(fr))
+                CButton("Open Google Play", { vm.dialog = null; vm.openPlay(play) }, Modifier.focusRequester(fr), primary = true)
             }
         }
         else -> {
@@ -600,13 +604,13 @@ private fun CreateFolderDialog(vm: AppViewModel) {
     SubLabel("Folders: " + Catalog.systems.joinToString(", ") { it.folders.first() }, size = 12, maxLines = 3)
     Spacer(Modifier.height(10.dp))
     DButtons {
+        CButton("Cancel", { vm.dialog = null })
         CButton("Create folders", {
             vm.dialog = null
             vm.createHearthFolders(choices[sel].second)
                 .onSuccess { n -> vm.say(if (n > 0) "Created $n folders. Copy your games in, then rescan." else "The folders already exist") }
                 .onFailure { vm.say(it.message ?: "Could not create the folders") }
         }, primary = true)
-        CButton("Cancel", { vm.dialog = null })
     }
 }
 
@@ -698,8 +702,8 @@ private fun SliderDialog(vm: AppViewModel, d: Dlg.Slider) {
     SubLabel("Left and right change the value.", Modifier.padding(top = 6.dp), 13, 1)
     Spacer(Modifier.height(12.dp))
     DButtons {
-        CButton("Save", { vm.dialog = null; d.onSave(v) }, primary = true)
         CButton("Cancel", { vm.dialog = null })
+        CButton("Save", { vm.dialog = null; d.onSave(v) }, primary = true)
     }
 }
 
@@ -739,8 +743,8 @@ private fun AndroidSetupDialog(vm: AppViewModel, id: String) {
     SettingRow("Add apps", "Choose installed apps", d.games["android"].orEmpty().size.toString(), Modifier.focusRequester(fr)) { vm.dialog = Dlg.AddApps }
     Spacer(Modifier.height(10.dp))
     DButtons {
-        CButton("✓  OK", { vm.finishSetup(id) }, primary = true)
         CButton("Cancel", { vm.cancelSetup(id) })
+        CButton("OK", { vm.finishSetup(id) }, primary = true)
     }
 }
 
@@ -762,8 +766,8 @@ private fun AddAppsDialog(vm: AppViewModel) {
     }
     Spacer(Modifier.height(10.dp))
     DButtons {
-        CButton(if (chosen.isEmpty()) "Add" else "Add " + chosen.size, { vm.dialog = null; vm.addAndroidApps(free.filter { it.pkg in chosen }) }, primary = true)
         CButton("Cancel", { vm.dialog = null })
+        CButton(if (chosen.isEmpty()) "Add" else "Add " + chosen.size, { vm.dialog = null; vm.addAndroidApps(free.filter { it.pkg in chosen }) }, primary = true)
     }
 }
 
@@ -814,8 +818,8 @@ private fun SetupSystemDialog(vm: AppViewModel, id: String) {
     SubLabel("OK keeps it and fetches covers. B cancels.", size = 12, maxLines = 1)
     Spacer(Modifier.height(6.dp))
     DButtons {
-        CButton("✓  OK", { vm.finishSetup(id) }, primary = true)
         CButton("Cancel", { vm.cancelSetup(id) })
+        CButton("OK", { vm.finishSetup(id) }, primary = true)
     }
 }
 
@@ -857,7 +861,7 @@ private fun CoverDialog(vm: AppViewModel, g: GameEntry) {
             vm.dialog = null
             vm.pickImage?.invoke { uri -> if (kind == 0) vm.setCoverFromUri(g, uri) else vm.setArtFromUri(g, uri, artKind) }
         })
-        if (hasCurrent) CButton("Remove", { if (kind == 0) vm.clearCover(g) else vm.clearArt(g, artKind); vm.dialog = null }, danger = true)
+        if (hasCurrent) CButton("Remove", { if (kind == 0) vm.clearCover(g) else vm.clearArt(g, artKind); vm.dialog = null })
         CButton("Close", { vm.dialog = null })
     }
     Spacer(Modifier.height(10.dp))

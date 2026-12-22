@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.fireInk
 import app.hearth.home.ui.firelight.fireBarFade
 import app.hearth.home.RadioNames
 import app.hearth.home.ui.firelight.FireIcons
@@ -214,7 +215,9 @@ fun QamPanel(vm: AppViewModel) {
             delay(1000)
         }
     }
-    // X dismisses the focused notification (the controller's X button comes through the input bus)
+    // what was selected in another tab does not count
+    LaunchedEffect(tab) { nKind = ""; nKey = null }
+    // X dismisses the focused notification, finished job or launch (the controller's X button comes through the input bus)
     val curTab by rememberUpdatedState(tab)
     val curKind by rememberUpdatedState(nKind)
     val curKey by rememberUpdatedState(nKey)
@@ -222,6 +225,10 @@ fun QamPanel(vm: AppViewModel) {
         InputBus.events.collect { pad ->
             val k = curKey
             if (pad == Pad.X && curTab == "notifications" && (curKind == "row" || curKind == "x") && k != null) Notifs.dismiss(k)
+            if (pad == Pad.X && curTab == "activity" && k != null) when (curKind) {
+                "launch", "launch-x" -> vm.dismissLaunch(k)
+                "job", "job-x" -> vm.dismissJob(k)
+            }
         }
     }
     // B: first back to the tab rail, then close
@@ -271,6 +278,12 @@ fun QamPanel(vm: AppViewModel) {
                 "clear" -> listOf("A" to "Clear all", "B" to "Back")
                 else -> listOf("A" to "Select", "B" to "Back")
             }
+            tab == "activity" -> when (nKind) {
+                "launch", "job" -> listOf("X" to "Dismiss", "B" to "Back")
+                "launch-x", "job-x" -> listOf("A" to "Dismiss", "B" to "Back")
+                "clear" -> listOf("A" to "Clear all", "B" to "Back")
+                else -> listOf("A" to "Select", "B" to "Back")
+            }
             else -> listOf("A" to "Select", "B" to "Back")
         }
         Column(
@@ -301,10 +314,13 @@ fun QamPanel(vm: AppViewModel) {
                         androidx.compose.runtime.CompositionLocalProvider(LocalBackTap provides tapBack, LocalBack provides (if (LocalBack.current != null) tapBack else null)) { HintBar(hints) }
                     }
                     Column(
-                        Modifier.width(64.dp).fillMaxHeight().padding(top = 16.dp).tourTarget(vm, "qam-rail").onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+                        Modifier.width(64.dp).fillMaxHeight().padding(top = 16.dp).onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        tabs.forEach { (id, _) -> RailButton(vm, id, id == tab, reqs[id]!!, dots[id] == true) }
+                        // the buttons on their own, so the tour marks them and not the empty strip below
+                        Column(Modifier.tourTarget(vm, "qam-rail"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            tabs.forEach { (id, _) -> RailButton(vm, id, id == tab, reqs[id]!!, dots[id] == true) }
+                        }
                     }
                 }
             }
@@ -371,7 +387,7 @@ private fun QamContent(
                 "quick" -> quickTab(vm, d, ctx)
                 "game" -> gameTab(vm, d, close)
                 "apps" -> appsTab(vm, close)
-                "activity" -> activityTab(vm, d)
+                "activity" -> activityTab(vm, d, onItem)
                 "notifications" -> notificationsTab(nAccess, ctx, close, onItem)
                 else -> shortcutsTab(vm, d, ctx, close)
             }
@@ -385,13 +401,13 @@ private fun QamContent(
 @Composable
 private fun QRow(
     title: String, sub: String? = null, value: String? = null, icon: List<String>? = null, chevron: Boolean = false,
-    tag: String? = null, onFocus: (() -> Unit)? = null, onClick: () -> Unit,
+    tag: String? = null, onFocus: (() -> Unit)? = null, /** Switches the device off: red. */ danger: Boolean = false, onClick: () -> Unit,
 ) {
     val f = LocalPal.current.fire
     FocusBox(onClick, Modifier.fillMaxWidth(), plain = true, onFocus = onFocus) {
         val on = LocalItemFocused.current
-        FireQuickRow(title, f, on, icon = icon, sub = sub, animate = LocalAnim.current, trailing = {
-            val c = if (on) f.onFocusSub else f.sub
+        FireQuickRow(title, f, on, icon = icon, sub = sub, animate = LocalAnim.current, danger = danger, trailing = {
+            val c = if (danger) f.onDanger.copy(alpha = 0.88f) else fireInk(on, f.onFocusSub, f.sub, LocalAnim.current)
             Row(Modifier.widthIn(max = 170.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val text = value ?: tag
                 if (text != null) Label(text, Modifier.weight(1f, fill = false), 14, c, FontWeight.Medium)
@@ -414,10 +430,10 @@ private fun QSwitch(title: String, on: Boolean, icon: List<String>? = null, onCl
 
 /** A card that is only read: a title, a value on the right, optional bar. */
 @Composable
-private fun InfoCard(title: String, value: String?, sub: String? = null, frac: Float? = null, modifier: Modifier = Modifier) {
+private fun InfoCard(title: String, value: String?, sub: String? = null, frac: Float? = null, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null) {
     val p = LocalPal.current
     // focusable although nothing happens on A, so the controller can scroll to every card and read it
-    FocusBox({}, modifier.fillMaxWidth(), RoundedCornerShape(18.dp), background = p.btn) {
+    FocusBox({}, modifier.fillMaxWidth(), RoundedCornerShape(18.dp), background = p.btn, onFocus = onFocus) {
     Column(
         Modifier.fillMaxWidth().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -536,7 +552,7 @@ private fun SliderRow(vm: AppViewModel, title: String, icon: List<String>, value
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val focused = LocalItemFocused.current
-                SvgIcon(icon, size = 20.dp, color = if (focused) p.fire.onFocusAccent else p.text, stroke = 2f)
+                SvgIcon(icon, size = 20.dp, color = fireInk(focused, p.fire.onFocusAccent, p.text, LocalAnim.current), stroke = 2f)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Label(title, size = 14, weight = FontWeight.SemiBold)
@@ -793,7 +809,7 @@ private fun LazyListScope.appsTab(vm: AppViewModel, close: () -> Unit) {
 
 private val countRegex = Regex("^(.*?)\\s+(\\d+) of (\\d+)$")
 
-private fun LazyListScope.activityTab(vm: AppViewModel, d: AppData) {
+private fun LazyListScope.activityTab(vm: AppViewModel, d: AppData, onItem: (String, String?) -> Unit) {
     val now = vm.busy
     if (now != null) {
         item {
@@ -801,28 +817,37 @@ private fun LazyListScope.activityTab(vm: AppViewModel, d: AppData) {
             if (m != null) {
                 val done = m.groupValues[2].toFloatOrNull() ?: 0f
                 val all = m.groupValues[3].toFloatOrNull() ?: 1f
-                InfoCard(m.groupValues[1].trimEnd('…', '.', ' '), m.groupValues[2] + " / " + m.groupValues[3], frac = if (all > 0f) done / all else 0f)
-            } else InfoCard(now.trimEnd('…', '.', ' '), "Working")
+                InfoCard(m.groupValues[1].trimEnd('…', '.', ' '), m.groupValues[2] + " / " + m.groupValues[3], frac = if (all > 0f) done / all else 0f, onFocus = { onItem("", null) })
+            } else InfoCard(now.trimEnd('…', '.', ' '), "Working", onFocus = { onItem("", null) })
         }
-        if (vm.stoppable) item { QRow("Stop", "Stops the artwork search", icon = Icons.close) { vm.stopFetch() } }
+        if (vm.stoppable) item { QRow("Stop", "Stops the artwork search", icon = Icons.close, onFocus = { onItem("", null) }) { vm.stopFetch() } }
     } else if (vm.finished.isEmpty()) {
-        item { InfoCard("Now", "Nothing is running") }
+        item { InfoCard("Now", "Nothing is running", onFocus = { onItem("", null) }) }
     }
     vm.finished.forEachIndexed { i, (title, detail) ->
-        item(key = "fin$i$title$detail") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InfoCard(title, null, detail, modifier = Modifier.weight(1f))
-                HButton({ vm.finished = vm.finished.filterIndexed { j, _ -> j != i } }, icon = Icons.close, size = 40.dp)
-            }
+        item(key = "fin$i$title$detail") { DismissRow(title, null, detail, "job", vm.jobKey(i), onItem) { vm.dismissJob(vm.jobKey(i)) } }
+    }
+    item { QRow("Copy launch log", "For when a game does not start", icon = FireIcons.page, onFocus = { onItem("", null) }) { vm.copyLog() } }
+    val launches = d.log.takeLast(6).reversed()
+    if (launches.isNotEmpty()) item { SectionTitle("Recent launches") }
+    launches.forEach { e ->
+        val key = vm.launchKey(e)
+        item(key = "log$key") {
+            DismissRow(e.game, if (e.ok) "OK" else "Failed", e.emulator + if (e.method.isNotBlank()) "  ·  " + e.method else "", "launch", key, onItem) { vm.dismissLaunch(key) }
         }
     }
-    if (vm.finished.isNotEmpty()) item(key = "finclear") {
-        HButton({ vm.finished = emptyList() }, Modifier.fillMaxWidth(), icon = Icons.close, label = "Clear all", size = 44.dp)
+    // one for both lists; what is still running stays
+    if (vm.finished.isNotEmpty() || launches.isNotEmpty()) item(key = "clear") {
+        HButton({ vm.clearActivity() }, Modifier.fillMaxWidth(), icon = Icons.close, label = "Clear all", size = 44.dp, onFocus = { onItem("clear", null) })
     }
-    item { QRow("Copy launch log", "For when a game does not start", icon = FireIcons.page) { vm.copyLog() } }
-    if (d.log.isNotEmpty()) item { SectionTitle("Recent launches") }
-    d.log.takeLast(6).reversed().forEach { e ->
-        item { InfoCard(e.game, if (e.ok) "OK" else "Failed", e.emulator + if (e.method.isNotBlank()) "  ·  " + e.method else "") }
+}
+
+/** Something that is over, with an X beside it, as a notification has: a finished job or a launch. X on the controller does the same. */
+@Composable
+private fun DismissRow(title: String, value: String?, sub: String, kind: String, key: String, onItem: (String, String?) -> Unit, dismiss: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InfoCard(title, value, sub, modifier = Modifier.weight(1f), onFocus = { onItem(kind, key) })
+        HButton(dismiss, icon = Icons.close, size = 40.dp, onFocus = { onItem("$kind-x", key) })
     }
 }
 
@@ -944,6 +969,6 @@ private fun LazyListScope.shortcutsTab(vm: AppViewModel, d: AppData, ctx: Contex
     item { QRow("Android settings", icon = QIcons.phone, chevron = true) { startIntent(ctx, Intent(android.provider.Settings.ACTION_SETTINGS)) } }
     if (d.settings.rootGranted) {
         item { QRow("Reboot", icon = QIcons.reboot, tag = "Root") { vm.dialog = Dlg.Confirm("Reboot the device?", "Apps you have open will close.", true) { vm.rootPower(true) } } }
-        item { QRow("Power off", icon = QIcons.power, tag = "Root") { vm.dialog = Dlg.Confirm("Power off the device?", "Apps you have open will close.", true) { vm.rootPower(false) } } }
+        item { QRow("Power off", icon = QIcons.power, tag = "Root", danger = true) { vm.dialog = Dlg.Confirm("Power off the device?", "Apps you have open will close.", true, red = true) { vm.rootPower(false) } } }
     }
 }

@@ -1,5 +1,6 @@
 package app.hearth.home.ui.firelight.hearth
 
+import app.hearth.home.ui.firelight.fireFocusFill
 import app.hearth.home.ui.firelight.LocalFireBand
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -79,12 +80,16 @@ fun Modifier.fireItem(
         .then(
             when {
                 keep != null -> Modifier.background(keep, shape)
-                focused -> Modifier.background(pal.focusFill, shape)
-                rest != null -> Modifier.background(rest, shape)
-                surface == FireSurface.Glass -> Modifier.fireGlass(pal, shape)
-                surface == FireSurface.Solid -> Modifier.fireSolid(pal, shape)
-                surface == FireSurface.Quiet -> Modifier.background(pal.text.copy(alpha = 0.08f), shape).border(1.dp, pal.line, shape)
-                else -> Modifier
+                rest != null -> Modifier.fireFocusFill(focused, pal, shape, animate, Modifier.background(rest, shape))
+                else -> Modifier.fireFocusFill(
+                    focused, pal, shape, animate,
+                    when (surface) {
+                        FireSurface.Glass -> Modifier.fireGlass(pal, shape)
+                        FireSurface.Solid -> Modifier.fireSolid(pal, shape)
+                        FireSurface.Quiet -> Modifier.background(pal.text.copy(alpha = 0.08f), shape).border(1.dp, pal.line, shape)
+                        FireSurface.None -> Modifier
+                    },
+                )
             },
         )
 }

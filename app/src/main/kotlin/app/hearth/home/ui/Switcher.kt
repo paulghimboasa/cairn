@@ -134,7 +134,7 @@ private fun AppCard(a: RunningApp, modifier: Modifier, onFocus: () -> Unit, onOp
                     } else AppIcon(a.pkg, 48.dp)
                 }
             },
-            icon = { AppIcon(a.pkg, 28.dp) },
+            icon = { AppIcon(a.pkg, 28.dp, bar = true) },
         )
     }
 }

@@ -1,5 +1,8 @@
 package app.hearth.home.ui.firelight
 
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Brush
@@ -96,7 +99,7 @@ data class FireFact(val label: String, val value: String)
  * (FireBackdrop with the artwork unblurred). With artwork and no need for the cover, pass [cover] null: the text gets
  * the room. Hints: A Play, X Options, Y Favorite, B Back.
  *
- * This is the page held sideways. Held upright it is [FireGameUpright] below the same header.
+ * This is the page held sideways; over its picture (FireBackdrop with clear = true) goes [FireSidewaysVeil]. Held upright it is [FireGameUpright] below the same header.
  */
 @Composable
 fun FireGamePage(
@@ -151,21 +154,50 @@ fun FireGamePage(
 }
 
 /**
- * The veil over the picture of a game page held upright: clear at the top, so the picture shows, and darker towards the
- * bottom, so the words read on any artwork. It takes the place of an even veil over the whole picture.
+ * The veil over the picture of a game page held upright: a strip behind the header, then clear, so the picture shows in
+ * its own colours, and darker towards the bottom (lighter on Light), so the words read on any artwork.
  */
 @Composable
 fun FireUprightVeil(pal: FirePal, modifier: Modifier = Modifier) {
     val low = if (pal.isDark) 0.72f else 0.86f
-    Box(modifier.fillMaxSize().background(Brush.verticalGradient(0.3f to pal.bg.copy(alpha = 0f), 0.64f to pal.bg.copy(alpha = low), 1f to pal.bg.copy(alpha = 0.97f))))
+    Box(
+        modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                0f to pal.bg.copy(alpha = low), 0.06f to pal.bg.copy(alpha = low * 0.8f), 0.17f to pal.bg.copy(alpha = 0f),
+                0.3f to pal.bg.copy(alpha = 0f), 0.64f to pal.bg.copy(alpha = low), 1f to pal.bg.copy(alpha = 0.97f),
+            ),
+        ),
+    )
+}
+
+/**
+ * The veil over the picture of a game page held sideways: only behind the words. A strip behind the header, one behind
+ * the hints, and a soft corner behind the logo, the buttons and the facts at the bottom left; [wide] when a summary
+ * reaches further to the right. Everything else keeps the picture's own colours.
+ */
+@Composable
+fun FireSidewaysVeil(pal: FirePal, wide: Boolean, modifier: Modifier = Modifier) {
+    val k = if (pal.isDark) 0.82f else 0.88f
+    fun veil(a: Float) = pal.bg.copy(alpha = a)
+    Canvas(modifier.fillMaxSize()) {
+        drawRect(Brush.verticalGradient(0f to veil(k - 0.08f), 0.10f to veil(k - 0.2f), 0.26f to veil(0f)))
+        drawRect(Brush.verticalGradient((if (wide) 0.62f else 0.78f) to veil(0f), 1f to veil(k - 0.08f)))
+        // the corner: a circle pulled wide around the bottom left
+        val r = size.height * 0.8f
+        val w = size.width * if (wide) 0.85f else 0.62f
+        val corner = Offset(0f, size.height)
+        withTransform({ scale(w / r, 1f, corner) }) {
+            drawRect(Brush.radialGradient(0f to veil(k + 0.06f), 0.5f to veil(k - 0.08f), 1f to veil(0f), center = corner, radius = r), size = size)
+        }
+    }
 }
 
 /**
  * A game's page held upright, below the header: the logo big and centred a bit below the middle, some space, then in the
- * middle of the line when it was last played ([status]), the facts and the summary, and at the very bottom, near the
- * thumb, the buttons (Play as wide as it gets, the star, the menu). On a short screen the logo moves closer to the text;
+ * middle of the line when it was last played ([status]), the facts and the summary, and the buttons (Play as
+ * wide as it gets, the star, the menu) near the thumb, at the same height as in Showcase. On a short screen the logo moves closer to the text;
  * when even that is not enough, everything above the buttons scrolls. Without artwork [cover] stands above the logo,
- * drawn at the height it is given. Behind it all goes [FireUprightVeil].
+ * drawn at the height it is given. Behind it all goes the picture (FireBackdrop with clear = true) and [FireUprightVeil].
  *
  * [logoBox] gets the width and height of the logo box: a [FireLogoBox] with center = true.
  */
@@ -178,12 +210,15 @@ fun FireGameUpright(
     modifier: Modifier = Modifier,
     /** The ember of the status line: lit when the game was played. */
     lit: Boolean = true,
-    side: Dp = 16.dp,
+    /** As Showcase held upright, so the buttons stay in the same place when a game's page opens. */
+    side: Dp = 20.dp,
+    /** From the buttons to the bottom of the page. The default is where Play sits in Showcase, above its row of buttons; with a hint bar under the page it is less (14). */
+    bottom: Dp = 96.dp,
     logoBox: @Composable (Dp, Dp) -> Unit,
     cover: (@Composable (Dp) -> Unit)? = null,
     buttons: @Composable RowScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxSize().padding(start = side, end = side, bottom = 16.dp)) {
+    Column(modifier.fillMaxSize().padding(start = side, end = side, bottom = bottom)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val room = maxHeight
             val logoW = minOf(maxWidth * FireLogoSpec.UPRIGHT_SHARE, FireLogoSpec.UPRIGHT_W)

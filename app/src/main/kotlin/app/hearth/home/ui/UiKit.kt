@@ -2,6 +2,9 @@
 
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.fireFocusShare
+import app.hearth.home.ui.firelight.fireMix
+import app.hearth.home.ui.firelight.fireInk
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.PaddingValues
@@ -111,12 +114,16 @@ private fun firePalette(mode: ThemeMode, base: Color): Pal {
 }
 
 /**
- * The palette inside a focused item: its text turns dark on the cream fill (light on the dark fill
- * of the Light theme). FocusBox hands it to its content, so whatever reads LocalPal there stays readable.
+ * The palette inside an item that is [t] into its focus (0 to 1): its text turns dark on the cream fill (light on the dark fill
+ * of the Light theme), fading together with it. FocusBox hands it to its content, so whatever reads LocalPal there stays readable.
  */
-fun Pal.onFocus(): Pal {
+fun Pal.onFocus(t: Float = 1f): Pal {
     val f = fire
-    return Pal(bg, surface, surface2, f.onFocus, f.onFocusSub, line, f.onFocusAccent, onAccent, f.mode == FireMode.Light, btn, btnEdge, solid, f)
+    if (t <= 0f) return this
+    return Pal(
+        bg, surface, surface2, fireMix(text, f.onFocus, t), fireMix(sub, f.onFocusSub, t), line, fireMix(accent, f.onFocusAccent, t), onAccent,
+        if (t > 0.5f) f.mode == FireMode.Light else dark, btn, btnEdge, solid, f,
+    )
 }
 
 val accentNames = listOf("Amber", "Mint", "Blue", "Violet", "Pink", "Red", "Orange", "Yellow", "Lime", "Cyan", "Grey")
@@ -250,8 +257,10 @@ fun FocusBox(
     val p = LocalPal.current
     var focused by remember { mutableStateOf(false) }
     val own = remember { androidx.compose.ui.focus.FocusRequester() }
-    // an accent-filled item keeps its fill when focused, so its text stays readable; the cream ring shows the focus
-    val keep = if (background != null && background == p.accent) background else null
+    // an accent-filled item (and the red one) keeps its fill when focused, so its text stays readable; the cream ring shows the focus
+    val red = background != null && background == p.fire.danger
+    val keep = if (red) (if (focused) p.fire.dangerFocus else p.fire.danger) else if (background != null && background == p.accent) background else null
+    val share = fireFocusShare(focused && !plain && keep == null, LocalAnim.current)
     val surface = if (background != null && (background == p.surface || background == p.btn)) (if (LocalOnSolid.current) FireSurface.Quiet else FireSurface.Glass) else if (background == p.solid) FireSurface.Solid else FireSurface.None
     val rest = when {
         surface != FireSurface.None || keep != null -> null
@@ -281,12 +290,16 @@ fun FocusBox(
         contentAlignment = contentAlignment,
     ) {
         // on the cream fill the content reads a dark palette
-        CompositionLocalProvider(LocalItemFocused provides focused, LocalPal provides if (focused && !plain && keep == null) p.onFocus() else p) { content() }
+        CompositionLocalProvider(LocalItemFocused provides focused, LocalPal provides p.onFocus(share)) { content() }
     }
 }
 
 /** Page is the main action of a page (Play, Next): cream. Primary is the main action of a dialog: the accent. */
-enum class BtnKind { Normal, Page, Primary, Danger }
+enum class BtnKind {
+    Normal, Page, Primary, Danger,
+    /** The main action of the dialog that switches the device off, and nothing else: red. */
+    Red,
+}
 
 /**
  * The one button of the app. Always a full pill: with only an icon it has equal width and height, so it is a circle.
@@ -316,11 +329,13 @@ fun HButton(
     val fill = when (kind) {
         BtnKind.Primary, BtnKind.Danger -> p.accent
         BtnKind.Page -> p.fire.focusFill
+        BtnKind.Red -> p.fire.danger
         else -> if (selected) p.fire.text.copy(alpha = 0.14f) else p.btn
     }
     val fg = when (kind) {
         BtnKind.Primary, BtnKind.Danger -> p.onAccent
         BtnKind.Page -> p.fire.onFocus
+        BtnKind.Red -> p.fire.onDanger
         else -> p.text
     }
     val iconOnly = label == null && !stacked
@@ -376,11 +391,11 @@ fun SettingRow(
             val stack = shown != null && shown.length > 9 && maxWidth < ScaleSpec.STACK_ROW_BELOW.dp
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (ember != null) FireEmberDot(ember, f)
-                if (icon != null) SvgIcon(icon, size = 20.dp, color = if (on) f.onFocusAccent else f.text)
+                if (icon != null) SvgIcon(icon, size = 20.dp, color = fireInk(on, f.onFocusAccent, f.text, LocalAnim.current))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Label(title, size = 16, weight = FontWeight.SemiBold)
                     if (!sub.isNullOrBlank()) SubLabel(sub, size = 13, maxLines = if (about != null) 1 else 2) // the panel beside the page shows all of it
-                    if (stack) Label(shown!!, size = 14, color = if (on) f.onFocusAccent else f.accent, maxLines = 2)
+                    if (stack) Label(shown!!, size = 14, color = fireInk(on, f.onFocusAccent, f.accent, LocalAnim.current), maxLines = 2)
                 }
                 if (shown != null && !stack) Label(shown, Modifier.widthIn(max = 260.dp), 15, LocalPal.current.sub, FontWeight.Medium)
             }

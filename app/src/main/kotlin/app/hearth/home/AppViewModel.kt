@@ -45,7 +45,12 @@ sealed class Dlg {
     data class Cover(val game: GameEntry) : Dlg()
     /** Options of an installed app on the Apps screen: open, uninstall, app info. */
     data class AppMenu(val app: AppInfo) : Dlg()
-    data class Confirm(val title: String, val message: String, val danger: Boolean = true, val action: () -> Unit) : Dlg()
+    data class Confirm(
+        val title: String, val message: String, val danger: Boolean = true,
+        /** Nothing is lost, but the text should be read first: it starts on Cancel all the same. */ val careful: Boolean = false,
+        /** Switches the device off: the main button is red. */ val red: Boolean = false,
+        val action: () -> Unit,
+    ) : Dlg()
     data class Emulator(val systemId: String, val gameId: String?) : Dlg()
     object AddSystem : Dlg()
     /** First-run setup: make the Hearth ROM folder with one empty subfolder per platform. */
@@ -122,6 +127,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val at = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
         finished = (listOf(title to ("Finished at " + at)) + finished).take(6)
     }
+    /** A finished job in the Activity tab, told apart by its place, title and time. */
+    fun jobKey(i: Int): String = finished.getOrNull(i)?.let { i.toString() + "|" + it.first + "|" + it.second } ?: ""
+    fun dismissJob(key: String) { finished = finished.filterIndexed { i, _ -> jobKey(i) != key } }
+    fun launchKey(e: LogEntry): String = e.time.toString() + "|" + e.game
+    fun dismissLaunch(key: String) = store.update { it.copy(log = it.log.filter { e -> launchKey(e) != key }) }
+    /** Clears the finished jobs and every launch Hearth remembers. What is still running stays. */
+    fun clearActivity() { finished = emptyList(); store.update { it.copy(log = emptyList()) } }
     var launching by mutableStateOf<String?>(null)
     /** True while Hearth is not on screen (another app is in front). The Starting screen waits for it during a Cauldron handover. */
     var hostStopped by mutableStateOf(false)
@@ -319,9 +331,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun canBack() = dialog != null || qam || reorderMode || (current is Screen.FirstRun && firstRunStep > 0) || stack.size > 1 || (settingsDetail && current is Screen.Settings) || (current is Screen.Platforms && launcherSystem() != null)
 
-    fun say(msg: String) {
+    fun say(msg: String, ms: Long = 3000) {
         toast = msg
-        viewModelScope.launch { delay(2600); if (toast == msg) toast = null }
+        viewModelScope.launch { delay(ms); if (toast == msg) toast = null }
+    }
+
+    /** When the last game was started, 0 once that is dealt with. */
+    private var startedAt = 0L
+
+    /** Hearth is in front again. Back this soon after starting a game, it probably did not work: only then, and not while the game takes over, say what to do. */
+    fun cameBack() {
+        val since = System.currentTimeMillis() - startedAt
+        if (startedAt > 0 && since < 15_000) say("Didn't it work? Try another launch method in the game menu.", 5000)
+        startedAt = 0
     }
 
     // ---------- settings ----------
@@ -662,23 +684,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val res = withContext(Dispatchers.Default) {
                 LaunchEngine.launch(ctx, g, sys, Catalog.system(sys.catalogId ?: sys.id), emu, d.meta[g.id], variantId)
             }
-            // Cauldron opens on the same picture: keep Hearth's Starting screen up until Hearth leaves the screen, so the
-            // two read as one. It never waits longer than 2.5 s, in case the other app is slow to come up.
-            if (res.ok && emu?.id == "cauldron" && d.settings.animations) {
+            // Keep the Starting screen up until the game has taken over, so Hearth's own screen does not flash in between (Cauldron opens on
+            // the same picture, so the two read as one). Never longer than 2.5 s, in case the other app is slow to come up.
+            if (res.ok) {
+                startedAt = System.currentTimeMillis()
                 withTimeoutOrNull(2500) { snapshotFlow { hostStopped }.first { it } }
             }
             launching = null
             store.update { cur ->
                 val m = cur.meta[g.id] ?: GameMeta()
                 val entry = LogEntry(System.currentTimeMillis(), g.title, emu?.name ?: "none", res.ok, res.message, res.command, res.method)
-                cur.copy(
+                val log = (cur.log + entry).takeLast(60)
+                // only a game that really started counts as played
+                if (!res.ok) cur.copy(log = log) else cur.copy(
                     meta = cur.meta + (g.id to m.copy(lastPlayed = System.currentTimeMillis(), plays = m.plays + 1)),
                     settings = cur.settings.copy(lastGameId = g.id, lastSystemId = g.systemId),
-                    log = (cur.log + entry).takeLast(60),
+                    log = log,
                 )
             }
             if (!res.ok) dialog = Dlg.LaunchHelp(g, res.message, res.method)
-            else say("Started with: " + res.method + ". Not working? Game menu, Launch method")
         }
     }
 
@@ -1607,7 +1631,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val summary = list.joinToString("\n") { e ->
                     "• " + e.name + ": " + (e.spec?.let { LaunchEngine.specToCommand(it) } ?: e.kind.name.lowercase())
                 }
-                dialog = Dlg.Confirm("Apply " + list.size + " launch profiles?", "These come from the internet. Check what they start:\n" + summary, danger = false) {
+                dialog = Dlg.Confirm("Apply " + list.size + " launch profiles?", "These come from the internet. Check what they start:\n" + summary, danger = false, careful = true) {
                     store.update { it.copy(onlineProfiles = list.map { e -> e.copy(verified = false) }) }
                     say("Profiles applied")
                 }

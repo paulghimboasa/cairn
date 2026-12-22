@@ -1,5 +1,8 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.hearth.LocalItemFocused
+import app.hearth.home.ui.firelight.fireLightOutline
+import app.hearth.home.ui.firelight.fireInk
 import app.hearth.home.ui.firelight.fireGlass
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -105,33 +108,9 @@ private class LoadedIcon(val image: androidx.compose.ui.graphics.ImageBitmap, va
 
 private val iconCache = android.util.LruCache<String, LoadedIcon>(150)
 
-/**
- * True for icons such as the white line icons of some icon packs: at least a fifth of the icon is see-through and nine in ten of
- * the visible pixels are white or very light grey. Coloured icons and icons on a white tile never count.
- */
-internal fun isLightOutline(bmp: android.graphics.Bitmap): Boolean = runCatching {
-    val b = if (bmp.config == android.graphics.Bitmap.Config.HARDWARE) bmp.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else bmp
-    val w = b.width
-    val h = b.height
-    val px = IntArray(w * h)
-    b.getPixels(px, 0, w, 0, 0, w, h)
-    var clear = 0
-    var seen = 0
-    var light = 0
-    for (c in px) {
-        val a = (c ushr 24) and 255
-        if (a < 40) { clear++; continue }
-        seen++
-        val r = (c shr 16) and 255
-        val g = (c shr 8) and 255
-        val bl = c and 255
-        if (minOf(r, g, bl) >= 200 && maxOf(r, g, bl) - minOf(r, g, bl) <= 30) light++
-    }
-    seen > 0 && clear * 5 >= px.size && light * 10 >= seen * 9
-}.getOrDefault(false)
-
+/** [bar]: the icon stands beside the name in the bar of a tile ([app.hearth.home.ui.firelight.FireIconTile]), so a one-colour one flips with the text there. */
 @Composable
-fun AppIcon(pkg: String, size: Dp) {
+fun AppIcon(pkg: String, size: Dp, bar: Boolean = false) {
     val ctx = LocalContext.current
     val p = LocalPal.current
     // icons load in the background, so scrolling the app list never waits on the package manager
@@ -145,7 +124,7 @@ fun AppIcon(pkg: String, size: Dp) {
                 val themed = app.hearth.home.IconPacks.icon(ctx, pkg)
                 runCatching {
                     val raw = themed ?: ctx.packageManager.getApplicationIcon(pkg).toBitmap(128, 128)
-                    LoadedIcon(raw.asImageBitmap(), isLightOutline(raw))
+                    LoadedIcon(raw.asImageBitmap(), fireLightOutline(raw))
                 }.getOrNull()
             }
             value?.let { iconCache.put(key, it) }
@@ -154,7 +133,10 @@ fun AppIcon(pkg: String, size: Dp) {
     val b = bmp
     if (b != null) {
         // a white outline would vanish on the light background, so it is drawn in the text colour there
-        val tint = if (!p.dark && darken && b.lightOutline) androidx.compose.ui.graphics.ColorFilter.tint(p.text) else null
+        val dark = !p.dark && darken
+        val rest = if (dark) p.text else androidx.compose.ui.graphics.Color.White
+        val ink = if (bar) fireInk(LocalItemFocused.current, p.fire.onFocus, rest, LocalAnim.current) else rest
+        val tint = if (b.lightOutline && (dark || ink != rest)) androidx.compose.ui.graphics.ColorFilter.tint(ink) else null
         Image(b.image, contentDescription = null, modifier = Modifier.size(size), colorFilter = tint)
     } else {
         Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(p.surface2))

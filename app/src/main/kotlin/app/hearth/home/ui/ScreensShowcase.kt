@@ -1,5 +1,11 @@
 package app.hearth.home.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.text.BasicText
+import app.hearth.home.ui.firelight.fireTitle
+import app.hearth.home.ui.firelight.FireSidewaysVeil
 import app.hearth.home.ui.firelight.FireFact
 import app.hearth.home.ui.firelight.FireUprightVeil
 import app.hearth.home.ui.firelight.FireGameUpright
@@ -82,7 +88,7 @@ internal fun fileOf(path: String?): File? = path?.let { File(it) }?.takeIf { it.
 
 /** The picture behind a screen: a hero (or the cover when there is no hero), blurred or sharp, with a scrim so text stays readable. */
 @Composable
-internal fun Backdrop(hero: File?, blur: Int, /** An even veil over the whole picture, so text reads on any artwork. */ veil: Boolean = true) {
+internal fun Backdrop(hero: File?, blur: Int, /** The game page: the picture in its own colours, toned down only behind the words. */ clear: Boolean = false) {
     val p = LocalPal.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // Without a picture this is the plain warm room. The picture keeps its own resolution (no shrinking to a small size). The blur setting
@@ -96,8 +102,10 @@ internal fun Backdrop(hero: File?, blur: Int, /** An even veil over the whole pi
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 modifier = Modifier.fillMaxSize(),
             )
-            if (veil) Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.42f else 0.72f)))
+            // one even veil over the whole picture, so text reads on any artwork
+            if (!clear) Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.42f else 0.72f)))
         }),
+        clear = clear,
     )
 }
 
@@ -145,9 +153,9 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
 
     Box(Modifier.fillMaxSize()) {
         // the game page shows its picture sharp
-        Backdrop(hero, 0, veil = !upright())
-        // held upright the picture stays clear at the top and gets darker towards the words
-        if (upright() && hero != null) FireUprightVeil(p.fire)
+        Backdrop(hero, 0, clear = true)
+        // and in its own colours, toned down only behind the words
+        if (hero != null) { if (upright()) FireUprightVeil(p.fire) else FireSidewaysVeil(p.fire, wide = !m?.summary.isNullOrBlank()) }
         Frame(
             "", listOf("A" to "Play", "Y" to (if (m?.favorite == true) "~Favorite" else "Favorite"), "B" to "Back"),
             headerCenter = { SubLabel(sys?.name ?: "", size = 15, maxLines = 1) }, status = !upright(), hasTrailing = false,
@@ -202,6 +210,8 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
             if (upright()) {
                 FireGameUpright(
                     meta.map { (k, v) -> FireFact(k, v) }, m?.summary, played, p.fire, lit = last != null,
+                    // the same height as in Showcase: there Play sits above the row of buttons, or above the hints
+                    bottom = if (compact && !LocalController.current) 96.dp else 14.dp,
                     logoBox = { w, h ->
                         FireLogoBox(g.title, p.fire, w, h, titleSize = 46f, logoAspect = if (logo == null) null else 1f, center = true, logo = {
                             // trimmed of its empty margins, as big as the box allows
@@ -230,7 +240,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Title()
                         Actions()
-                        Details(Modifier.fillMaxWidth(0.8f))
+                        Details(Modifier.fillMaxWidth(if (hero != null) 0.62f else 0.8f)) // no further than the picture is toned down
                     }
                 }
             }
@@ -296,9 +306,10 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
     LaunchedEffect(at, restored, games.size) { if (restored) games.getOrNull(at)?.let { vm.focusMemory[s.systemId] = it.id } }
 
     // the background follows the focused game after a short pause, so scrolling quickly does not flicker
+    val anim = LocalAnim.current
     var bgId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(g?.id) {
-        if (g != null) { vm.ensureArt(g); delay(300); bgId = g.id }
+        if (g != null) { vm.ensureArt(g); if (anim) delay(300); bgId = g.id }
     }
     val bgGame = games.find { it.id == bgId } ?: g
 
@@ -331,7 +342,7 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
     val noArt = !vm.canFetchArt() && d.meta.values.none { it.hero != null }
 
     Box(Modifier.fillMaxSize()) {
-        Crossfade(bgGame?.id, label = "showcaseBg") { gid ->
+        Crossfade(bgGame?.id, animationSpec = androidx.compose.animation.core.tween(if (anim) 300 else 0), label = "showcaseBg") { gid ->
             val gm = gid?.let { d.meta[it] }
             val gg = games.find { it.id == gid }
             Backdrop(fileOf(gm?.hero), d.settings.bgBlur)
@@ -351,7 +362,7 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
                     if (!special) CButton("Scan again", { vm.rescan() }, Modifier.focusRequester(fr), page = true)
                 }
             } else if (noArt) {
-                EmptyState("Showcase looks best with artwork", "It shows a large background picture of each game. Those come from SteamGridDB, which needs a free key. You can switch to Classic in Settings, Home and views.") {
+                EmptyState("Showcase looks best with artwork", "It shows a large background picture of each game. Those come from SteamGridDB, which needs a free key. You can switch to Classic in Settings, Home and layout.") {
                     CButton("Add SteamGridDB key", { vm.openSettingsPage(SettingsPages.ARTWORK) }, Modifier.focusRequester(fr), page = true)
                 }
             } else if (g != null) {
@@ -432,8 +443,11 @@ private fun ShowcaseLandscape(
         val rowH = (boxH * 0.48f).coerceIn(110.dp, 200.dp)
         Column(Modifier.fillMaxSize().padding(vertical = 6.dp), verticalArrangement = Arrangement.Bottom) {
             Column(Modifier.padding(LocalCameraSides.current).padding(horizontal = 28.dp)) {
-                // the name in words: the cover right below already carries the logo
-                FireLogoBox(g.title, p.fire, 420.dp, 62.dp, Modifier.padding(bottom = 6.dp), titleSize = 36f)
+                // the name in words over the whole width, a long one on two lines: the cover right below already carries the logo
+                BasicText(
+                    g.title, Modifier.padding(bottom = 6.dp), style = fireTitle(36.sp, p.fire.text).copy(lineHeight = 36.sp, letterSpacing = (-0.03).em),
+                    maxLines = if (boxH > 290.dp) 2 else 1, overflow = TextOverflow.Ellipsis,
+                )
                 SubLabel(info, Modifier.padding(bottom = 4.dp), 14, 1)
                 val summary = m?.summary
                 if (!summary.isNullOrBlank() && boxH > 330.dp) Label(summary, Modifier.fillMaxWidth(0.7f).padding(bottom = 8.dp), 14, LocalPal.current.text.copy(alpha = 0.85f), maxLines = 2)

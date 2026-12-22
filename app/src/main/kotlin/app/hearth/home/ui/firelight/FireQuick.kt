@@ -116,16 +116,16 @@ fun FireSliderCard(
             .fillMaxWidth()
             .fireFocus(focused, FireFocusKind.Dense, 18.dp, pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape))
             .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 20.dp, stroke = 2f)
+        FireIcon(icon, fireInk(focused, pal.onFocusAccent, pal.text, animate), size = 20.dp, stroke = 2f)
         Column(Modifier.weight(1f)) {
             Row {
-                BasicText(label, Modifier.weight(1f), style = fireText(14f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold))
-                BasicText("$percent%", style = fireText(14f.spx(), if (focused) pal.onFocusSub else pal.sub, FontWeight.SemiBold))
+                BasicText(label, Modifier.weight(1f), style = fireText(14f.spx(), fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold))
+                BasicText("$percent%", style = fireText(14f.spx(), fireInk(focused, pal.onFocusSub, pal.sub, animate), FontWeight.SemiBold))
             }
             Spacer(Modifier.height(10.dp))
             FireBarTrack(percent / 100f, pal, if (focused) pal.tint(Color(0xFFEAD3BE)) else pal.text.copy(alpha = 0.16f))
@@ -161,18 +161,18 @@ fun FireToggleTile(
             .height(height)
             .fireFocus(focused, FireFocusKind.Grow, 18.dp, pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape))
             .fireTap(label, onTap)
             .padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FireIcon(icon, if (focused) pal.onFocusAccent else if (on) pal.accent else pal.sub.copy(alpha = 0.75f), size = 20.dp, stroke = 2f)
+        FireIcon(icon, fireInk(focused, pal.onFocusAccent, if (on) pal.accent else pal.sub.copy(alpha = 0.75f), animate), size = 20.dp, stroke = 2f)
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            BasicText(label, style = fireText(14f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(label, style = fireText(14f.spx(), fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FireEmberDot(on, pal, size = 6.dp)
-                BasicText(sub, style = fireText(FireType.CAPS, if (focused) pal.onFocusSub else pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(sub, style = fireText(FireType.CAPS, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -195,28 +195,32 @@ fun FireQuickRow(
     /** In place of [value]: a FireSwitch, a small button. */
     trailing: (@Composable () -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
+    /** Only for switching the device off: the whole row red with white text. Focused it stays red, with the ring in the colour of focus. */
+    danger: Boolean = false,
 ) {
     val shape = RoundedCornerShape(16.dp)
+    val text = if (danger) pal.onDanger else fireInk(focused, pal.onFocus, pal.text, animate)
+    val quiet = if (danger) pal.onDanger.copy(alpha = 0.88f) else fireInk(focused, pal.onFocusSub, pal.sub, animate)
     Row(
         modifier
             .fillMaxWidth()
             .height(if (sub != null) 58.dp else 52.dp)
-            .fireFocus(focused, FireFocusKind.Dense, 16.dp, pal, animate)
+            .fireFocus(focused, FireFocusKind.Dense, 16.dp, if (danger) pal.copy(innerRing = pal.focusFill) else pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .then(if (danger) Modifier.background(if (focused) pal.dangerFocus else pal.danger, shape) else Modifier.fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape)))
             .fireTap(label, onTap)
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) leading()
-        if (icon != null) FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 18.dp, stroke = 2f)
+        if (icon != null) FireIcon(icon, if (danger) pal.onDanger else fireInk(focused, pal.onFocusAccent, pal.text, animate), size = 18.dp, stroke = 2f)
         Column(Modifier.weight(1f)) {
-            BasicText(label, style = fireText(FireType.BUTTON, if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (sub != null) BasicText(sub, style = fireText(FireType.CAPS, if (focused) pal.onFocusSub else pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(label, Modifier.fireLongName(focused, animate), style = fireText(FireType.BUTTON, text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub != null) BasicText(sub, style = fireText(FireType.CAPS, quiet), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (ember != null) FireEmberDot(ember, pal)
-        if (trailing != null) trailing() else BasicText(value, style = fireText(FireType.BUTTON, if (focused) pal.onFocusSub else pal.sub), maxLines = 1)
+        if (trailing != null) trailing() else BasicText(value, style = fireText(FireType.BUTTON, quiet), maxLines = 1)
     }
 }
 
@@ -301,7 +305,7 @@ fun FireNoticeRow(from: String, title: String, text: String, ago: String, pal: F
         modifier.fillMaxWidth()
             .fireFocus(focused, FireFocusKind.Dense, 18.dp, pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -310,10 +314,10 @@ fun FireNoticeRow(from: String, title: String, text: String, ago: String, pal: F
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row {
-                BasicText(title, Modifier.weight(1f), style = fireText(14f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicText(ago, style = fireText(FireType.CAPS, if (focused) pal.onFocusSub else pal.sub), maxLines = 1)
+                BasicText(title, Modifier.weight(1f), style = fireText(14f.spx(), fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(ago, style = fireText(FireType.CAPS, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 1)
             }
-            BasicText(text, style = fireText(FireType.SMALL, if (focused) pal.onFocusSub else pal.sub), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            BasicText(text, style = fireText(FireType.SMALL, fireInk(focused, pal.onFocusSub, pal.sub, animate)), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -326,13 +330,13 @@ fun FireShortcutTile(label: String, icon: List<String>, pal: FirePal, focused: B
         modifier.height(84.dp)
             .fireFocus(focused, FireFocusKind.Grow, 18.dp, pal, animate)
             .clip(shape)
-            .then(if (focused) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+            .fireFocusFill(focused, pal, shape, animate, Modifier.fireGlass(pal, shape))
             .fireTap(label, onTap),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 22.dp, stroke = 2f)
-        BasicText(label, style = fireText(13f.spx(), if (focused) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1)
+        FireIcon(icon, fireInk(focused, pal.onFocusAccent, pal.text, animate), size = 22.dp, stroke = 2f)
+        BasicText(label, style = fireText(13f.spx(), fireInk(focused, pal.onFocus, pal.text, animate), FontWeight.SemiBold), maxLines = 1)
     }
 }
 

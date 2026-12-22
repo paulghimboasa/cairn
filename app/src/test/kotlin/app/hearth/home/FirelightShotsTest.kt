@@ -642,11 +642,19 @@ class FirelightShotsTest {
     @Test fun realShowcaseHome() = real("real_showcase_home", artLibrary(show))
     @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realShowcaseUpright() = real("real_showcase_upright", artLibrary { show(it).copy(controllerMode = 2) }, open = snes)
     @Test fun realGamePage() = real("real_game_page", artLibrary(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
+    // the picture keeps its colours, and the words read on a very bright and a very dark one, in every theme
+    private fun pageOn(name: String, theme: ThemeMode, c: Long) = real(name, artLibrary { show(it).copy(theme = theme) }.withLogo().let { d -> d.copy(meta = d.meta + ("snes-2" to d.meta["snes-2"]!!.copy(hero = picture("page$c", 640, 360, c)))) }) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
+    @Test fun realGamePageBright() = pageOn("real_game_page_bright", ThemeMode.DARK, 0xFFC8D8E8)
+    @Test fun realGamePageBrightAmoled() = pageOn("real_game_page_bright_amoled", ThemeMode.AMOLED, 0xFFC8D8E8)
+    @Test fun realGamePageDarkLight() = pageOn("real_game_page_dark_light", ThemeMode.LIGHT, 0xFF14161E)
+    @Test fun realGamePageNoText() = real("real_game_page_no_text", artLibrary(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-3")) }
+    @Test fun realShowcaseLongName() = real("real_showcase_long_name", artLibrary(show).let { d -> d.copy(meta = d.meta + ("snes-2" to d.meta["snes-2"]!!.copy(titleOverride = "The Legend of the Lantern Keepers and the Long Winter Road to the Northern Sea"))) }, open = snes)
     @Test fun realGamePageNoArt() = real("real_game_page_no_art", library(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
 
     // ---- Apps, Running apps, Search, the editors
     private val someApps = listOf("Calendar", "Camera", "Cauldron", "Chrome", "Clock", "Discord", "Ember", "Files", "Gallery", "Mail", "Maps", "Music", "Settings", "Wildfire").map { AppInfo(it, "sample." + it.lowercase()) }
     @Test fun realApps() = real("real_apps", library()) { vm -> vm.apps = someApps; vm.open(Screen.Apps) }
+    @Test fun realAppsLight() = real("real_apps_light", library { it.copy(theme = ThemeMode.LIGHT) }) { vm -> vm.apps = someApps; vm.open(Screen.Apps) }
     @Test fun realAppsList() = real("real_apps_list", library { it.copy(appsGrid = false) }) { vm -> vm.apps = someApps; vm.open(Screen.Apps) }
     private val someRunning = listOf(RunningApp("Cauldron", "sample.cauldron", 1, "2 min ago", "212 MB", null), RunningApp("Wildfire", "sample.wildfire", 2, "1 h ago", "340 MB", null), RunningApp("Discord", "sample.discord", 3, "3 h ago", "180 MB", null))
     @Test fun realSwitcher() = real("real_switcher", library()) { vm -> vm.running = someRunning; vm.runningState = 2; vm.open(Screen.Switcher) }
@@ -664,6 +672,25 @@ class FirelightShotsTest {
     @Test fun realQamGame() = menu("real_qam_game", "game")
     @Test fun realQamActivity() = menu("real_qam_activity", "activity")
     @Test fun realQamShortcuts() = menu("real_qam_shortcuts", "shortcuts")
+    @Test fun realQamActivityList() = menu("real_qam_activity_list", "activity", more = { vm ->
+        vm.finished = listOf("Finding artwork" to "Finished at 16:40", "Scanning SNES" to "Finished at 16:31")
+        vm.store.update { d -> d.copy(log = listOf(LogEntry(1, "EarthBound", "Cauldron", true, "", "", "Standard"), LogEntry(2, "Super Metroid", "RetroArch", false, "", "", "Standard"))) }
+    })
+    @Test fun activityRemoves() {
+        var v: AppViewModel? = null
+        real("real_qam_activity_removed", artLibrary()) { vm ->
+            v = vm; snes(vm)
+            vm.finished = listOf("Finding artwork" to "Finished at 16:40")
+            vm.store.update { d -> d.copy(log = listOf(LogEntry(1, "EarthBound", "Cauldron", true, "", "", "Standard"), LogEntry(2, "Super Metroid", "RetroArch", false, "", "", "Standard"))) }
+            vm.dismissLaunch(vm.launchKey(vm.data.value.log[0])); vm.qamTab = "activity"; vm.qam = true
+        }
+        org.junit.Assert.assertEquals(listOf("Super Metroid"), v!!.data.value.log.map { it.game })
+        v!!.clearActivity()
+        org.junit.Assert.assertTrue(v!!.data.value.log.isEmpty() && v!!.finished.isEmpty())
+    }
+    @Test fun realQamPower() = menu("real_qam_power", "shortcuts", { it.copy(rootGranted = true) })
+    @Test fun realQamPowerLight() = menu("real_qam_power_light", "shortcuts", { it.copy(rootGranted = true, theme = ThemeMode.LIGHT) })
+    @Test fun realPowerOff() = real("real_power_off", library()) { vm -> vm.dialog = Dlg.Confirm("Power off the device?", "Apps you have open will close.", true, red = true) {} }
     @Test fun realQamNotifications() {
         val c = org.robolectric.RuntimeEnvironment.getApplication()
         android.provider.Settings.Secure.putString(c.contentResolver, "enabled_notification_listeners", c.packageName + "/x")
@@ -682,6 +709,9 @@ class FirelightShotsTest {
     @Test fun realGameMenu() = real("real_game_menu", artLibrary { it.copy(gameGrid = true) }) { vm -> snes(vm); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ vm.dialog = Dlg.GameMenu(vm.gameById("snes-2")!!) }, 700) }
     @Test fun realPick() = real("real_pick", library()) { vm -> vm.dialog = Dlg.Pick("Sort games by", listOf("Name", "Last played", "Most played"), 1) {} }
     @Test fun realConfirm() = real("real_confirm", library()) { vm -> vm.dialog = Dlg.Confirm("Remove SNES?", "Hearth forgets this platform, its covers and favorites. Your files are not touched.") {} }
+    @Test fun realConfirmMain() = real("real_confirm_main", library()) { vm -> vm.dialog = Dlg.Confirm("Turn the Switch button off?", "The button disappears. You can grant root again here at any time.", danger = false) {} }
+    @Test fun realSetupPlatform() = real("real_setup_platform", library()) { vm -> vm.dialog = Dlg.SetupSystem("snes") }
+    @Test fun realLaunchHelp() = real("real_launch_help", library()) { vm -> vm.dialog = Dlg.LaunchHelp(vm.gameById("snes-2")!!, "The emulator did not answer.", "Standard") }
     @Test fun realSlider() = real("real_slider", library()) { vm -> vm.dialog = Dlg.Slider("Background blur", 0, 30, 12, "") {} }
     @Test fun realText() = real("real_text", library()) { vm -> vm.dialog = Dlg.Text("Name of the game", "EarthBound") {} }
     @Test fun realAddPlatform() = real("real_add_platform", library()) { vm -> vm.dialog = Dlg.AddSystem }
@@ -715,4 +745,6 @@ class FirelightShotsTest {
     @Test fun realTourMenu() = real("real_tour_menu", library()) { vm -> vm.startTour(); vm.tourGo(2) }
     @Test fun realTourGame() = real("real_tour_game", artLibrary()) { vm -> vm.startTour(); vm.tourGo(3) }
     @Test fun realTourQam() = real("real_tour_qam", artLibrary()) { vm -> snes(vm); vm.startQamTour(); vm.qamTourGo(1) }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneTourQam() = real("real_phone_tour_qam", artLibrary { it.copy(controllerMode = 2) }) { vm -> snes(vm); vm.startQamTour(); vm.qamTourGo(1) }
+    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realTourQamCamera() = real("real_tour_qam_camera", artLibrary(), camera = 0 to 50) { vm -> snes(vm); vm.startQamTour(); vm.qamTourGo(1) }
 }

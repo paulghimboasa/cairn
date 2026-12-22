@@ -93,8 +93,8 @@ private val settingsCards = listOf(
     FireCardSpec(FireIcons.folder, "Library", "Platforms, folders, sorting"),
     FireCardSpec(FireIcons.image, "Artwork", "Covers, details, keys"),
     FireCardSpec(FireIcons.chip, "Emulators", "What starts your games"),
-    FireCardSpec(FireIcons.theme, "Look and sound", "Theme, accent, sounds"),
-    FireCardSpec(FireIcons.home, "Home and views", "Start screen, lists, icons"),
+    FireCardSpec(FireIcons.theme, "Look and sound", "Theme, accent, icons, sounds"),
+    FireCardSpec(FireIcons.home, "Home and layout", "Start screen, Showcase, lists"),
     FireCardSpec(FireIcons.pad, "Controls", "Buttons, quick menu"),
     FireCardSpec(FireIcons.restart, "Backup", "Save, restore, import"),
     FireCardSpec(FireIcons.system, "System", "Updates, access, help"),
@@ -260,8 +260,6 @@ private fun ViewsPage(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val s = d.settings
     val view = listOf("List", "Grid")
-    val ctxIcons = androidx.compose.ui.platform.LocalContext.current
-    val packs = remember { app.hearth.home.IconPacks.installed(ctxIcons) }
     Page {
         item { SectionTitle("Home") }
         item {
@@ -287,19 +285,6 @@ private fun ViewsPage(vm: AppViewModel) {
             DropRow(vm, "Favorites and Recent cover shape", "One shape for the grid and card views of these lists. The list view keeps each platform's own shape", shapes, shapes.indexOf(s.favCoverShape).coerceAtLeast(0)) { i -> vm.set { x -> x.copy(favCoverShape = shapes[i]) } }
         }
         item { ChoiceRow("Apps", null, view, if (s.appsGrid) 1 else 0) { i -> vm.set { x -> x.copy(appsGrid = i == 1) } } }
-        item { SectionTitle("App icons") }
-        if (packs.isEmpty()) {
-            item { SettingRow("Icon pack", "No icon pack installed. Packs in the usual launcher format (Nova, ADW, Apex) work here", "None") { } }
-        } else {
-            val packNames = listOf("None (system icons)") + packs.map { it.label }
-            val cur = packs.indexOfFirst { it.pkg == s.iconPack } + 1
-            item {
-                DropRow(vm, "Icon pack", "Apps the pack does not cover keep their own icon", packNames, cur) { i ->
-                    vm.set { x -> x.copy(iconPack = if (i == 0) "" else packs[i - 1].pkg) }
-                }
-            }
-        }
-        item { ToggleRow("Darken light icons", "In the light theme, icons that are white outlines are drawn dark so they stay visible", s.darkenIcons) { v -> vm.set { x -> x.copy(darkenIcons = v) } } }
     }
 }
 
@@ -311,6 +296,8 @@ private fun LookPage(vm: AppViewModel) {
     val names = listOf("Light" to "Warm light background", "Dark" to "The default", "AMOLED" to "True black", "Follow system" to "Switches with Android")
     val p = LocalPal.current
     val classic = s.gameStyle == 0
+    val ctxIcons = androidx.compose.ui.platform.LocalContext.current
+    val packs = remember { app.hearth.home.IconPacks.installed(ctxIcons) }
     Page {
         item { SectionTitle("Theme") }
         names.forEachIndexed { i, (t, sub) ->
@@ -347,6 +334,19 @@ private fun LookPage(vm: AppViewModel) {
                 vm.dialog = Dlg.Slider("Background blur", 0, 30, s.bgBlur, "") { v -> vm.set { x -> x.copy(bgBlur = v) } }
             }
         }
+        item { SectionTitle("App icons") }
+        if (packs.isEmpty()) {
+            item { SettingRow("Icon pack", "No icon pack installed. Packs in the usual launcher format (Nova, ADW, Apex) work here", "None") { } }
+        } else {
+            val packNames = listOf("None (system icons)") + packs.map { it.label }
+            val cur = packs.indexOfFirst { it.pkg == s.iconPack } + 1
+            item {
+                DropRow(vm, "Icon pack", "Apps the pack does not cover keep their own icon", packNames, cur) { i ->
+                    vm.set { x -> x.copy(iconPack = if (i == 0) "" else packs[i - 1].pkg) }
+                }
+            }
+        }
+        item { ToggleRow("Darken light icons", "In the light theme, icons that are white outlines are drawn dark so they stay visible", s.darkenIcons) { v -> vm.set { x -> x.copy(darkenIcons = v) } } }
         item { SectionTitle("Sound and feel") }
         item { ToggleRow("Interface sounds", "Soft ticks when you move, select or go back. They follow your system volume", s.uiSounds) { v -> vm.set { x -> x.copy(uiSounds = v) } } }
         item {

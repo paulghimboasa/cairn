@@ -342,7 +342,9 @@ fun QamTourOverlay(vm: AppViewModel, cardMod: Modifier) {
         val hPx = with(dens) { maxHeight.toPx() }
         // the menu's targets only count while it is open, so a ring never stays on a place that was left
         val target = key?.let { k -> vm.tourTargets[k]?.takeIf { k == "qam-edge" || vm.qam }?.translate(-origin) }
-        val rings = if (target != null) tourRings(listOf(target), with(dens) { FireSpec.EDGE.toPx() }, 0f, wPx, hPx) else emptyList()
+            // the tab buttons with the same air on every side, clear of the screen's edge
+            ?.let { r -> if (key == "qam-rail") r.inflate(with(dens) { 6.dp.toPx() }) else r }
+        val rings = if (target != null) tourRings(listOf(target), with(dens) { (if (key == "qam-rail") 4.dp else FireSpec.EDGE).toPx() }, 0f, wPx, hPx) else emptyList()
         TourVeil(listOfNotNull(target), rings, listOfNotNull(target).map { r -> if (key == "qam-content") with(dens) { FireSpec.ROW_RADIUS.toPx() } else minOf(r.width, r.height) / 2 })
         val cardW = minOf(340.dp, maxWidth - 24.dp)
         val cardWpx = with(dens) { cardW.toPx() }
