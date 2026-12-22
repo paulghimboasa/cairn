@@ -123,7 +123,7 @@ private fun SettingsHome(vm: AppViewModel, page: Int) {
     Frame("Settings", listOf("A" to "Open", "B" to "Back", "L1/R1" to "Page"), status = true, hasTrailing = false) {
         val columns = if (LocalScreenSize.current.width >= 800.dp) 3 else 2
         LazyVerticalGrid(
-            GridCells.Fixed(columns), Modifier.fillMaxSize(),
+            GridCells.Fixed(columns), Modifier.fillMaxSize().fadeAboveBar(),
             // coming back from a page further down, its card has to be on screen to take the focus
             state = rememberLazyGridState(if (page >= columns * 2) page else 0),
             contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),

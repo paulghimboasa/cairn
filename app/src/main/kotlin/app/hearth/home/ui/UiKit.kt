@@ -2,6 +2,7 @@
 
 package app.hearth.home.ui
 
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
@@ -479,7 +480,7 @@ fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) 
     val compact = LocalCompact.current
     if (compact && !LocalController.current) return  // a phone held upright is used by touch: the hint keys would only take space
     val side = if (compact) 16.dp else 28.dp
-    Row(Modifier.fillMaxWidth().fireBar().height(FireSpec.BAR).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+    Row(Modifier.fillMaxWidth().height(FireSpec.BAR).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
         HintItems(hints, inert)
     }
 }
@@ -572,23 +573,19 @@ fun FavStar(modifier: Modifier = Modifier, size: Dp = 18.dp) {
     SvgIcon(Icons.star, modifier, size, favColor(), stroke = 1.2f, filled = true)
 }
 
-/** The band of the bar at the bottom, as the kit's FireBottomBar draws it: a warm band, a thin warm line and a soft glow above it. */
-@Composable
-fun Modifier.fireBar(): Modifier {
-    val f = LocalPal.current.fire
-    return this.drawBehind {
-        if (f.mode != FireMode.Amoled) {
-            val h = 18.dp.toPx()
-            drawRect(
-                androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 1f to Color(0xFFFF7832).copy(alpha = if (f.isDark) 0.10f else 0.06f), startY = -h, endY = 0f),
-                topLeft = androidx.compose.ui.geometry.Offset(0f, -h), size = androidx.compose.ui.geometry.Size(size.width, h),
-            )
-        }
-        drawRect(when (f.mode) { FireMode.Dark -> Color(0x8C140804); FireMode.Light -> Color(0xBFFFF6EC); FireMode.Amoled -> Color.Black })
+/**
+ * Hearth's bottom bar has no band, line or glow: the buttons and hints stand on the background. What scrolls ends in a soft edge
+ * above them instead of a hard cut. The edge is as high as the space after the last item, so an item at rest is never dimmed.
+ */
+fun Modifier.fadeAboveBar(): Modifier = this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val h = FireSpec.EDGE.toPx()
         drawRect(
-            when (f.mode) { FireMode.Dark -> Color(0x38FFAA6E); FireMode.Light -> Color(0x38C25A28); FireMode.Amoled -> Color(0x24FFAA6E) },
-            size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()),
+            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - h, endY = size.height),
+            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h + 1f),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
         )
     }
-}
 

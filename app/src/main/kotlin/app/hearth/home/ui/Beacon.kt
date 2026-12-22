@@ -225,7 +225,7 @@ fun MainBar(
     if (compact && LocalController.current) {
         // a handheld with a small, almost square screen: icon buttons for Apps and Search, then the controller hints that fit
         // (the menu and the view button sit behind Start)
-        Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").fireBar().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showApps) HButton(apps.onClick, icon = apps.icon, size = 42.dp)
             HButton(search.onClick, Modifier.tourTarget(vm, "search"), icon = search.icon, size = 42.dp)
             Spacer(Modifier.weight(1f))
@@ -238,7 +238,7 @@ fun MainBar(
             }
         }
     } else {
-        Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").fireBar().height(56.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").height(56.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showApps) HButton(apps.onClick, Modifier.tourTarget(vm, "apps"), icon = apps.icon, label = apps.label, size = 42.dp)
             if (view != null) HButton(view.onClick, icon = view.icon, size = 42.dp)
             Spacer(Modifier.weight(1f))
