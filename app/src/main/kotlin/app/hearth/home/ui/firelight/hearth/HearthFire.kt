@@ -183,6 +183,8 @@ fun FireHearthGames(
     focused: Int,
     played: String,
     last: String,
+    time: String,
+    battery: Int?,
     modifier: Modifier = Modifier,
     animate: Boolean = true,
     rowModifier: (Int) -> Modifier = { Modifier },
@@ -195,9 +197,9 @@ fun FireHearthGames(
     hints: List<FireHint> = listOf(FireHint("A", "Play"), FireHint("X", "Options"), FireHint("Y", "Favorite"), FireHint("B", "Systems"), FireHint("Start", "Menu")),
 ) {
     Column(modifier.fillMaxSize()) {
-        FireHeader {
+        FireHeader(right = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus(time, battery, pal) }) {
             FireMark(FireApp.Hearth, pal, 30.dp, label = null)
-            FireTabs(tabs, activeTab, pal, focused = false, animate = animate, tabModifier = tabModifier)
+            FireTabs(tabs, activeTab, pal, animate = animate, tabModifier = tabModifier)
         }
         Row(Modifier.weight(1f).padding(start = 28.dp, end = 28.dp, top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(

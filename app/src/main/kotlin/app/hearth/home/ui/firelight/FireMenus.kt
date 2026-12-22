@@ -1,5 +1,7 @@
 package app.hearth.home.ui.firelight
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -36,7 +38,8 @@ fun FireMenuPanel(title: String?, pal: FirePal, modifier: Modifier = Modifier, o
             .padding(FireSpec.EDGE)
             .width(FireMenuSpec.PANEL_WIDTH)
             .fillMaxHeight()
-            .then(if (overContent) Modifier.fireSolid(pal, shape) else Modifier.fireGlass(pal, shape))
+            // over the app's own screens a dark glass, opaque enough that the tiles behind do not show through
+            .then(if (overContent || pal.mode == FireMode.Amoled) Modifier.fireSolid(pal, shape) else Modifier.background(if (pal.isDark) androidx.compose.ui.graphics.Color(0xDB1E0F09) else androidx.compose.ui.graphics.Color(0xEBFBF4EC), shape).border(1.dp, pal.line, shape))
             .semantics { if (title != null) paneTitle = title }
             .padding(horizontal = 12.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),

@@ -106,7 +106,7 @@ class FirelightShotsTest {
         val tabs = listOf("Recent", "Favorites", "|", "GBA", "SNES", "PS1", "N64", "PSP", "Switch").map { if (it == "|") FireTab("", true) else FireTab(it) }
         val games = listOf("Chrono Trigger", "Donkey Kong Country 2", "EarthBound", "F-Zero", "Final Fantasy VI", "Kirby Super Star", "Mega Man X", "Secret of Mana")
             .mapIndexed { i, t -> HearthGameRow(t, i == 0 || i == 6, if (i == 2) listOf("1995", "RPG", "Ape · HAL", "Nintendo") else emptyList()) }
-        FireHearthGames(pal, tabs, 5, games, 2, "Played 3 times", "Last: 2 weeks ago", cover = { Box(Modifier.fillMaxSize().background(Color(0xFF6A3A26))) })
+        FireHearthGames(pal, tabs, 4, games, 2, "Played 3 times", "Last: 2 weeks ago", "16:48", 82, cover = { Box(Modifier.fillMaxSize().background(Color(0xFF6A3A26))) })
     }
 
     @Test fun hearthQuick() = board("hearth_qam", art = true) { pal ->
@@ -129,7 +129,7 @@ class FirelightShotsTest {
     }
 
     @Test fun settingsHearth() = board("settings_hearth") { pal ->
-        FireSettingsHome(FireApp.Hearth, "Hearth", HearthSettingsCards, pal, 0, barLeft = { FireButton("Search settings", pal, false, height = 42.dp) })
+        FireSettingsHome(FireApp.Hearth, "Hearth", HearthSettingsCards, pal, 0, headerRight = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus("16:48", 82, pal) }, barLeft = { FireButton("Search settings", pal, false, height = 42.dp) })
     }
 
     @Test fun setup() = board("setup") { pal ->
@@ -148,7 +148,7 @@ class FirelightShotsTest {
                     }
                 }
             },
-            buttons = { FireButton("Back", pal, false, height = 48.dp); FireButton("Next", pal, false, style = FireButtonStyle.Accent, height = 48.dp) },
+            buttons = { FireButton("Back", pal, false, height = 48.dp); FireButton("Next", pal, false, style = FireButtonStyle.Primary, height = 48.dp) },
         )
     }
 
@@ -179,9 +179,9 @@ class FirelightShotsTest {
         FireScrim(pal) {
             FireDialogCard("Sort games by", pal, text = "The lit ember is the current choice.", content = {
                 FireRow("Name", pal, false, ember = true)
-                FireRow("Last played", pal, true, ember = false)
-                FireRow("Most played", pal, false, ember = false)
-                FireRow("Release year", pal, false, ember = false)
+                FireRow("Last played", pal, true)
+                FireRow("Most played", pal, false)
+                FireRow("Release year", pal, false)
             }) { FireButton("Cancel", pal, false, style = FireButtonStyle.Quiet) }
         }
     }
@@ -190,15 +190,15 @@ class FirelightShotsTest {
         FireSearchScreen(FireApp.Hearth, "chro", "Type a title", "3 games", pal, headerRight = { FireStatus("16:48", 82, pal) }, keyGrid = {
             FireKeyGrid(FireKeys.PLAIN.take(4), pal, 1 to 8)
         }) {
-            FireRow("Chrono Trigger", pal, false, sub = "SNES")
-            FireRow("Chrono Cross", pal, false, sub = "PlayStation")
-            FireRow("Chrono Trigger DS", pal, false, sub = "Nintendo DS")
+            listOf("Chrono Trigger" to "SNES", "Chrono Cross" to "PlayStation", "Chrono Trigger DS" to "Nintendo DS").forEachIndexed { i, (t, p) ->
+                FireRow(t, pal, false, Modifier.height(64.dp), sub = p, leading = { Box(Modifier.size(40.dp, 52.dp).background(listOf(Color(0xFF4B2A5A), Color(0xFF2E4A3A), Color(0xFF6A3A26))[i], androidx.compose.foundation.shape.RoundedCornerShape(10.dp))) })
+            }
         }
     }
 
     @Test fun partStart() = board("part_start", art = true) { pal ->
         Home(pal, -1)
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(pal.scrim.copy(alpha = 0.35f))) {
             FireMenuPanel("Menu", pal, Modifier.align(Alignment.CenterEnd).padding(vertical = 56.dp)) {
                 FireRow("Theme and look", pal, true, icon = FireIcons.theme)
                 FireRow("Settings", pal, false, icon = FireIcons.settings)

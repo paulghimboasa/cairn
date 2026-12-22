@@ -37,8 +37,10 @@ enum class FireButtonStyle {
     Glass,
     /** Over the game, a web page, in the keyboard, in dialogs. */
     Solid,
-    /** The main action: Play, Update, Continue, Search. */
+    /** The main action of a dialog: Update, Continue, Remove. Orange; focused it keeps the orange and gets a cream ring. */
     Accent,
+    /** The main action of a page: Play, Resume, Next. Cream like focus; focused it gets the ring. */
+    Primary,
     /** A quiet button inside a solid card or a dialog. */
     Quiet,
 }
@@ -68,20 +70,22 @@ fun FireButton(
 ) {
     val shape = RoundedCornerShape(50)
     val fill = when {
-        focused -> Modifier.background(pal.focusFill, shape)
+        style == FireButtonStyle.Accent -> Modifier.background(pal.accent, shape)
+        focused || style == FireButtonStyle.Primary -> Modifier.background(pal.focusFill, shape)
         style == FireButtonStyle.Glass -> Modifier.fireGlass(pal, shape)
         style == FireButtonStyle.Solid -> Modifier.fireSolid(pal, shape)
-        style == FireButtonStyle.Accent -> Modifier.background(pal.accent, shape)
         else -> Modifier.background(pal.text.copy(alpha = 0.08f), shape).border(1.dp, pal.line, shape)
     }
     val fg = when {
-        focused -> pal.onFocus
         style == FireButtonStyle.Accent -> pal.onAccent
+        focused || style == FireButtonStyle.Primary -> pal.onFocus
         else -> pal.text
     }
+    // on the orange of a main action the ring is cream, so focus shows
+    val ringPal = if (style == FireButtonStyle.Accent) pal.copy(innerRing = pal.focusFill) else pal
     Row(
         modifier
-            .fireFocus(focused, FireFocusKind.Dense, height / 2, pal, animate)
+            .fireFocus(focused, FireFocusKind.Dense, height / 2, ringPal, animate)
             .height(height)
             .clip(shape)
             .then(fill)
@@ -142,6 +146,8 @@ fun FireRow(
     ember: Boolean? = null,
     animate: Boolean = true,
     onTap: (() -> Unit)? = null,
+    /** A picture at the left: a cover in search results, an app icon. */
+    leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(FireSpec.ROW_RADIUS)
@@ -160,6 +166,7 @@ fun FireRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (ember != null) FireEmberDot(ember, pal)
+        leading?.invoke()
         if (icon != null) FireIcon(icon, if (focused) pal.onFocusAccent else pal.text, size = 20.dp)
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             BasicText(label, style = fireText(FireType.ROW, fg), maxLines = 1, overflow = TextOverflow.Ellipsis)

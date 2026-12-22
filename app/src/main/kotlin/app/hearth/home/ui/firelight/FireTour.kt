@@ -42,19 +42,17 @@ object FireTourSpec {
 /** The dimmed layer of a tour, with a hole around [target] (in this layer's own coordinates, in pixels). */
 @Composable
 fun FireTourVeil(pal: FirePal, target: Rect?, corner: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
-        drawRect(pal.scrim)
-        if (target != null) {
-            val m = FireTourSpec.HOLE.toPx()
-            val r = corner.toPx() + m
-            drawRoundRect(
-                Color.Black,
-                topLeft = Offset(target.left - m, target.top - m),
-                size = Size(target.width + 2 * m, target.height + 2 * m),
-                cornerRadius = CornerRadius(r),
-                blendMode = BlendMode.Clear,
-            )
+    Canvas(modifier.fillMaxSize()) {
+        if (target == null) { drawRect(pal.scrim); return@Canvas }
+        val m = FireTourSpec.HOLE.toPx()
+        val r = corner.toPx() + m
+        // the layer with a hole cut out (even-odd), so the item shows with its own focus glow
+        val veil = androidx.compose.ui.graphics.Path().apply {
+            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            addRect(Rect(0f, 0f, size.width, size.height))
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(target.left - m, target.top - m, target.right + m, target.bottom + m, CornerRadius(r)))
         }
+        drawPath(veil, pal.scrim)
     }
 }
 

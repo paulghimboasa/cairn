@@ -1,6 +1,7 @@
 package app.hearth.home.ui.firelight
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +48,7 @@ fun FireKey(
     val fill = when {
         focused -> pal.focusFill
         lit -> pal.accent
-        else -> pal.solid
+        else -> pal.solid.copy(alpha = 0.72f)
     }
     val fg = when {
         focused -> pal.onFocus
@@ -60,6 +61,7 @@ fun FireKey(
             .size(width, size)
             .clip(shape)
             .background(fill, shape)
+            .then(if (focused || lit) Modifier else Modifier.border(1.dp, pal.line, shape))
             .fireTap(label, onTap),
         contentAlignment = Alignment.Center,
     ) {
