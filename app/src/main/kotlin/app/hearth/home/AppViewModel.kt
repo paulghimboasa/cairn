@@ -232,6 +232,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** True for the moment a closing dialog hands the focus back: the only time it may leave the dialog. */
     var dialogLetsGo = false
         private set
+    /** An unseen place for the focus while a page is swapped for another one (see [parkFocus]). It stands in the Settings screen. */
+    val focusPark = androidx.compose.ui.focus.FocusRequester()
+    var focusParked by mutableStateOf(false)
+
+    /**
+     * Call right before the item with the focus goes away with its page. Without it Android puts the focus on the first thing of the screen, the back
+     * arrow, until the new page asks for it. From here it goes straight to the new page's first item.
+     */
+    fun parkFocus() {
+        focusParkOn = true
+        runCatching { focusPark.requestFocus() }
+        if (!focusParked) focusParkOn = false // by touch nothing has the focus, so there is nothing to keep
+    }
+    /** Only then the unseen place can take the focus, so the D-pad never finds it. */
+    var focusParkOn = false
     private var focusBeforeDialog: androidx.compose.ui.focus.FocusRequester? = null
     private var screenBeforeDialog: Screen? = null
 
@@ -390,7 +405,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             qam = false; return true
         }
         if (qamUp) return true // still sliding out
-        if (settingsDetail && current is Screen.Settings) { settingsDetail = false; return true }
+        if (settingsDetail && current is Screen.Settings) { parkFocus(); settingsDetail = false; return true }
         // in the first-run setup B goes one step back (the controller calls this directly, not Android's back handler)
         if (current is Screen.FirstRun && firstRunStep > 0) { firstRunStep -= 1; return true }
         if (stack.size > 1) { stack = onlyShown(stack.dropLast(1)); return true }

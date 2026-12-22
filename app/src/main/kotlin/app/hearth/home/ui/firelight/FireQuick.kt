@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
 // Same file in all four apps, see FireSpec.kt.
 
 object FireQuickSpec {
-    val PANEL_WIDTH = 446.dp
+    val PANEL_WIDTH = 450.dp
 
     // the movement: see FireQuickSlide
     /** All the way in or out, in milliseconds; a part of the way takes less, but at least [SLIDE_MIN]. */
@@ -71,14 +71,15 @@ object FireQuickSpec {
     val GRAB_IN = 24.dp
     val HANDLE_LONG = 36.dp
     val HANDLE_THIN = 3.dp
-    /** From the panel's edge to the handle. */
-    val HANDLE_EDGE = 7.dp
+    /** From the panel's edge to the handle, held sideways and upright ([HANDLE_TOP]). */
+    val HANDLE_EDGE = 11.dp
+    val HANDLE_TOP = 12.dp
     /** The room on both sides of the content, held sideways: from the handle to it, and from it to a bar of round tabs beside it. */
     val ROOM = 18.dp
     /** Where the content starts: edge, handle, room. */
     val CONTENT_START = HANDLE_EDGE + HANDLE_THIN + ROOM
     /** Held upright, from the panel's top edge to the round tabs. */
-    val TABS_TOP = 27.dp
+    val TABS_TOP = 31.dp
 }
 
 /**
@@ -219,7 +220,7 @@ fun BoxScope.FireQuickGrip(slide: FireQuickSlide, upright: Boolean, pal: FirePal
     val thin = FireQuickSpec.HANDLE_THIN
     Box(
         Modifier.align(if (upright) Alignment.TopCenter else Alignment.CenterStart)
-            .padding(start = if (upright) 0.dp else FireQuickSpec.HANDLE_EDGE, top = if (upright) 8.dp else 0.dp)
+            .padding(start = if (upright) 0.dp else FireQuickSpec.HANDLE_EDGE, top = if (upright) FireQuickSpec.HANDLE_TOP else 0.dp)
             .size(if (upright) long else thin, if (upright) thin else long)
             .background(pal.text.copy(alpha = if (slide.held) 0.45f else 0.2f), RoundedCornerShape(50)),
     )

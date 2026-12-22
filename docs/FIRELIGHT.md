@@ -196,6 +196,9 @@ Hearth moved first. What it found that holds for every app:
   dialog has to let go of the focus before it is given back (Hearth: `dialogLetsGo`). The same goes for a screen that
   opens from a button and returns to it. Wildfire's dialogs are built like Hearth's were; Cauldron's do not give the
   focus back.
+- **Swapping a page** (Settings with L1/R1, a card that opens a page): when the row with the focus goes away with its page,
+  Android puts the focus on the first thing of the screen, the back arrow, until the new page asks for it. Before the
+  swap, move the focus to an unseen place of its own (Hearth: `parkFocus`), then straight to the new page's first row.
 - **Lists of finished or past things** (notifications, downloads, launches): every entry has an X beside it, X on the
   controller removes the selected entry, and one "Clear all" sits at the bottom. What is still running is not removed; it
   has "Stop".
@@ -332,9 +335,9 @@ setup steps still to come are coals.
   slides back. Never by the inside: sliders go sideways and lists up and down there. **The focus goes in only when the
   menu is fully open and back only when it is fully closed.** On the way buttons do nothing, but Select or B turns it
   around. An entry that leads to another screen closes it at once. Hearth and Wildfire work the same.
-  The handle stands 7 from the edge, and the content has the same room on both sides held sideways: 18 from the handle to
+  The handle stands 11 from the edge (12 held upright), and the content has the same room on both sides held sideways: 18 from the handle to
   the cards and 18 from the cards to a bar of round tabs beside them (`FireQuickSpec.ROOM`, `CONTENT_START`). Held
-  upright the round tabs start 27 below the panel's top edge (`TABS_TOP`).
+  upright the round tabs start 31 below the panel's top edge (`TABS_TOP`).
 - **App icons:** each white logo on a dark warm tile with the warm light from below, plus a one-colour version for
   Android's themed icons.
 

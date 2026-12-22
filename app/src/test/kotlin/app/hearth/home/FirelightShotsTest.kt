@@ -745,6 +745,26 @@ class FirelightShotsTest {
         org.junit.Assert.assertEquals("only the button had the focus", setOf(at), seen.toSet())
     })
 
+    /** From page to page in Settings the focus goes straight to the new page, never by way of the back arrow. */
+    @Test fun settingsPagesKeepTheFocus() = real("real_settings_pages", library(), then = { vm, _ ->
+        rule.runOnUiThread { vm.openSettingsPage(0) }; step(900)
+        fun swap(what: String, act: () -> Unit) {
+            val seen = mutableSetOf<androidx.compose.ui.geometry.Rect?>()
+            rule.runOnUiThread { act() }
+            repeat(40) { step(16); seen += app.hearth.home.ui.LastFocus.bounds }
+            org.junit.Assert.assertTrue("$what: never on the back arrow: $seen", seen.all { it != null && it.top > 80f })
+            org.junit.Assert.assertFalse("$what: the focus is on the page", vm.focusParked)
+        }
+        for (i in 1..8) swap("R1 $i") { InputBus.events.tryEmit(Pad.R1) }
+        for (i in 1..3) swap("L1 $i") { InputBus.events.tryEmit(Pad.L1) }
+        swap("B to the cards") { vm.back() }
+        org.junit.Assert.assertFalse(vm.settingsDetail)
+        press(enter)
+        swap("A opens a card") { }
+        org.junit.Assert.assertTrue(vm.settingsDetail)
+        rule.mainClock.autoAdvance = true
+    })
+
     /** The controller has the buttons itself: it never stops on their hints. */
     @Test fun hintsAreForFingers() = real("real_hints", artLibrary(), then = { _, settle ->
         repeat(2) { press(down); settle(200) }

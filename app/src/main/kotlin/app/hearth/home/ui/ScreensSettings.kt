@@ -1,5 +1,7 @@
 package app.hearth.home.ui
 
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.focusProperties
 import app.hearth.home.ui.firelight.fireBarFade
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import kotlinx.coroutines.delay
@@ -108,13 +110,21 @@ fun SettingsScreen(vm: AppViewModel) {
         when (it) {
             Pad.L1, Pad.R1 -> {
                 // from the cards they open the page that was open last
+                vm.parkFocus()
                 if (vm.settingsDetail) vm.settingsPage = (page + (if (it == Pad.R1) 1 else settingsCards.size - 1)) % settingsCards.size
                 vm.settingsDetail = true
             }
             else -> {}
         }
     }
-    if (vm.settingsDetail) SettingsDetail(vm, page) else SettingsHome(vm, page)
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        if (vm.settingsDetail) SettingsDetail(vm, page) else SettingsHome(vm, page)
+        // where the focus waits while one page is swapped for another
+        androidx.compose.foundation.layout.Box(
+            Modifier.focusRequester(vm.focusPark).onFocusChanged { vm.focusParked = it.isFocused; if (!it.isFocused) vm.focusParkOn = false }
+                .focusProperties { canFocus = vm.focusParkOn }.focusable(),
+        )
+    }
 }
 
 @Composable
@@ -132,7 +142,7 @@ private fun SettingsHome(vm: AppViewModel, page: Int) {
         ) {
             itemsIndexed(settingsCards) { i, c ->
                 val card = if (i == SettingsPages.SYSTEM && vm.update?.newer == true) c.copy(badge = "Update") else c
-                FocusBox({ vm.settingsPage = i; vm.settingsDetail = true }, (if (i == page) Modifier.focusRequester(fr) else Modifier).fillMaxWidth().height(138.dp), plain = true) {
+                FocusBox({ vm.parkFocus(); vm.settingsPage = i; vm.settingsDetail = true }, (if (i == page) Modifier.focusRequester(fr) else Modifier).fillMaxWidth().height(138.dp), plain = true) {
                     FireCard(card, p.fire, LocalItemFocused.current, Modifier.fillMaxSize(), LocalAnim.current)
                 }
             }
@@ -181,7 +191,7 @@ private fun SettingsDetail(vm: AppViewModel, page: Int) {
                 if (LocalController.current) FireHintKey("L1", p.fire, dim = true, size = FireSpec.HINT_KEY_COMPACT)
                 Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(scroll)) {
                     FireTabs(settingsCards.map { FireTab(it.title) }, page, p.fire, focused = false, keys = false, animate = LocalAnim.current, tabModifier = { i ->
-                        Modifier.pointerInput(i) { detectTapGestures { vm.settingsPage = i } }
+                        Modifier.pointerInput(i) { detectTapGestures { vm.parkFocus(); vm.settingsPage = i } }
                     })
                 }
                 if (LocalController.current) FireHintKey("R1", p.fire, dim = true, size = FireSpec.HINT_KEY_COMPACT)
