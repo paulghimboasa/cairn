@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.fireBarFade
 import app.hearth.home.RadioNames
 import app.hearth.home.ui.firelight.FireIcons
 import androidx.compose.ui.geometry.Size
@@ -365,7 +366,7 @@ private fun QamContent(
         }
     }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
-        LazyColumn(modifier.fillMaxWidth().fadeAboveBar(), contentPadding = PaddingValues(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(modifier.fillMaxWidth().fireBarFade(), contentPadding = PaddingValues(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (tab) {
                 "quick" -> quickTab(vm, d, ctx)
                 "game" -> gameTab(vm, d, close)

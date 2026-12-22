@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.fireBarFade
 import app.hearth.home.ui.firelight.fireSetupFlame
 import app.hearth.home.ui.firelight.FireOptionCard
 import app.hearth.home.ui.firelight.fireCaps
@@ -118,7 +119,7 @@ private fun ReorderScreen(vm: AppViewModel) {
         "Order of platforms", listOf("A" to "Drop", "X" to "Pick up", "B" to "Done"),
         trailing = { CButton("Done", { vm.reorderMode = false }, page = true) },
     ) {
-        LazyColumn(Modifier.fillMaxSize().fadeAboveBar(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(Modifier.fillMaxSize().fireBarFade(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             itemsIndexed(d.systems, key = { _, s -> s.id }) { i, s ->
                 val isHeld = held == s.id
                 FocusBox(
@@ -252,7 +253,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
             val columns = if (wide < 700.dp) (if (upright()) 2 else 3) else if (wide < 1000.dp) 4 else 5
             val tileH = if (columns == 5) 150.dp else 122.dp
             LazyVerticalGrid(
-                GridCells.Fixed(columns), Modifier.fillMaxSize().fadeAboveBar(),
+                GridCells.Fixed(columns), Modifier.fillMaxSize().fireBarFade(),
                 contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
                 horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
             ) {
@@ -275,7 +276,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
                 }
             }
            } else {
-            LazyColumn(Modifier.fillMaxSize().fadeAboveBar(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyColumn(Modifier.fillMaxSize().fireBarFade(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(tiles) { i, t ->
                     FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr).tourTarget(vm, "tile") else Modifier).fillMaxWidth(), background = p.surface, onFocus = { focusedTile = t.id }, onLongClick = tileSettings(t)) {
                         val q = LocalPal.current
@@ -435,7 +436,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             GameCards(vm, games, ratio, special, fi, { fi = it }, reqs, rowState) { i -> scope.launch { focusIdx(i) } }
         } else if (grid) {
             LazyVerticalGrid(
-                GridCells.Adaptive(if (ratio == "16:9") 200.dp else 120.dp), Modifier.fillMaxSize().fadeAboveBar(), state = gridState,
+                GridCells.Adaptive(if (ratio == "16:9") 200.dp else 120.dp), Modifier.fillMaxSize().fireBarFade(), state = gridState,
                 contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
                 horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
             ) {
@@ -738,7 +739,7 @@ fun AppsScreen(vm: AppViewModel) {
     ) {
         if (grid) {
             LazyVerticalGrid(
-                GridCells.Adaptive(96.dp), Modifier.fillMaxSize().fadeAboveBar(),
+                GridCells.Adaptive(96.dp), Modifier.fillMaxSize().fireBarFade(),
                 contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
                 horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
             ) {

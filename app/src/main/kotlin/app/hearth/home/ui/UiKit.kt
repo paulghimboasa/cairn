@@ -2,7 +2,6 @@
 
 package app.hearth.home.ui
 
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
@@ -571,22 +570,3 @@ fun favColor(): Color = if (LocalPal.current.dark) Color(0xFFF2D14B) else Color(
 fun FavStar(modifier: Modifier = Modifier, size: Dp = 18.dp) {
     SvgIcon(Icons.star, modifier, size, favColor(), stroke = 1.2f, filled = true)
 }
-
-/**
- * Hearth's bottom bar has no band, line or glow: the buttons and hints stand on the background. What scrolls ends in a soft edge
- * above them instead of a hard cut. The edge is as high as the space after the last item, so an item at rest is never dimmed.
- */
-fun Modifier.fadeAboveBar(): Modifier = this.drawWithContent {
-    val h = FireSpec.EDGE.toPx()
-    val canvas = drawContext.canvas
-    // a layer of its own for the list, so the fade only takes away from the list and never from the background behind it
-    canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint())
-    drawContent()
-    drawRect(
-        androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - h, endY = size.height),
-        topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h),
-        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-    )
-    canvas.restore()
-}
-

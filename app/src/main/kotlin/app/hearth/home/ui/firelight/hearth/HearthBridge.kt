@@ -1,5 +1,6 @@
 package app.hearth.home.ui.firelight.hearth
 
+import app.hearth.home.ui.firelight.LocalFireBand
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,10 +42,10 @@ val LocalFire = staticCompositionLocalOf { firePal(FireMode.Dark) }
 /** True inside an item that has focus. FocusBox sets it, so the kit's parts inside one know how to draw themselves. */
 val LocalItemFocused = compositionLocalOf { false }
 
-/** Gives [content] the Firelight palette of [pal] and Firelight's type (Fraunces for titles). */
+/** Gives [content] the Firelight palette of [pal], Firelight's type (Fraunces for titles) and bottom bars without a band. */
 @Composable
 fun ProvideFire(pal: Pal = LocalPal.current, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalFire provides pal.fire) { HearthFireType(content) }
+    CompositionLocalProvider(LocalFire provides pal.fire, LocalFireBand provides false) { HearthFireType(content) }
 }
 
 /** What an item sits on when it is not focused. */
