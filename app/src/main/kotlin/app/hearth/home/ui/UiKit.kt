@@ -52,7 +52,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -577,15 +576,17 @@ fun FavStar(modifier: Modifier = Modifier, size: Dp = 18.dp) {
  * Hearth's bottom bar has no band, line or glow: the buttons and hints stand on the background. What scrolls ends in a soft edge
  * above them instead of a hard cut. The edge is as high as the space after the last item, so an item at rest is never dimmed.
  */
-fun Modifier.fadeAboveBar(): Modifier = this
-    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        val h = FireSpec.EDGE.toPx()
-        drawRect(
-            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - h, endY = size.height),
-            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h + 1f),
-            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-        )
-    }
+fun Modifier.fadeAboveBar(): Modifier = this.drawWithContent {
+    val h = FireSpec.EDGE.toPx()
+    val canvas = drawContext.canvas
+    // a layer of its own for the list, so the fade only takes away from the list and never from the background behind it
+    canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint())
+    drawContent()
+    drawRect(
+        androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - h, endY = size.height),
+        topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - h), size = androidx.compose.ui.geometry.Size(size.width, h),
+        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+    )
+    canvas.restore()
+}
 
