@@ -1,5 +1,10 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.fireCameraSides
+import app.hearth.home.ui.firelight.rememberFireCamera
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.WindowInsets
 import app.hearth.home.ui.firelight.fireSolid
@@ -148,19 +153,29 @@ fun AppRoot(vm: AppViewModel) {
                     }
                 }
             }
-            // held upright, the camera sits in or beside the header: everything starts below it, with some air, and never closer than 32 to the edge
-            val cutout = if (sim != null) 0f else WindowInsets.displayCutout.getTop(base) / pxPerUnit
-            val topInset = if (upright) maxOf(cutout + 8f, 32f).dp else 0.dp
             CompositionLocalProvider(
-                LocalTopInset provides topInset,
                 LocalDensity provides scaled, LocalCompact provides compact, LocalQamOpen provides qamOpen,
                 LocalUpright provides upright,
                 LocalDarkenIcons provides d.settings.darkenIcons,
                 LocalTourMark provides androidx.compose.runtime.remember(vm) { { key: String -> Modifier.tourTarget(vm, key) } },
                 LocalController provides controller,
-                LocalScreenSize provides androidx.compose.ui.unit.DpSize(unitsW.dp, unitsH.dp),
                 androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides airSpec,
             ) {
+                // Clear of the camera. Held upright everything starts below the strip beside it; held sideways the header, the content and the
+                // bar move in on its side. Android reports the cutout: a device without one reports none, and nothing moves.
+                val here = LocalDensity.current
+                val fake = LocalFakeCamera.current
+                val camera = rememberFireCamera()
+                val cutTop = with(here) { WindowInsets.displayCutout.union(WindowInsets.statusBars).getTop(here).toDp() }
+                val cutSides = fireCameraSides()
+                val sides = if (upright || sim != null) PaddingValues(0.dp) else if (fake != null) PaddingValues(start = fake.first, end = fake.second) else cutSides
+                CompositionLocalProvider(
+                    LocalTopInset provides (if (!upright) 0.dp else if (sim != null) 32.dp else maxOf(24.dp, cutTop)),
+                    LocalCamera provides (if (sim != null) null else camera),
+                    LocalCameraSides provides sides,
+                ) {
+                // what is left of the width beside the camera
+                CompositionLocalProvider(LocalScreenSize provides androidx.compose.ui.unit.DpSize(unitsW.dp - cameraStart() - cameraEnd(), unitsH.dp)) {
                 val canBack = (vm.stack.size > 1 || (vm.settingsDetail && vm.current is Screen.Settings)) && vm.dialog == null
                 CompositionLocalProvider(
                     LocalBack provides (if (canBack) ({ vm.back(); Unit }) else null),
@@ -201,6 +216,8 @@ fun AppRoot(vm: AppViewModel) {
                         }
                     }
                 } else screen()
+                }
+                }
                 }
             }
         }

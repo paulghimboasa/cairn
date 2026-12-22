@@ -1,5 +1,8 @@
 package app.hearth.home.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import app.hearth.home.ui.firelight.fireBarFade
 import app.hearth.home.ui.firelight.fireSetupFlame
 import app.hearth.home.ui.firelight.FireOptionCard
@@ -185,6 +188,11 @@ private fun PlatformsNormal(vm: AppViewModel) {
         }
     }
 
+    // the card view held sideways: the wide Continue card, then the other tiles in columns of two, scrolling sideways
+    val sideways = grid && !upright()
+    // the wide cover of the game played last, for the Continue card
+    LaunchedEffect(last?.id) { if (last != null && grid) vm.ensureArt(last) }
+
     val hints = buildList {
         add("A" to "Open"); add("Y" to "Search"); add("B" to "Library")
         add("Start" to "Menu")
@@ -224,6 +232,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
                 if (grid) Icons.apps else Icons.list, { vm.set { s -> s.copy(platformGrid = !s.platformGrid) } },
             )
         },
+        bleed = sideways && tiles.isNotEmpty() && d.systems.isNotEmpty(),
     ) {
         if (d.systems.isEmpty()) {
             // nothing found yet: the folders exist but hold no games, or no folder was chosen
@@ -247,7 +256,14 @@ private fun PlatformsNormal(vm: AppViewModel) {
             }
         } else Column(Modifier.fillMaxSize()) {
           Box(Modifier.weight(1f)) {
-           if (grid) {
+           if (sideways) HomeRow(tiles.size, last != null, Modifier.fillMaxSize()) { i, tileModifier, height ->
+               val t = tiles[i]
+               FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr).tourTarget(vm, "tile") else Modifier).then(tileModifier), plain = true, onFocus = { focusedTile = t.id }, onLongClick = tileSettings(t)) {
+                   val on = LocalItemFocused.current
+                   if (t.game != null) ContinueCard(vm, t.game, on, Modifier.fillMaxSize(), height)
+                   else FireTile(t.name, t.short, p.fire, on, Modifier.fillMaxSize(), t.ok, LocalAnim.current)
+               }
+           } else if (grid) {
             // the canvas's tiles at Hearth's own size: four to a row on a handheld, three on a 4:3 one (four would split the longer names), the Continue tile two wide
             val wide = LocalScreenSize.current.width
             val columns = if (wide < 700.dp) (if (upright()) 2 else 3) else if (wide < 1000.dp) 4 else 5
@@ -258,19 +274,12 @@ private fun PlatformsNormal(vm: AppViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
             ) {
                 itemsIndexed(tiles, span = { _, t -> GridItemSpan(if (t.game != null) 2 else 1) }) { i, t ->
-                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr).tourTarget(vm, "tile") else Modifier).fillMaxWidth().height(tileH), plain = true, onFocus = { focusedTile = t.id }, onLongClick = tileSettings(t)) {
+                    // the Continue card: its wide picture across the screen, with the words below it
+                    val cardH = (wide - sidePad() * 2) / WIDE + CONTINUE_WORDS
+                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr).tourTarget(vm, "tile") else Modifier).fillMaxWidth().height(if (t.game != null) cardH else tileH), plain = true, onFocus = { focusedTile = t.id }, onLongClick = tileSettings(t)) {
                         val on = LocalItemFocused.current
                         if (t.game != null) {
-                            val m = d.meta[t.game.id]
-                            val sys = d.systems.find { it.id == t.game.systemId }
-                            FireContinueTile(
-                                if (sys != null) "Continue · " + Catalog.shortName(sys) else "Continue", t.game.title,
-                                listOfNotNull(
-                                    m?.lastPlayed?.takeIf { it > 0 }?.let { "Played " + agoText(it) },
-                                    m?.plays?.takeIf { it > 1 }?.let { "$it times" },
-                                ).joinToString("  ·  "),
-                                p.fire, on, Modifier.fillMaxSize(), titleSize = if (columns == 5) 36f else 30f, animate = LocalAnim.current,
-                            )
+                            ContinueCard(vm, t.game, on, Modifier.fillMaxSize(), cardH)
                         } else FireTile(t.name, t.short, p.fire, on, Modifier.fillMaxSize(), t.ok, LocalAnim.current)
                     }
                 }
@@ -299,6 +308,97 @@ private fun PlatformsNormal(vm: AppViewModel) {
           }
         }
     }
+    }
+}
+
+/** Room for the words of the Continue card: CONTINUE, up to two lines of the title, when it was played. */
+private val CONTINUE_WORDS = 104.dp
+
+/**
+ * The Continue card: the wide picture of the game played last at the top, the words below it. [height] is the card's height:
+ * the picture keeps its shape, as wide as the card, and gives way when the words need the room.
+ */
+@Composable
+private fun ContinueCard(vm: AppViewModel, g: GameEntry, on: Boolean, modifier: Modifier, height: Dp) {
+    val d by vm.data.collectAsState()
+    val f = LocalPal.current.fire
+    val m = d.meta[g.id]
+    val sys = d.systems.find { it.id == g.systemId }
+    val caps = if (sys != null) "Continue · " + Catalog.shortName(sys) else "Continue"
+    val sub = listOfNotNull(
+        m?.lastPlayed?.takeIf { it > 0 }?.let { "Played " + agoText(it) },
+        m?.plays?.takeIf { it > 1 }?.let { "$it times" },
+    ).joinToString("  ·  ")
+    val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
+    val hasPicture = remember(m?.wide, m?.hero, m?.cover) { listOf(m?.wide, m?.hero).any { p -> p != null && File(p).exists() } || vm.coverOf(g) != null }
+    if (!hasPicture) {
+        // no picture at all: just the words, on the kit's tile
+        FireContinueTile(caps, g.title, sub, f, on, modifier, titleSize = 30f, animate = LocalAnim.current)
+        return
+    }
+    BoxWithConstraints(
+        modifier.fireFocus(on, FireFocusKind.Grow, FireSpec.TILE_RADIUS, f, LocalAnim.current).clip(shape)
+            .then(if (on) Modifier.background(f.focusFill, shape) else Modifier.fireGlass(f, shape)),
+    ) {
+        val picture = minOf(maxWidth / WIDE, height - CONTINUE_WORDS)
+        Column(Modifier.fillMaxSize()) {
+            WidePicture(vm, g, sys?.artRatio ?: "2:3", Modifier.fillMaxWidth().height(picture))
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.Center) {
+                BasicText(caps.uppercase(), style = fireCaps(if (on) f.onFocusAccent else f.accent), maxLines = 1)
+                BasicText(g.title, Modifier.padding(top = 3.dp, bottom = 3.dp), style = fireTitle(22.sp, if (on) f.onFocus else f.text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (sub.isNotEmpty()) BasicText(sub, style = fireText(FireType.SMALL, if (on) f.onFocusSub else f.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/**
+ * The start page's tiles held sideways: the Continue card first ([hasBig]), then columns of two. The columns are sized so that a part of
+ * the next one always shows at the right edge while there is more; when everything fits, nothing scrolls.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun HomeRow(count: Int, hasBig: Boolean, modifier: Modifier, item: @Composable (index: Int, modifier: Modifier, height: Dp) -> Unit) {
+    BoxWithConstraints(modifier) {
+        val gap = FireSpec.GAP
+        val start = sidePad() + cameraStart()
+        val end = sidePad() + cameraEnd()
+        val h = maxHeight - FireSpec.EDGE * 2
+        val clear = maxWidth - cameraStart() - cameraEnd()
+        // as wide as its picture wants to be, but the other tiles keep about half of the screen
+        val big = if (!hasBig) 0.dp else minOf((h - CONTINUE_WORDS) * WIDE, clear * (if (clear < 700.dp) 0.50f else 0.44f))
+        // the room to the right of the Continue card, up to the screen's edge or the camera
+        val room = maxWidth - start - cameraEnd() - (if (hasBig) big + gap else 0.dp)
+        val columns = ((count - (if (hasBig) 1 else 0)) + 1) / 2
+        val whole = ((room / (158.dp + gap)).toInt()).coerceAtLeast(1)
+        val peek = 0.3f
+        val tileW = if (columns <= whole) minOf((room - sidePad() - gap * (columns - 1)) / columns.coerceAtLeast(1), 210.dp)
+        else (room - gap * whole) / (whole + peek)
+        val dens = LocalDensity.current
+        // a focused tile stops clear of the camera, with the edge of the next column still in view
+        val before = with(dens) { start.toPx() }
+        val after = with(dens) { (cameraEnd() + gap + tileW * peek).toPx() }
+        val spec = remember(before, after) {
+            object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+                override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
+                    size + before + after > containerSize || offset < before -> offset - before
+                    offset + size > containerSize - after -> offset + size - (containerSize - after)
+                    else -> 0f
+                }
+            }
+        }
+        CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
+            LazyHorizontalGrid(
+                GridCells.Fixed(2), Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = start, end = end, top = FireSpec.EDGE, bottom = FireSpec.EDGE),
+                horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                items(count, span = { i -> GridItemSpan(if (hasBig && i == 0) 2 else 1) }) { i ->
+                    val isBig = hasBig && i == 0
+                    item(i, Modifier.fillMaxHeight().width(if (isBig) big else tileW), if (isBig) h else (h - gap) / 2)
+                }
+            }
+        }
     }
 }
 
@@ -621,10 +721,14 @@ private fun GameCards(
     if (compact) {
       BoxWithConstraints(Modifier.fillMaxSize()) {
         // a wide cover shape (16:9) gets a lower deck so it fits the width
-        val phoneH = minOf(250.dp, (maxWidth - side * 2 - 66.dp) / ratioValue(ratio)).coerceAtLeast(110.dp)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = 8.dp)) {
+        // on a phone the deck takes the room there is and Play sits at the bottom, near the thumb; the room for the words is a fixed amount,
+        // so the deck keeps its size from game to game. A short screen keeps the smaller deck and scrolls
+        val tall = upright() && maxHeight >= 620.dp
+        val phoneH = minOf(if (tall) maxHeight - 390.dp else 250.dp, (maxWidth - side * 2 - 66.dp) / ratioValue(ratio)).coerceAtLeast(110.dp)
+        Column((if (tall) Modifier.fillMaxSize() else Modifier.fillMaxSize().verticalScroll(rememberScrollState())).padding(horizontal = side, vertical = 8.dp)) {
+            if (tall) Spacer(Modifier.weight(1f))
             Deck(phoneH, 22.dp, Modifier.align(Alignment.CenterHorizontally))
-            Spacer(Modifier.height(14.dp))
+            Spacer(if (tall) Modifier.weight(1f) else Modifier.height(14.dp))
             SubLabel((at + 1).toString() + " / " + games.size, size = 13, maxLines = 1)
             Label(g.title, size = 22, weight = FontWeight.SemiBold, maxLines = 2)
             if (info.isNotEmpty()) SubLabel(info, Modifier.padding(top = 2.dp), 13, 2)
@@ -1102,11 +1206,12 @@ fun FirstRunScreen(vm: AppViewModel) {
     val compactScreen = LocalCompact.current
     val pal = LocalPal.current
     val stepLabels = steps.map { when (it) { "welcome" -> "Welcome"; "files" -> "Files"; "games" -> "Games"; "import" -> "Import"; "art" -> "Artwork"; "root" -> "Root"; "display" -> "Display"; "look" -> "Look"; else -> "Done" } }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().padding(LocalCameraSides.current)) {
+      CameraStrip()
       Row(Modifier.weight(1f).fillMaxWidth()) {
         // the arch on the left: its flame grows with every step that is done
         if (!compactScreen) SetupSide(stepLabels, step)
-        Column(Modifier.weight(1f).fillMaxHeight().padding(start = if (compactScreen) 24.dp else 40.dp, end = if (compactScreen) 24.dp else 40.dp, top = LocalTopInset.current + 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.Center) {
+        Column(Modifier.weight(1f).fillMaxHeight().padding(start = if (compactScreen) 24.dp else 40.dp, end = if (compactScreen) 24.dp else 40.dp, top = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.Center) {
             BasicText(
                 if (step == 0) "WELCOME" else if (steps[step] == "done") "ALL SET" else (if (steps[step] == "display") "OPTIONAL STEP " else "STEP ") + (step + 1) + " OF " + steps.size,
                 style = fireCaps(pal.accent), maxLines = 1,

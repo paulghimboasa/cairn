@@ -135,17 +135,18 @@ fun DialogHost(vm: AppViewModel) {
         .onFocusChanged { hasFocus = it.hasFocus }
         .focusGroup()
     Box(
-        Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() },
-        contentAlignment = Alignment.Center,
+        Modifier.fillMaxSize(),
     ) {
       // the dimmed layer behind the card, not around it: around it, it would merge the card's TalkBack titles into its own, which crashes
       Box(Modifier.matchParentSize().background(if (menu || popup) p.fire.scrim.copy(alpha = p.fire.scrim.alpha * 0.55f) else p.fire.scrim)
             .focusProperties { canFocus = false }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (dlg is Dlg.SetupSystem) vm.cancelSetup(dlg.systemId) else if (dlg is Dlg.Tip) vm.closeTip(dlg) else vm.dialog = null })
+      // cards and menus keep clear of the camera as a whole; the dimmed layer fills the screen
+      Box(Modifier.fillMaxSize().padding(LocalCameraSides.current).onGloballyPositioned { origin = it.positionInRoot() }, contentAlignment = Alignment.Center) {
       androidx.compose.runtime.CompositionLocalProvider(LocalOnSolid provides true) {
         if (menu) {
-            // over the bars' heights, so the header and the hints stay in view
-            FireMenuPanel(dlg.title, p.fire, Modifier.align(Alignment.CenterEnd).padding(vertical = FireSpec.HEADER - FireSpec.EDGE).then(inside)) { PickDialog(vm, dlg) }
+            // below the header, as high as its entries; a long one ends above the hints
+            FireMenuPanel(dlg.title, p.fire, Modifier.align(Alignment.TopEnd).padding(vertical = FireSpec.HEADER - FireSpec.EDGE).then(inside)) { PickDialog(vm, dlg) }
             return@CompositionLocalProvider
         }
         val shape = RoundedCornerShape(if (popup) 18.dp else FireSpec.CARD_RADIUS)
@@ -198,6 +199,7 @@ fun DialogHost(vm: AppViewModel) {
                 }
             }
         }
+      }
       }
     }
 }

@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireCameraStrip
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -104,10 +105,9 @@ val LocalClock = staticCompositionLocalOf<() -> Long> { { System.currentTimeMill
 
 /** Clock and battery level, refreshed twice a minute. */
 @Composable
-fun StatusBar() {
+private fun timeAndBattery(): Pair<String, Int?> {
     val now = LocalClock.current
     val ctx = LocalContext.current
-    val p = LocalPal.current
     var time by remember { mutableStateOf("") }
     var level by remember { mutableStateOf(-1) }
     LaunchedEffect(Unit) {
@@ -117,8 +117,23 @@ fun StatusBar() {
             delay(30_000)
         }
     }
+    return time to level.takeIf { it >= 0 }
+}
+
+/** Held upright: the time and the battery beside the camera, first on every screen. The background goes on behind it. */
+@Composable
+fun CameraStrip() {
+    if (!upright()) return
+    val (time, level) = timeAndBattery()
+    FireCameraStrip(time, level, LocalPal.current.fire, side = 28.dp, camera = LocalCamera.current, height = LocalTopInset.current)
+}
+
+@Composable
+fun StatusBar() {
+    val p = LocalPal.current
+    val (time, level) = timeAndBattery()
     // display only: Select and the swipe from the right edge open the Quick Access Menu
-    FireStatus(time, level.takeIf { it >= 0 }, p.fire)
+    FireStatus(time, level, p.fire)
 }
 
 

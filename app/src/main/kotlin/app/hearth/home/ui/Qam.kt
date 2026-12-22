@@ -260,7 +260,7 @@ fun QamPanel(vm: AppViewModel) {
     ) {
         val shape = if (compact) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(0.dp)
         val place = if (compact) Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.78f)
-        else Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(minOf(FireQuickSpec.PANEL_WIDTH, LocalScreenSize.current.width * 0.62f))
+        else Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(minOf(FireQuickSpec.PANEL_WIDTH, LocalScreenSize.current.width * 0.62f) + cameraEnd()) // the glass goes on to the edge behind the camera
         val hints = when {
             vm.qamCancel != null -> listOf("◀▶" to "Change", "A" to "Confirm", "B" to "Cancel")
             railFocused -> listOf("A" to "Open", "B" to "Close")
@@ -291,7 +291,7 @@ fun QamPanel(vm: AppViewModel) {
                 QamHeader(title, sub, Modifier.padding(horizontal = 18.dp))
                 QamContent(vm, d, tab, Modifier.weight(1f).tourTarget(vm, "qam-content"), close, nAccess, onItem)
             } else {
-                Row(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxSize().padding(end = cameraEnd())) {
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp), horizontalArrangement = Arrangement.End) { StatusBar() }
                         QamHeader(title, sub, Modifier.padding(horizontal = 18.dp, vertical = 8.dp))

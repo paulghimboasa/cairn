@@ -1,5 +1,7 @@
 package app.hearth.home
 
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -460,7 +462,13 @@ class FirelightShotsTest {
      * about 837 by 471 of Hearth's own units, close to a Retroid Pocket, so everything is larger than on the boards.
      */
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-    private fun real(name: String, data: AppData?, open: ((AppViewModel) -> Unit)? = null) {
+    private fun real(
+        name: String, data: AppData?, open: ((AppViewModel) -> Unit)? = null,
+        /** The space a camera takes at the left and the right of a screen held sideways, in Hearth's units. */
+        camera: Pair<Int, Int>? = null,
+        /** Pressed on the D-pad before the picture is taken. */
+        keys: List<androidx.compose.ui.input.key.Key> = emptyList(),
+    ) {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         java.io.File(context.filesDir, "appdata.json").let { f ->
             if (data == null) f.delete() else f.writeText(kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(AppData.serializer(), data))
@@ -478,7 +486,9 @@ class FirelightShotsTest {
         rule.setContent {
             val input = androidx.compose.ui.platform.LocalInputModeManager.current
             androidx.compose.runtime.LaunchedEffect(Unit) { input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
-            androidx.compose.runtime.CompositionLocalProvider(app.hearth.home.ui.LocalClock provides { clock }) { AppRoot(vm) }
+            androidx.compose.runtime.CompositionLocalProvider(app.hearth.home.ui.LocalClock provides { clock },
+                app.hearth.home.ui.LocalFakeCamera provides camera?.let { it.first.dp to it.second.dp },
+            ) { AppRoot(vm) }
         }
         // the app's own short waits (the splash, the first focus) run on the main looper and on the test's clock
         fun settle(ms: Long) {
@@ -490,6 +500,7 @@ class FirelightShotsTest {
         for (i in 1..100) { if (data == null || vm.isInstalled(sampleEmulator())) break; org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(50) }
         settle(1500)
         if (open != null) { rule.runOnUiThread { open(vm) }; settle(1000) }
+        for (k in keys) { rule.onRoot().performKeyInput { pressKey(k) }; settle(400) }
         // pictures load on another thread
         repeat(6) { Thread.sleep(50); settle(200) }
         rule.onRoot().captureRoboImage("build/screens/$name.png")
@@ -571,6 +582,23 @@ class FirelightShotsTest {
     @Test fun realHomeList() = real("real_home_list", library { it.copy(platformGrid = false) })
     @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realHome43() = real("real_home_43", library())
     @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realHomeUpright() = real("real_home_upright", library { it.copy(controllerMode = 2) })
+
+    // the start page with pictures: held sideways, scrolled with the D-pad, beside a camera, on a 4:3 screen and on a phone
+    private val right = androidx.compose.ui.input.key.Key.DirectionRight
+    @Test fun realHomeArt() = real("real_home_art", artLibrary())
+    @Test fun realHomeScrolled() = real("real_home_scrolled", artLibrary(), keys = listOf(right, right, right, right, androidx.compose.ui.input.key.Key.DirectionDown))
+    @Test fun realHomeNew() = real("real_home_new", library().let { d -> d.copy(settings = d.settings.copy(lastGameId = null), meta = emptyMap()) })
+    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realHomeCamera() = real("real_home_camera", artLibrary(), camera = 50 to 0)
+    @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realHomeArt43() = real("real_home_art_43", artLibrary())
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneHome() = real("real_phone_home", artLibrary { it.copy(controllerMode = 2) })
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcase() = real("real_phone_showcase", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }, snes)
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneCards() = real("real_phone_cards", artLibrary { it.copy(controllerMode = 2, gameCards = true) }, snes)
+    // a camera in the display, held sideways: at the left, and turned the other way at the right
+    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realCardsCamera() = real("real_cards_camera", artLibrary { it.copy(gameCards = true) }, snes, camera = 50 to 0)
+    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realShowcaseCamera() = real("real_showcase_camera", artLibrary { it.copy(gameStyle = 1) }, snes, camera = 50 to 0)
+    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realQamCamera() = real("real_qam_camera", artLibrary(), { vm -> snes(vm); vm.qamTab = "quick"; vm.qam = true }, camera = 0 to 50)
+    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realSetCamera() = real("real_set_camera", library(), { vm -> vm.openSettingsPage(0) }, camera = 50 to 0)
+    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realMenuCamera() = real("real_menu_camera", library(), { vm -> vm.dialog = Dlg.Pick("Menu", listOf("Settings", "Change view", "Add platform"), -1, listOf(FireIcons.settings, FireIcons.apps, FireIcons.addPlatform), menu = true) {} }, camera = 0 to 50)
 
     // ---- Showcase and the game page
     private val show: (Settings) -> Settings = { it.copy(gameStyle = 1) }

@@ -218,7 +218,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
 
 // ======================= showcase =======================
 
-private const val WIDE = 460f / 215f
+internal const val WIDE = 460f / 215f
 
 /**
  * The Showcase style of the games screen. Landscape: a blurred background that follows the focused game and one row that
@@ -321,6 +321,8 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
             hasTrailing = false,
             onSearch = { vm.open(Screen.Search) },
             bar = { MainBar(vm, hints, emptySet(), null, null, extras) },
+            // the row of covers goes on to the edges, also beside the camera
+            bleed = !upright() && g != null && !noArt,
         ) {
             if (games.isEmpty()) {
                 EmptyState("No games found", if (special) "Play something or mark a game as a favorite and it shows up here." else "Check the platform's folder, then scan again.") {
@@ -363,6 +365,25 @@ private fun LastPlayedChip(modifier: Modifier = Modifier) {
     }
 }
 
+/** A game's wide picture: its wide cover, else its background, else the cover on a blurred copy of itself, else its name. */
+@Composable
+internal fun WidePicture(vm: AppViewModel, g: GameEntry, ratio: String, modifier: Modifier = Modifier) {
+    val d by vm.data.collectAsState()
+    val m = d.meta[g.id]
+    val wide = remember(m?.wide, m?.hero) { fileOf(m?.wide) ?: fileOf(m?.hero) }
+    val cover = remember(g.id, m?.cover) { vm.coverOf(g) }
+    Box(modifier) {
+        when {
+            wide != null -> AsyncImage(wide, g.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            cover != null -> {
+                AsyncImage(coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(cover).allowHardware(false).transformations(BlurTransformation(20)).build(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                AsyncImage(cover, g.title, Modifier.fillMaxHeight().aspectRatio(ratioValue(ratio)).align(Alignment.Center), contentScale = ContentScale.Crop)
+            }
+            else -> Label(g.title, Modifier.align(Alignment.Center).padding(16.dp), 20, LocalPal.current.sub, maxLines = 3)
+        }
+    }
+}
+
 /** One row that scrolls sideways. The focused game sits at the left edge; the ones before it have scrolled out. */
 @Composable
 private fun ShowcaseLandscape(
@@ -388,7 +409,7 @@ private fun ShowcaseLandscape(
         val boxH = this.maxHeight
         val rowH = (boxH * 0.48f).coerceIn(110.dp, 200.dp)
         Column(Modifier.fillMaxSize().padding(vertical = 6.dp), verticalArrangement = Arrangement.Bottom) {
-            Column(Modifier.padding(horizontal = 28.dp)) {
+            Column(Modifier.padding(LocalCameraSides.current).padding(horizontal = 28.dp)) {
                 // the name in words: the cover right below already carries the logo
                 FireLogoBox(g.title, p.fire, 420.dp, 62.dp, Modifier.padding(bottom = 6.dp), titleSize = 36f)
                 SubLabel(info, Modifier.padding(bottom = 4.dp), 14, 1)
@@ -412,7 +433,7 @@ private fun ShowcaseLandscape(
                     },
                 RoundedCornerShape(0.dp), plain = true, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
             ) {
-                LazyRow(Modifier.fillMaxWidth().height(rowH + 24.dp), state = rowState, contentPadding = PaddingValues(horizontal = 28.dp, vertical = FireSpec.EDGE), horizontalArrangement = Arrangement.spacedBy(20.dp), userScrollEnabled = true) {
+                LazyRow(Modifier.fillMaxWidth().height(rowH + 24.dp), state = rowState, contentPadding = PaddingValues(start = 28.dp + cameraStart(), end = 28.dp + cameraEnd(), top = FireSpec.EDGE, bottom = FireSpec.EDGE), horizontalArrangement = Arrangement.spacedBy(20.dp), userScrollEnabled = true) {
                     itemsIndexed(games, key = { _, x -> x.id }) { i, x ->
                         val on = i == at
                         val isLast = x.id == lastId && i == 0
@@ -427,18 +448,9 @@ private fun ShowcaseLandscape(
                             if (on || touch) vm.openGame(x)
                         }
                         if (isLast) {
-                            // the wide capsule of the game played last; without a wide picture the cover is shown blurred behind itself
-                            val wide = fileOf(xm?.wide) ?: fileOf(xm?.hero)
-                            val cover = vm.coverOf(x)
+                            // the wide capsule of the game played last
                             Box((if (on) Modifier.tourTarget(vm, "game") else Modifier).height(rowH).aspectRatio(WIDE).then(ring).clip(shape).background(p.solid).then(tap)) {
-                                when {
-                                    wide != null -> AsyncImage(wide, x.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    cover != null -> {
-                                        AsyncImage(coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(cover).allowHardware(false).transformations(BlurTransformation(20)).build(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                        AsyncImage(cover, x.title, Modifier.fillMaxHeight().aspectRatio(ratioValue(ratio)).align(Alignment.Center), contentScale = ContentScale.Crop)
-                                    }
-                                    else -> Label(x.title, Modifier.align(Alignment.Center).padding(16.dp), 20, LocalPal.current.sub, maxLines = 3)
-                                }
+                                WidePicture(vm, x, ratio, Modifier.fillMaxSize())
                                 LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(10.dp))
                                 if (xm?.favorite == true) FavStar(Modifier.align(Alignment.TopEnd).padding(10.dp), 20.dp)
                             }
@@ -482,9 +494,13 @@ private fun ShowcasePortrait(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxW = this.maxWidth
-        val coverH = (this.maxHeight * 0.40f).coerceIn(190.dp, 340.dp)
+        // On a phone the cover takes the room there is and Play sits at the bottom, near the thumb. The room for the words is a fixed amount,
+        // so the cover keeps its size from game to game. A short screen keeps the smaller cover and scrolls.
+        val tall = this.maxHeight >= 560.dp
+        val coverH = if (tall) minOf(this.maxHeight - 320.dp, boxW * 0.72f / ratioValue(ratio)) else (this.maxHeight * 0.40f).coerceIn(190.dp, 340.dp)
         val coverW = coverH * ratioValue(ratio)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column((if (tall) Modifier.fillMaxSize() else Modifier.fillMaxSize().verticalScroll(rememberScrollState())).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (tall) Spacer(Modifier.weight(1f))
             FocusBox(
                 { vm.openGame(g) },
                 Modifier.fillMaxWidth().focusRequester(fr).onPreviewKeyEvent { e ->
@@ -533,6 +549,7 @@ private fun ShowcasePortrait(
                     }
                 }
             }
+            if (tall) Spacer(Modifier.weight(1f))
             // dots for the games around the focused one
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 val from = (at - 3).coerceAtLeast(0)

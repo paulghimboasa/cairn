@@ -2,6 +2,9 @@
 
 package app.hearth.home.ui
 
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
@@ -138,8 +141,21 @@ val LocalUpright = staticCompositionLocalOf { false }
 @Composable
 fun upright(): Boolean = LocalUpright.current
 
-/** Free space above the header on a screen held upright, so nothing sits behind the camera cutout. Zero in landscape. */
+/** Height of the strip beside the camera on a screen held upright (the time and the battery). Zero in landscape. */
 val LocalTopInset = staticCompositionLocalOf { 0.dp }
+
+/** Where the camera sits in the top edge of a screen held upright, or null. */
+val LocalCamera = staticCompositionLocalOf<app.hearth.home.ui.firelight.FireCamera?> { null }
+
+/** How far a screen held sideways moves in on each side to keep clear of the camera. Zero without a cutout and held upright. */
+val LocalCameraSides = staticCompositionLocalOf<PaddingValues> { PaddingValues(0.dp) }
+@Composable
+fun cameraStart(): Dp = LocalCameraSides.current.calculateStartPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
+@Composable
+fun cameraEnd(): Dp = LocalCameraSides.current.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
+
+/** Only for the picture tests: the camera's space at the left and the right of a screen held sideways, in units. */
+val LocalFakeCamera = staticCompositionLocalOf<Pair<Dp, Dp>?> { null }
 
 /** Screen shapes that Settings can simulate on any device: name and size in layout units. Index 0 is the real screen. */
 object SimScreens {
@@ -525,15 +541,18 @@ fun Frame(
     bar: (@Composable () -> Unit)? = null,
     /** A search button left of the clock, on wide screens. On a narrow screen search sits in the bottom bar. */
     onSearch: (() -> Unit)? = null,
+    /** The content reaches the edges also beside the camera (a row that scrolls sideways) and keeps clear of it itself. */
+    bleed: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val sides = LocalCameraSides.current
     val back = LocalBack.current
     val p = LocalPal.current
     val compact = LocalCompact.current
     val side = if (compact) 16.dp else 28.dp
     Column(Modifier.fillMaxSize()) {
-        Spacer(Modifier.height(LocalTopInset.current)) // the background goes on behind it
-        Row(Modifier.fillMaxWidth().height(FireSpec.HEADER).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
+        CameraStrip()
+        Row(Modifier.fillMaxWidth().padding(sides).height(FireSpec.HEADER).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
                 HButton(back, icon = Icons.back, size = 44.dp)
                 Spacer(Modifier.width(12.dp))
@@ -545,19 +564,20 @@ fun Frame(
                 if (status) Spacer(Modifier.width(12.dp))
                 HButton(onSearch, LocalTourMark.current("search"), icon = Icons.search, size = 44.dp)
             }
-            if (status && (!upright() || headerCenter == null)) {
-                if (!upright()) Spacer(Modifier.width(16.dp))
+            // held upright the time and the battery are in the strip beside the camera
+            if (status && !upright()) {
+                Spacer(Modifier.width(16.dp))
                 StatusBar()
             }
         }
         if (compact && hasTrailing) {
             // the actions go on their own row that scrolls sideways, so nothing is cut off
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = side, end = side, top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(sides).horizontalScroll(rememberScrollState()).padding(start = side, end = side, top = 4.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 trailing()
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-        if (bar != null) bar() else HintBar(hints, inert)
+        Box(Modifier.weight(1f).fillMaxWidth().then(if (bleed) Modifier else Modifier.padding(sides))) { content() }
+        Box(Modifier.fillMaxWidth().padding(sides)) { if (bar != null) bar() else HintBar(hints, inert) }
     }
 }
 

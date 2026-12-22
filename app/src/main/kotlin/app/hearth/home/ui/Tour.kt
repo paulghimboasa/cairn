@@ -222,6 +222,8 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
         val cardW = minOf(360.dp, maxWidth - 24.dp)
         val cardWpx = with(dens) { cardW.toPx() }
         val edge = with(dens) { 12.dp.toPx() }
+        val camL = with(dens) { cameraStart().toPx() }
+        val camR = with(dens) { cameraEnd().toPx() }
         val gapPx = with(dens) { 18.dp.toPx() }
         // the card sits next to its main element, below it when that is in the upper half. For a game it sits above the bottom bar,
         // and beside the game when there is room
@@ -229,7 +231,7 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
         val anchor = if (game != null) at("bar")?.translate(-origin) else rects.firstOrNull()
         val place: Modifier = if (anchor == null) Modifier.align(Alignment.Center) else {
             val beside = game != null && game.right + gapPx + cardWpx + edge <= wPx
-            val x = if (game != null && beside) game.right + gapPx else (anchor.center.x - cardWpx / 2).coerceIn(edge, maxOf(edge, wPx - cardWpx - edge))
+            val x = if (game != null && beside) game.right + gapPx else (anchor.center.x - cardWpx / 2).coerceIn(edge + camL, maxOf(edge + camL, wPx - cardWpx - edge - camR))
             if (anchor.center.y < hPx / 2) Modifier.align(Alignment.TopStart).offset { IntOffset(x.toInt(), (anchor.bottom + gapPx).toInt()) }
             else Modifier.align(Alignment.BottomStart).offset { IntOffset(x.toInt(), -(hPx - anchor.top + gapPx).toInt()) }
         }
@@ -332,13 +334,15 @@ fun QamTourOverlay(vm: AppViewModel, cardMod: Modifier) {
         val cardW = minOf(340.dp, maxWidth - 24.dp)
         val cardWpx = with(dens) { cardW.toPx() }
         val edge = with(dens) { 12.dp.toPx() }
+        val camL = with(dens) { cameraStart().toPx() }
+        val camR = with(dens) { cameraEnd().toPx() }
         val gap = with(dens) { 18.dp.toPx() }
         // beside what is marked, on the side with room; held upright the menu fills the lower part, so the card goes to the top
         val place: Modifier = when {
             target == null -> Modifier.align(Alignment.Center)
             upright && vm.qam -> Modifier.align(Alignment.TopCenter).padding(top = 16.dp)
             else -> {
-                val x = (target.left - gap - cardWpx).coerceIn(edge, maxOf(edge, wPx - cardWpx - edge))
+                val x = (target.left - gap - cardWpx).coerceIn(edge + camL, maxOf(edge + camL, wPx - cardWpx - edge - camR))
                 Modifier.align(Alignment.CenterStart).offset { IntOffset(x.toInt(), 0) }
             }
         }
