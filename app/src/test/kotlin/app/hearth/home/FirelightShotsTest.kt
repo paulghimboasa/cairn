@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import app.hearth.home.ui.firelight.*
 import app.hearth.home.ui.firelight.hearth.*
 import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.ui.unit.sp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -268,4 +269,110 @@ class FirelightShotsTest {
             }
         }
     }
+
+    private val swatchColors = listOf(0xFFFFB454, 0xFFFF8A3D, 0xFFF06A5A, 0xFFE05B8C, 0xFF9B7BEA, 0xFF5FA8E8, 0xFF4CC2A0, 0xFFA8C060).map { Color(it) }
+
+    @Composable
+    private fun Settings(pal: FirePal, page: Int, title: String, text: String, extra: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null, rows: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+        val names = listOf("Library", "Artwork", "Emulators", "Look and sound", "Controls", "System")
+        FireSettingsPage(
+            FireApp.Hearth, "Hearth", names[page], fireSettingsTabs(HearthSettingsCards), fireSettingsTabIndex(page), pal,
+            headerRight = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus("16:48", 82, pal) },
+            barLeft = { FireButton("Search settings", pal, false, height = 42.dp) },
+            about = { FireAboutPanel(title, text, pal, extra = extra) }, rows = rows,
+        )
+    }
+
+    @Test fun setLook() = board("set_look") { pal ->
+        Settings(pal, 3, "Accent colour", "Tints the glow of focus, the embers and the main buttons. The warm room stays the same in every colour.") {
+            FireSettingGroup("Look", pal)
+            FireSettingRow("Theme", pal, false, sub = "Dark, Light, AMOLED or the phone’s") { FireSettingValue("Dark", pal, false) }
+            FireSettingRow("Accent colour", pal, true) { FireSwatches(swatchColors, 0, pal) }
+            FireSettingRow("Background blur", pal, false, sub = "How soft the artwork behind the screens is") { FireSettingBar(0.5f, "15", pal, false) }
+            FireSettingRow("Match Hearth", pal, false, sub = "Cauldron, Ember and Wildfire take Hearth’s theme") { FireSwitch(true, pal) }
+            FireSettingGroup("Sound and feel", pal)
+            FireSettingRow("Sounds", pal, false, sub = "Moving, selecting, going back") { FireSwitch(true, pal) }
+            FireSettingRow("Vibration", pal, false) { FireSwitch(false, pal) }
+            FireSettingRow("Animations", pal, false, sub = "Focus, page changes, the splash; off follows Android’s Remove animations") { FireSwitch(true, pal) }
+        }
+    }
+
+    @Test fun setControls() = board("set_controls") { pal ->
+        Settings(pal, 4, "Button layout", "Nintendo controllers have A on the right, Xbox controllers at the bottom. The hints at the bottom of every screen follow what you pick here.") {
+            FireSettingGroup("Buttons", pal)
+            FireSettingRow("Button layout", pal, true, sub = "Which face button is which") { FireSettingValue("Xbox (A at the bottom)", pal, true) }
+            FireSettingRow("Confirm button", pal, false, sub = "A or B to select") { FireSettingValue("A", pal, false) }
+            FireSettingRow("Hints show", pal, false, sub = "The letters printed on your controller") { FireSettingValue("Match the layout", pal, false) }
+            FireSettingGroup("Controllers", pal)
+            FireSettingRow("Retroid Pocket built-in", pal, false, sub = "Connected", ember = true) { FireSettingValue("Player 1", pal, false) }
+            FireSettingRow("8BitDo Ultimate", pal, false, sub = "Not connected", ember = false) { FireSettingValue("Player 2", pal, false) }
+            FireSettingRow("Vibration strength", pal, false) { FireSettingBar(0.6f, "60%", pal, false) }
+        }
+    }
+
+    @Test fun setSystem() = board("set_system") { pal ->
+        Settings(pal, 5, "Update", "The new version downloads from GitHub and installs over this one. Your games and settings stay.", extra = {
+            FireButton("Update now", pal, false, style = FireButtonStyle.Accent)
+        }) {
+            FireSettingGroup("Updates", pal)
+            FireSettingRow("Hearth 0.3.0 is ready", pal, true, sub = "You have 0.2.1", ember = true) { FireSettingValue("Update", pal, true) }
+            FireSettingRow("Pre-releases", pal, false, sub = "Try new versions before everyone else") { FireSwitch(false, pal) }
+            FireSettingGroup("Data", pal)
+            FireSettingRow("Back up settings", pal, false, sub = "To Hearth/Backup on your storage") { FireSettingValue("Last: yesterday", pal, false) }
+            FireSettingRow("Import", pal, false, sub = "From a backup file") { FireSettingValue("", pal, false) }
+            FireSettingGroup("Android", pal)
+            FireSettingRow("Notifications", pal, false, sub = "Not allowed: what’s playing and downloads stay hidden", ember = false) { FireSettingValue("Allow in Android settings", pal, false) }
+            FireSettingRow("Licences", pal, false, sub = "Fraunces, Inter, Coil, Lemuroid and more") { FireSettingValue("", pal, false) }
+        }
+    }
+
+    @Test fun setLibrary() = board("set_library") { pal ->
+        Settings(pal, 0, "SNES", "Shown on the home screen with 112 games. Cauldron plays them. Hide it here to keep the games but take the tile away.") {
+            FireSettingGroup("Where your games are", pal)
+            FireSettingRow("Games folder", pal, false, sub = "…/Roms: one folder per platform") { FireSettingValue("Change", pal, false) }
+            FireSettingGroup("Platforms", pal)
+            FireSettingRow("SNES", pal, true, sub = "112 games · Cauldron", ember = true) { FireSettingValue("Show", pal, true) }
+            FireSettingRow("Game Boy Advance", pal, false, sub = "48 games · Cauldron", ember = true) { FireSettingValue("Show", pal, false) }
+            FireSettingRow("PSP", pal, false, sub = "14 games · no emulator yet", ember = false) { FireSettingValue("Choose one", pal, false) }
+            FireSettingRow("Hidden games", pal, false, sub = "3 hidden") { FireSettingValue("", pal, false) }
+        }
+    }
+
+    @Test fun licences() = board("licences") { pal ->
+        val ofl = "This Font Software is licensed under the SIL Open Font License, Version 1.1. Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software, to use, study, copy, merge, embed, modify, redistribute, and sell modified and unmodified copies of the Font Software…"
+        FireLicences(
+            FireApp.Hearth,
+            listOf(FireLicence("Fraunces", "SIL Open Font License 1.1", "Copyright 2020 The Fraunces Project Authors", ofl), FireLicence("Inter", "SIL Open Font License 1.1", "", ofl), FireLicence("Coil", "Apache License 2.0", "", ""), FireLicence("Jetpack Compose", "Apache License 2.0", "", ""), FireLicence("Lemuroid", "GPL 3.0", "", ""), FireLicence("Kotlin", "Apache License 2.0", "", "")),
+            0, pal, headerRight = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus("16:48", 82, pal) },
+        )
+    }
+
+    @Test fun crash() = board("crash") { pal ->
+        Column(Modifier.fillMaxSize()) {
+            FireStateScreen("Hearth stopped", "Something went wrong. Restart to carry on: your games and settings are safe. Nothing was sent anywhere.", pal, Modifier.weight(1f), mark = { FireCoal(pal) }) {
+                FireButton("Restart", pal, true, height = 48.dp)
+                FireButton("Copy details", pal, false, height = 48.dp)
+            }
+            FireBottomBar(pal, listOf(FireHint("A", "Select"), FireHint("B", "Close")))
+        }
+    }
+
+    @Test fun showcase() = board("showcase", art = true) { pal ->
+        val tabs = listOf("Recent", "Favorites", "|", "GBA", "SNES", "PS1", "N64", "PSP", "Switch").map { if (it == "|") FireTab("", true) else FireTab(it) }
+        val cov = listOf(0xFF4B2A5A, 0xFF2E4A3A, 0xFF6A3A26, 0xFF2C3E5E, 0xFF5E2A3C, 0xFF4A4A26, 0xFF2A5056, 0xFF5A3A6A).map { Color(it) }
+        FireHearthShowcase(
+            pal, tabs, 4, List(8) { "Game $it" }, 2, listOf(FireFact("Released", "1995"), FireFact("Genre", "RPG"), FireFact("Played", "6 h")), "16:48", 82,
+            logoBox = { FireLogoBox("EarthBound", pal, 640.dp, 70.dp, logoAspect = 8f, logo = { androidx.compose.foundation.text.BasicText("EARTHBOUND", softWrap = false, maxLines = 1, style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 60.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) }) },
+            coverArt = { i -> Box(Modifier.fillMaxSize().background(cov[i])) },
+        )
+    }
+
+    @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun home43() = board("home_43", art = true) { pal ->
+        FireHearthHome(pal, cont, tiles.take(7), 0, "16:48", 82, columns = 4, side = 16.dp, tileHeight = 130.dp)
+    }
+
+    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun homeUpright() = board("home_upright", art = true) { pal ->
+        FireHearthHome(pal, cont, tiles.take(6), 0, "16:48", 82, columns = 2, side = 16.dp, tileHeight = 120.dp, hints = listOf(FireHint("A", "Open"), FireHint("Y", "Search"), FireHint("Start", "Menu")))
+    }
+
 }

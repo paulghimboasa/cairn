@@ -118,6 +118,9 @@ fun FireHearthHome(
     modifier: Modifier = Modifier,
     animate: Boolean = true,
     columns: Int = 5,
+    /** 28 from the sides; 16 on compact screens (4:3 handhelds: 4 columns; upright phones: 2 columns). */
+    side: androidx.compose.ui.unit.Dp = 28.dp,
+    tileHeight: androidx.compose.ui.unit.Dp = 150.dp,
     itemModifier: (Int) -> Modifier = { Modifier },
     onItem: ((Int) -> Unit)? = null,
     search: @Composable () -> Unit = { FireIconButton(FireIcons.search, "Search", pal, false) },
@@ -129,8 +132,8 @@ fun FireHearthHome(
     hints: List<FireHint> = listOf(FireHint("A", "Open"), FireHint("Y", "Search"), FireHint("B", "Library"), FireHint("Start", "Menu")),
 ) {
     Column(modifier.fillMaxSize()) {
-        FireHeader(right = { search(); FireStatus(time, battery, pal) }) { FireBrand(FireApp.Hearth, "Hearth", pal) }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = FireSpec.EDGE)) {
+        FireHeader(side = side, right = { search(); FireStatus(time, battery, pal) }) { FireBrand(FireApp.Hearth, "Hearth", pal) }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = FireSpec.EDGE)) {
             val items = buildList {
                 if (cont != null) add(2)
                 repeat(tiles.size) { add(1) }
@@ -144,12 +147,12 @@ fun FireHearthHome(
             }
             Column(verticalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                 rows.forEach { row ->
-                    Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                    Row(Modifier.fillMaxWidth().height(tileHeight), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                         row.forEach { i ->
                             val m = itemModifier(i).weight(items[i].toFloat()).fillMaxHeight()
                             val tap = onItem?.let { { it(i) } }
                             if (cont != null && i == 0) {
-                                FireContinueTile(cont.caps, cont.title, cont.sub, pal, focused == i, m, animate = animate, onTap = tap)
+                                FireContinueTile(cont.caps, cont.title, cont.sub, pal, focused == i, m, titleSize = if (columns < 5) 30f else 36f, animate = animate, onTap = tap)
                             } else {
                                 val t = tiles[if (cont != null) i - 1 else i]
                                 FireTile(t.name, t.sub, pal, focused == i, m, t.ember, animate, tap)
@@ -162,7 +165,7 @@ fun FireHearthHome(
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), content = under)
-        FireBottomBar(pal, hints, left = barLeft)
+        FireBottomBar(pal, hints, side = side, left = barLeft)
     }
 }
 
@@ -289,3 +292,61 @@ fun HearthSplashLogo(pal: FirePal, t: Float) {
 /** Small capitals in the accent, for the parts of a page (SAVES, QUICK). */
 @Composable
 fun HearthCaps(text: String, pal: FirePal) = BasicText(text.uppercase(), style = fireCaps(pal.sub))
+
+/**
+ * The Showcase view: the game's artwork large and sharp behind (drawn by Hearth), the platform tabs at the top, the
+ * game's logo box and its facts at the bottom left, and the covers in a row along the bottom; the focused cover is
+ * larger. [focused] is the focused cover; [coverModifier] wires Hearth's focus.
+ */
+@Composable
+fun FireHearthShowcase(
+    pal: FirePal,
+    tabs: List<FireTab>,
+    activeTab: Int,
+    titles: List<String>,
+    focused: Int,
+    facts: List<app.hearth.home.ui.firelight.FireFact>,
+    time: String,
+    battery: Int?,
+    modifier: Modifier = Modifier,
+    animate: Boolean = true,
+    logoBox: @Composable () -> Unit,
+    coverModifier: (Int) -> Modifier = { Modifier },
+    tabModifier: (Int) -> Modifier = { Modifier },
+    coverArt: (@Composable BoxScope.(Int) -> Unit)? = null,
+    barLeft: @Composable RowScope.() -> Unit = {
+        FireButton("Apps", pal, false, icon = FireIcons.appsStack, height = 42.dp)
+        FireIconButton(FireIcons.list, "View", pal, false)
+    },
+    hints: List<FireHint> = listOf(FireHint("A", "Play"), FireHint("X", "Options"), FireHint("Y", "Favorite"), FireHint("B", "Systems")),
+) {
+    Column(modifier.fillMaxSize()) {
+        FireHeader(right = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus(time, battery, pal) }) {
+            FireMark(FireApp.Hearth, pal, 30.dp, label = null)
+            FireTabs(tabs, activeTab, pal, animate = animate, tabModifier = tabModifier)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 40.dp), verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Bottom)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                logoBox()
+                Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                    facts.forEach { f ->
+                        Column {
+                            BasicText(f.label, style = fireText(FireType.CAPS, pal.sub))
+                            BasicText(f.value, style = fireText(FireType.BODY, pal.text, FontWeight.SemiBold))
+                        }
+                    }
+                }
+            }
+            Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+                titles.forEachIndexed { i, t ->
+                    val on = i == focused
+                    app.hearth.home.ui.firelight.FireCover(
+                        t, pal, on, coverModifier(i).size(if (on) 128.dp else 112.dp, if (on) 170.dp else 150.dp), showTitle = false,
+                        radius = if (on) 14.dp else 12.dp, animate = animate, art = coverArt?.let { a -> { a(i) } },
+                    )
+                }
+            }
+        }
+        FireBottomBar(pal, hints, left = barLeft)
+    }
+}
