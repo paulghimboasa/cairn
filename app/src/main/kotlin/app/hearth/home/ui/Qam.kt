@@ -1,5 +1,20 @@
 package app.hearth.home.ui
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxWithConstraints
+import app.hearth.home.ui.firelight.hearth.LocalItemFocused
+import app.hearth.home.ui.firelight.fireGlass
+import app.hearth.home.ui.firelight.FireToggleTile
+import app.hearth.home.ui.firelight.FireSwitch
+import app.hearth.home.ui.firelight.FireQuickSpec
+import app.hearth.home.ui.firelight.FireQuickRow
+import app.hearth.home.ui.firelight.FirePal
+import app.hearth.home.ui.firelight.FireMode
+import app.hearth.home.ui.firelight.FireEmberDot
+import app.hearth.home.ui.firelight.FireBarTrack
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -236,12 +251,12 @@ fun QamPanel(vm: AppViewModel) {
     }
     val dots = mapOf("activity" to (vm.busy != null), "notifications" to (nAccess && waiting > 0))
     Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
+        Modifier.fillMaxSize().background(p.fire.scrim)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() },
     ) {
-        val shape = if (compact) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
+        val shape = if (compact) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(0.dp)
         val place = if (compact) Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.78f)
-        else Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(minOf(410.dp, LocalScreenSize.current.width * 0.62f))
+        else Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(minOf(FireQuickSpec.PANEL_WIDTH, LocalScreenSize.current.width * 0.62f))
         val hints = when {
             vm.qamCancel != null -> listOf("◀▶" to "Change", "A" to "Confirm", "B" to "Cancel")
             railFocused -> listOf("A" to "Open", "B" to "Close")
@@ -255,7 +270,7 @@ fun QamPanel(vm: AppViewModel) {
             else -> listOf("A" to "Select", "B" to "Back")
         }
         Column(
-            place.clip(shape).background(p.surface)
+            place.clip(shape).quickPanel(p.fire, compact)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .focusProperties { exit = { FocusRequester.Cancel } }
                 .focusRequester(fr)
@@ -291,15 +306,20 @@ fun QamPanel(vm: AppViewModel) {
     }
 }
 
+/** The dark glass of the quick menu, as the kit's FireQuickPanel draws it: opaque enough that nothing behind it shows through its text. */
+private fun Modifier.quickPanel(f: FirePal, sheet: Boolean): Modifier = this
+    .background(when (f.mode) { FireMode.Amoled -> f.solid; FireMode.Light -> Color(0xF2FBF4EC); FireMode.Dark -> Color(0xEB1E0F09) })
+    .drawBehind { if (sheet) drawRect(f.line, size = Size(size.width, 1.dp.toPx())) else drawRect(f.line, size = Size(1.dp.toPx(), size.height)) }
+
 @Composable
 private fun QamHeader(title: String, sub: String, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Label(title, size = 22, weight = FontWeight.SemiBold)
+        Label(title, size = 24, weight = FontWeight.SemiBold)
         SubLabel(sub, size = 13, maxLines = 1)
     }
 }
 
-/** A round tab button: a filled circle with a soft shadow, the accent when it is the open tab. */
+/** A round tab button: glass, tinted with the accent when it is the open tab. */
 @Composable
 private fun RailButton(vm: AppViewModel, id: String, active: Boolean, req: FocusRequester, dot: Boolean) {
     val p = LocalPal.current
@@ -309,14 +329,11 @@ private fun RailButton(vm: AppViewModel, id: String, active: Boolean, req: Focus
         FocusBox(
             { vm.qamTab = id; fm.moveFocus(if (compact) FocusDirection.Down else FocusDirection.Left) },
             Modifier.size(44.dp).focusRequester(req), CircleShape,
-            background = if (active) p.accent else p.btn, onFocus = { vm.qamTab = id },
+            background = if (active) p.accent.copy(alpha = 0.22f) else p.btn, onFocus = { vm.qamTab = id },
         ) {
-            SvgIcon(QIcons.tab[id] ?: Icons.settings, Modifier.align(Alignment.Center), 22.dp, if (active) p.onAccent else LocalPal.current.sub)
+            SvgIcon(QIcons.tab[id] ?: Icons.settings, Modifier.align(Alignment.Center), 20.dp, if (LocalItemFocused.current) p.fire.onFocusAccent else if (active) p.accent else p.sub, 2f)
         }
-        if (dot) Box(
-            Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(9.dp).clip(CircleShape)
-                .background(if (active) p.onAccent else p.accent),
-        )
+        if (dot) FireEmberDot(true, p.fire, Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = 5.dp))
     }
 }
 
@@ -343,7 +360,7 @@ private fun QamContent(
         }
     }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
-        LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (tab) {
                 "quick" -> quickTab(vm, d, ctx)
                 "game" -> gameTab(vm, d, close)
@@ -358,65 +375,52 @@ private fun QamContent(
 
 // ---------- shared pieces ----------
 
-/** A row card of the menu: optional icon, title with a second line, a value, a tag or a chevron. [danger] makes it a red button. */
+/** A row of the menu, the kit's FireQuickRow: an icon, the title with a second line, a value or a tag, and "›" when it opens something. */
 @Composable
 private fun QRow(
     title: String, sub: String? = null, value: String? = null, icon: List<String>? = null, chevron: Boolean = false,
-    danger: Boolean = false, tag: String? = null, onFocus: (() -> Unit)? = null, onClick: () -> Unit,
+    tag: String? = null, onFocus: (() -> Unit)? = null, onClick: () -> Unit,
 ) {
-    val p = LocalPal.current
-    val fg = if (danger) Color.White else p.text
-    val faint = if (danger) Color.White.copy(alpha = 0.8f) else p.sub
-    FocusBox(
-        onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), RoundedCornerShape(14.dp),
-        background = if (danger) Color(0xFFD93B3B) else p.btn, onFocus = onFocus,
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (icon != null) SvgIcon(icon, size = 20.dp, color = fg)
-            Column(Modifier.weight(1f)) {
-                Label(title, size = 15, color = fg, weight = FontWeight.Medium)
-                if (sub != null) Label(sub, size = 12, color = faint, maxLines = 2)
+    val f = LocalPal.current.fire
+    FocusBox(onClick, Modifier.fillMaxWidth(), plain = true, onFocus = onFocus) {
+        val on = LocalItemFocused.current
+        FireQuickRow(title, f, on, icon = icon, sub = sub, animate = LocalAnim.current, trailing = {
+            val c = if (on) f.onFocusSub else f.sub
+            Row(Modifier.widthIn(max = 170.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val text = value ?: tag
+                if (text != null) Label(text, Modifier.weight(1f, fill = false), 14, c, FontWeight.Medium)
+                if (chevron) Label("\u203A", size = 18, color = c)
             }
-            if (tag != null) Box(Modifier.clip(RoundedCornerShape(50)).background(p.line).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                Label(tag, size = 11, color = LocalPal.current.sub)
-            }
-            if (value != null) Label(value, size = 13, color = faint)
-            if (chevron) SvgIcon(QIcons.chevron, size = 16.dp, color = faint)
-        }
+        })
     }
 }
 
-/** A square letter in a colour that comes from the name. */
+/** A row with a switch at its end. */
 @Composable
-private fun Avatar(name: String, size: Dp = 34.dp) {
-    val colors = listOf(0xFF5865F2, 0xFF34A853, 0xFFE8590C, 0xFF8E5BD6, 0xFF1F8FB5, 0xFFC2417A)
-    val c = Color(colors[(name.hashCode() and 0x7fffffff) % colors.size])
-    Box(Modifier.size(size).clip(RoundedCornerShape(10.dp)).background(c), contentAlignment = Alignment.Center) {
-        Label(name.take(1).uppercase(), size = 14, color = Color.White, weight = FontWeight.Bold)
+private fun QSwitch(title: String, on: Boolean, icon: List<String>? = null, onClick: () -> Unit) {
+    val f = LocalPal.current.fire
+    FocusBox(onClick, Modifier.fillMaxWidth(), plain = true) {
+        val focused = LocalItemFocused.current
+        FireQuickRow(title, f, focused, icon = icon, animate = LocalAnim.current, trailing = { FireSwitch(on, f, onFocusFill = focused) })
     }
 }
+
 
 /** A card that is only read: a title, a value on the right, optional bar. */
 @Composable
 private fun InfoCard(title: String, value: String?, sub: String? = null, frac: Float? = null, modifier: Modifier = Modifier) {
     val p = LocalPal.current
     // focusable although nothing happens on A, so the controller can scroll to every card and read it
-    FocusBox({}, modifier.fillMaxWidth(), RoundedCornerShape(14.dp), background = p.btn) {
+    FocusBox({}, modifier.fillMaxWidth(), RoundedCornerShape(18.dp), background = p.btn) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Label(title, Modifier.weight(1f), 15, weight = FontWeight.Medium)
-            if (value != null) Label(value, Modifier.padding(start = 8.dp), 13, LocalPal.current.sub)
+            Label(title, Modifier.weight(1f), 14, weight = FontWeight.SemiBold)
+            if (value != null) Label(value, Modifier.padding(start = 8.dp), 14, LocalPal.current.sub, FontWeight.SemiBold)
         }
-        if (frac != null) Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(p.line)) {
-            Box(Modifier.fillMaxWidth(frac.coerceIn(0.02f, 1f)).fillMaxHeight().background(p.accent, RoundedCornerShape(50)))
-        }
+        if (frac != null) FireBarTrack(frac, p.fire, LocalPal.current.sub.copy(alpha = 0.25f))
         if (sub != null) Label(sub, size = 12, color = LocalPal.current.sub, maxLines = 2)
     }
     }
@@ -429,17 +433,21 @@ private fun LazyListScope.quickTab(vm: AppViewModel, d: AppData, ctx: Context) {
     item { BrightnessRow(vm, ctx) }
     item { VolumeRow(vm, ctx) }
     item {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             WifiTile(vm, root, Modifier.weight(1f))
             BluetoothTile(vm, root, Modifier.weight(1f))
-            DndTile(ctx, Modifier.weight(1f))
         }
     }
     item {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DndTile(ctx, Modifier.weight(1f))
             RotationTile(ctx, Modifier.weight(1f))
+        }
+    }
+    item {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val modes = listOf("Off white", "Dark grey", "Black", "Follow system")
-            Tile("Theme", modes.getOrElse(d.settings.theme.ordinal) { "" }, false, QIcons.theme, Modifier.weight(1f)) {
+            Tile("Theme", modes.getOrElse(d.settings.theme.ordinal) { "" }, true, QIcons.theme, Modifier.weight(1f)) {
                 vm.set { x -> x.copy(theme = ThemeMode.values()[(x.theme.ordinal + 1) % ThemeMode.values().size]) }
             }
             Tile("Keep awake", if (d.settings.keepAwake) "On" else "Off", d.settings.keepAwake, QIcons.eye, Modifier.weight(1f)) {
@@ -468,9 +476,9 @@ private fun BatteryCard(ctx: Context) {
     var c by remember { mutableStateOf(readCharge(ctx)) }
     LaunchedEffect(Unit) { while (true) { delay(5000); c = readCharge(ctx) } }
     val text = if (!c.charging) "On battery" else if (c.minutes in 1..600) "Charging · full in " + c.minutes + " min" else "Charging"
-    FocusBox({}, Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), background = p.btn) {
+    FocusBox({}, Modifier.fillMaxWidth(), RoundedCornerShape(18.dp), background = p.btn) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SvgIcon(Icons.battery, size = 20.dp)
@@ -482,14 +490,8 @@ private fun BatteryCard(ctx: Context) {
 
 @Composable
 private fun Tile(title: String, sub: String, on: Boolean, icon: List<String>, modifier: Modifier, onClick: () -> Unit) {
-    val p = LocalPal.current
-    val fg = if (on) p.onAccent else p.text
-    FocusBox(onClick, modifier.height(104.dp), RoundedCornerShape(14.dp), background = if (on) p.accent else p.btn) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SvgIcon(icon, size = 20.dp, color = fg)
-            Label(title, size = 13, color = fg, weight = FontWeight.SemiBold, maxLines = 2)
-            Label(sub, size = 12, color = fg.copy(alpha = 0.78f), maxLines = 1)
-        }
+    FocusBox(onClick, modifier, plain = true) {
+        FireToggleTile(icon, title, sub, on, LocalPal.current.fire, LocalItemFocused.current, Modifier.fillMaxWidth(), animate = LocalAnim.current)
     }
 }
 
@@ -524,14 +526,15 @@ private fun SliderRow(vm: AppViewModel, title: String, icon: List<String>, value
                 if (editing) stop()
                 else { start = now; editing = true; vm.qamCancel = { change(start); stop() } }
             },
-            Modifier.fillMaxWidth().heightIn(min = 60.dp), RoundedCornerShape(14.dp), background = p.btn, contentAlignment = Alignment.CenterStart,
+            Modifier.fillMaxWidth().heightIn(min = 60.dp), RoundedCornerShape(18.dp), background = p.btn, contentAlignment = Alignment.CenterStart,
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SvgIcon(icon, size = 22.dp, color = if (editing) LocalPal.current.accent else LocalPal.current.text)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                val focused = LocalItemFocused.current
+                SvgIcon(icon, size = 20.dp, color = if (focused) p.fire.onFocusAccent else p.text, stroke = 2f)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Label(title, size = 14, weight = FontWeight.Medium)
-                        Label(if (editing) "$value%  ·  A to confirm" else "$value%", size = 13, color = if (editing) LocalPal.current.accent else LocalPal.current.sub)
+                        Label(title, size = 14, weight = FontWeight.SemiBold)
+                        Label(if (editing) "$value%  ·  A to confirm" else "$value%", size = 14, color = if (editing) LocalPal.current.accent else LocalPal.current.sub, weight = FontWeight.SemiBold)
                     }
                     Row(
                         Modifier.fillMaxWidth().height(22.dp)
@@ -539,10 +542,11 @@ private fun SliderRow(vm: AppViewModel, title: String, icon: List<String>, value
                             .pointerInput(Unit) { detectHorizontalDragGestures { c, _ -> change((c.position.x / size.width * 100).toInt().coerceIn(0, 100)) } },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val r = if (editing) 10.dp else 8.dp
-                        Box(Modifier.weight(value.coerceAtLeast(1) / 100f).height(6.dp).clip(RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)).background(p.accent))
-                        Box(Modifier.size(r * 2).clip(CircleShape).background(p.btn).border(2.dp, p.accent, CircleShape))
-                        Box(Modifier.weight((100 - value).coerceAtLeast(1) / 100f).height(6.dp).clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)).background(p.line))
+                        // the bar; while it is being changed it gets a handle, so it shows that left and right move it now
+                        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                            FireBarTrack(value / 100f, p.fire, LocalPal.current.sub.copy(alpha = 0.25f))
+                            if (editing) Box(Modifier.offset(x = (maxWidth - 18.dp) * (value / 100f)).size(18.dp).clip(CircleShape).background(p.accent).border(3.dp, p.fire.focusFill, CircleShape))
+                        }
                     }
                 }
             }
@@ -681,20 +685,20 @@ private fun LazyListScope.gameTab(vm: AppViewModel, d: AppData, close: () -> Uni
         val sysName = sys?.name ?: g.systemId
         item {
             val p = LocalPal.current
-            FocusBox({}, Modifier.fillMaxWidth(), RoundedCornerShape(14.dp), background = p.btn) {
+            FocusBox({}, Modifier.fillMaxWidth(), RoundedCornerShape(18.dp), background = p.btn) {
                 Row(
-                    Modifier.fillMaxWidth().padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, sys?.artRatio ?: "2:3", Modifier.height(64.dp))
+                    CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, sys?.artRatio ?: "2:3", Modifier.height(64.dp), radius = 8.dp)
                     Column(Modifier.weight(1f)) {
                         Label(m?.titleOverride ?: g.title, size = 16, weight = FontWeight.SemiBold, maxLines = 2)
-                        Label(sysName + " · " + playedText(m?.lastPlayed ?: 0L), size = 12, color = LocalPal.current.sub, maxLines = 2)
+                        Label(sysName + " · " + playedText(m?.lastPlayed ?: 0L) + ((m?.plays ?: 0).let { if (it > 1) " · $it times" else "" }), size = 12, color = LocalPal.current.sub, maxLines = 2)
                     }
                 }
             }
         }
-        item { ToggleRow(if (m?.favorite == true) "Favorite" else "Add to favorites", null, m?.favorite == true) { vm.toggleFavorite(g) } }
+        item { QSwitch("Favorite", m?.favorite == true) { vm.toggleFavorite(g) } }
         if (!isApp) {
             if (d.settings.perGameEmulator) item {
                 QRow("Emulator", null, vm.emulatorFor(g)?.name, chevron = true) { vm.dialog = Dlg.Emulator(g.systemId, g.id) }
@@ -736,10 +740,7 @@ private fun LazyListScope.appsTab(vm: AppViewModel, close: () -> Unit) {
         else -> {
             val n = vm.running.size
             item {
-                val p = LocalPal.current
-                Box(Modifier.clip(RoundedCornerShape(50)).background(p.btn).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Label("Root · " + (if (n == 1) "1 app open" else "$n apps open"), size = 12, color = LocalPal.current.sub)
-                }
+                Label("Root · " + (if (n == 1) "1 app open" else "$n apps open"), size = 12, color = LocalPal.current.sub, weight = FontWeight.Medium)
             }
             if (vm.running.isEmpty()) {
                 item { SubLabel("No other apps are running.", Modifier.padding(horizontal = 6.dp, vertical = 4.dp), 15, 2) }
@@ -749,11 +750,11 @@ private fun LazyListScope.appsTab(vm: AppViewModel, close: () -> Unit) {
                 item(key = a.pkg) {
                     val p = LocalPal.current
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FocusBox({ close(); vm.openApp(a.pkg) }, Modifier.weight(1f).heightIn(min = 52.dp), RoundedCornerShape(14.dp), background = p.btn, contentAlignment = Alignment.CenterStart) {
+                        FocusBox({ close(); vm.openApp(a.pkg) }, Modifier.weight(1f).heightIn(min = 58.dp), background = p.btn, contentAlignment = Alignment.CenterStart) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 AppIcon(a.pkg, 36.dp)
                                 Column(Modifier.weight(1f)) {
-                                    Label(a.label, size = 15, weight = FontWeight.Medium)
+                                    Label(a.label, size = 15, weight = FontWeight.SemiBold)
                                     Label(a.memory + "  ·  " + a.ago, size = 12, color = LocalPal.current.sub)
                                 }
                             }
@@ -763,7 +764,7 @@ private fun LazyListScope.appsTab(vm: AppViewModel, close: () -> Unit) {
                 }
             }
             if (vm.running.isNotEmpty()) item {
-                HButton({ vm.confirmCloseAll() }, Modifier.fillMaxWidth(), icon = Icons.close, label = "Close all", kind = BtnKind.Danger, size = 44.dp)
+                HButton({ vm.confirmCloseAll() }, Modifier.fillMaxWidth(), icon = Icons.close, label = "Close all", size = 44.dp)
             }
         }
     }
@@ -797,7 +798,7 @@ private fun LazyListScope.activityTab(vm: AppViewModel, d: AppData) {
         }
     }
     if (vm.finished.isNotEmpty()) item(key = "finclear") {
-        HButton({ vm.finished = emptyList() }, Modifier.fillMaxWidth(), icon = Icons.close, label = "Clear all", kind = BtnKind.Danger, size = 44.dp)
+        HButton({ vm.finished = emptyList() }, Modifier.fillMaxWidth(), icon = Icons.close, label = "Clear all", size = 44.dp)
     }
     item { QRow("Copy launch log", "For when a game does not start", icon = QIcons.note) { vm.copyLog() } }
     if (d.log.isNotEmpty()) item { SectionTitle("Recent launches") }
@@ -831,7 +832,7 @@ private fun LazyListScope.notificationsTab(access: Boolean, ctx: Context, close:
     }
     list.forEach { n -> item(key = n.key) { NotifRow(n, close, onItem) } }
     if (list.isNotEmpty()) item(key = "clear") {
-        HButton({ Notifs.clearAll() }, Modifier.fillMaxWidth(), icon = Icons.close, label = "Clear all", kind = BtnKind.Danger, size = 44.dp, onFocus = { onItem("clear", null) })
+        HButton({ Notifs.clearAll() }, Modifier.fillMaxWidth(), icon = Icons.close, label = "Clear all", size = 44.dp, onFocus = { onItem("clear", null) })
     }
 }
 
@@ -839,14 +840,12 @@ private fun LazyListScope.notificationsTab(access: Boolean, ctx: Context, close:
 private fun StepCard(n: Int, title: String, text: String, button: String, onClick: () -> Unit) {
     val p = LocalPal.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.btn).padding(12.dp),
+        Modifier.fillMaxWidth().fireGlass(p.fire, RoundedCornerShape(18.dp)).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(28.dp).clip(CircleShape).background(p.accent), contentAlignment = Alignment.Center) {
-            Label(n.toString(), size = 13, color = p.onAccent, weight = FontWeight.Bold)
-        }
+        Label(n.toString(), Modifier.padding(horizontal = 6.dp), 22, p.accent, FontWeight.SemiBold)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Label(title, size = 15, weight = FontWeight.Medium)
+            Label(title, size = 15, weight = FontWeight.SemiBold)
             Label(text, size = 12, color = LocalPal.current.sub, maxLines = 4)
         }
         CButton(button, onClick)
@@ -858,7 +857,7 @@ private fun NotifRow(n: NItem, close: () -> Unit, onItem: (String, String?) -> U
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FocusBox(
-            { close(); Notifs.open(n) }, Modifier.weight(1f).heightIn(min = 56.dp), RoundedCornerShape(14.dp),
+            { close(); Notifs.open(n) }, Modifier.weight(1f).heightIn(min = 56.dp), RoundedCornerShape(18.dp),
             background = p.btn, onFocus = { onItem("row", n.key) }, contentAlignment = Alignment.CenterStart,
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -868,8 +867,8 @@ private fun NotifRow(n: NItem, close: () -> Unit, onItem: (String, String?) -> U
                         Label(n.app, Modifier.weight(1f), 11, LocalPal.current.sub)
                         Label(shortAgo(n.whenMs), Modifier.padding(start = 8.dp), 11, LocalPal.current.sub)
                     }
-                    Label(if (n.hidden) "Contents hidden" else n.title, size = 13, weight = FontWeight.SemiBold)
-                    if (!n.hidden && n.text.isNotBlank()) Label(n.text, size = 12, color = LocalPal.current.sub, maxLines = 2)
+                    Label(if (n.hidden) "Contents hidden" else n.title, size = 14, weight = FontWeight.SemiBold)
+                    if (!n.hidden && n.text.isNotBlank()) Label(n.text, size = 13, color = LocalPal.current.sub, maxLines = 2)
                 }
             }
         }
@@ -884,11 +883,11 @@ private fun MediaCard(m: MediaInfo, onItem: (String, String?) -> Unit) {
     LaunchedEffect(m.playing) { while (m.playing) { tick = android.os.SystemClock.elapsedRealtime(); delay(1000) } }
     val pos = if (m.playing) (m.pos + ((tick - m.at) * m.speed).toLong()).coerceAtMost(if (m.dur > 0) m.dur else Long.MAX_VALUE) else m.pos
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.btn).padding(12.dp),
+        Modifier.fillMaxWidth().fireGlass(p.fire, RoundedCornerShape(18.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(p.line), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)).background(p.solid), contentAlignment = Alignment.Center) {
                 val art = m.art
                 if (art != null) Image(art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 else SvgIcon(QIcons.note, size = 24.dp, color = LocalPal.current.sub)
@@ -904,15 +903,13 @@ private fun MediaCard(m: MediaInfo, onItem: (String, String?) -> Unit) {
         }
         if (m.dur > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Label(clock(pos), size = 10, color = LocalPal.current.sub)
-            Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(50)).background(p.line)) {
-                Box(Modifier.fillMaxWidth((pos.toFloat() / m.dur).coerceIn(0.02f, 1f)).fillMaxHeight().background(p.text, RoundedCornerShape(50)))
-            }
+            FireBarTrack(pos.toFloat() / m.dur, p.fire, p.text.copy(alpha = 0.16f), Modifier.weight(1f), height = 4.dp)
             Label(clock(m.dur), size = 10, color = LocalPal.current.sub)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             HButton({ Notifs.previous() }, icon = QIcons.prev, size = 40.dp, onFocus = { onItem("media", null) })
             Box(Modifier.width(18.dp))
-            HButton({ Notifs.playPause() }, icon = if (m.playing) QIcons.pause else QIcons.play, kind = BtnKind.Primary, size = 46.dp, onFocus = { onItem("media", null) })
+            HButton({ Notifs.playPause() }, icon = if (m.playing) QIcons.pause else QIcons.play, kind = BtnKind.Page, size = 46.dp, onFocus = { onItem("media", null) })
             Box(Modifier.width(18.dp))
             HButton({ Notifs.next() }, icon = QIcons.next, size = 40.dp, onFocus = { onItem("media", null) })
         }
@@ -927,6 +924,6 @@ private fun LazyListScope.shortcutsTab(vm: AppViewModel, d: AppData, ctx: Contex
     item { QRow("Android settings", icon = QIcons.phone, chevron = true) { startIntent(ctx, Intent(android.provider.Settings.ACTION_SETTINGS)) } }
     if (d.settings.rootGranted) {
         item { QRow("Reboot", icon = QIcons.reboot, tag = "Root") { vm.dialog = Dlg.Confirm("Reboot the device?", "Apps you have open will close.", true) { vm.rootPower(true) } } }
-        item { QRow("Power off", icon = QIcons.power, danger = true) { vm.dialog = Dlg.Confirm("Power off the device?", "Apps you have open will close.", true) { vm.rootPower(false) } } }
+        item { QRow("Power off", icon = QIcons.power, tag = "Root") { vm.dialog = Dlg.Confirm("Power off the device?", "Apps you have open will close.", true) { vm.rootPower(false) } } }
     }
 }
