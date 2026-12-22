@@ -306,16 +306,18 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
             val made = remember(step) { app.hearth.home.Suite.find() }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 val later = last && empty && (made.isEmpty() || d.settings.romRoot.isBlank())
-                if (step == 0) CButton("Skip", { vm.endTour() }) else CButton(if (later) "Later" else "Back", { if (later) vm.endTour() else vm.tourGo(step - 1) })
-                when {
-                    step == 0 -> CButton("Start the tour", { vm.tourGo(1) }, Modifier.focusRequester(fr), page = true)
+                // two buttons that stay on every card and only change their words: one that goes away would lose the focus, and what the card marks would flash
+                CButton(if (step == 0) "Skip" else if (later) "Later" else "Back", { if (step == 0 || later) vm.endTour() else vm.tourGo(step - 1) })
+                val (word, go) = when {
+                    step == 0 -> "Start the tour" to { vm.tourGo(1) }
                     // the folder is there already: use it when none was chosen, else there is nothing left to do
-                    last && empty && made.isNotEmpty() && d.settings.romRoot.isBlank() -> CButton("Use the Hearth folder", { vm.endTour(); if (made.size == 1) vm.useSuite(made[0].dir) else vm.dialog = Dlg.TwoFolders }, Modifier.focusRequester(fr), page = true)
-                    last && empty && made.isNotEmpty() -> CButton("Done", { vm.endTour() }, Modifier.focusRequester(fr), page = true)
-                    last && empty -> CButton("Create folders", { vm.endTour(); vm.dialog = Dlg.CreateFolder }, Modifier.focusRequester(fr), page = true)
-                    last -> CButton("Start playing", { vm.endTour() }, Modifier.focusRequester(fr), page = true)
-                    else -> CButton("Next", { vm.tourGo(step + 1) }, Modifier.focusRequester(fr), page = true)
+                    last && empty && made.isNotEmpty() && d.settings.romRoot.isBlank() -> "Use the Hearth folder" to { vm.endTour(); if (made.size == 1) vm.useSuite(made[0].dir) else vm.dialog = Dlg.TwoFolders }
+                    last && empty && made.isNotEmpty() -> "Done" to { vm.endTour() }
+                    last && empty -> "Create folders" to { vm.endTour(); vm.dialog = Dlg.CreateFolder }
+                    last -> "Start playing" to { vm.endTour() }
+                    else -> "Next" to { vm.tourGo(step + 1) }
                 }
+                CButton(word, go, Modifier.focusRequester(fr), page = true)
             }
         }
     }
@@ -407,9 +409,8 @@ fun QamTourOverlay(vm: AppViewModel, cardMod: Modifier) {
             }
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                if (step == 0) CButton("Skip", { vm.endQamTour() }) else CButton("Back", { vm.qamTourGo(step - 1) })
-                if (last) CButton("Done", { vm.endQamTour() }, Modifier.focusRequester(fr), page = true)
-                else CButton("Next", { vm.qamTourGo(step + 1) }, Modifier.focusRequester(fr), page = true)
+                CButton(if (step == 0) "Skip" else "Back", { if (step == 0) vm.endQamTour() else vm.qamTourGo(step - 1) })
+                CButton(if (last) "Done" else "Next", { if (last) vm.endQamTour() else vm.qamTourGo(step + 1) }, Modifier.focusRequester(fr), page = true)
             }
         }
     }

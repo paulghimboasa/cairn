@@ -745,6 +745,19 @@ class FirelightShotsTest {
         org.junit.Assert.assertEquals("only the button had the focus", setOf(at), seen.toSet())
     })
 
+    /** From card to card of a tour the focus stays on the card's button; what the card marks never gets it. */
+    private fun tourKeeps(name: String, data: AppData, start: (AppViewModel) -> Unit, go: (AppViewModel, Int) -> Unit, steps: List<Int>) = real(name, data, then = { vm, _ ->
+        rule.runOnUiThread { start(vm) }; step(1000)
+        val button = app.hearth.home.ui.LastFocus.current
+        for (s in steps) {
+            rule.runOnUiThread { go(vm, s) }
+            repeat(40) { step(16); org.junit.Assert.assertSame("card $s: the focus stays on the button", button, app.hearth.home.ui.LastFocus.current) }
+        }
+        rule.mainClock.autoAdvance = true
+    })
+    @Test fun tourKeepsTheFocus() = tourKeeps("real_tour_steps", artLibrary(), { it.startTour() }, { vm, s -> vm.tourGo(s) }, listOf(1, 2, 3, 4, 3, 2, 1))
+    @Test fun qamTourKeepsTheFocus() = tourKeeps("real_tour_qam_steps", artLibrary(quick), { it.startQamTour() }, { vm, s -> vm.qamTourGo(s) }, listOf(1, 2, 3, 4, 3, 1, 0))
+
     /** From page to page in Settings the focus goes straight to the new page, never by way of the back arrow. */
     @Test fun settingsPagesKeepTheFocus() = real("real_settings_pages", library(), then = { vm, _ ->
         rule.runOnUiThread { vm.openSettingsPage(0) }; step(900)

@@ -243,7 +243,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun parkFocus() {
         focusParkOn = true
         runCatching { focusPark.requestFocus() }
-        if (!focusParked) focusParkOn = false // by touch nothing has the focus, so there is nothing to keep
+        // whether it worked is told a little later. By touch nothing has the focus, so there is nothing to keep: then it closes again
+        viewModelScope.launch { delay(600); if (!focusParked) focusParkOn = false }
     }
     /** Only then the unseen place can take the focus, so the D-pad never finds it. */
     var focusParkOn = false
