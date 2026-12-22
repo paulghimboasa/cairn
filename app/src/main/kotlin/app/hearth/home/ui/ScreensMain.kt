@@ -1152,7 +1152,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                 }
                 "import" -> {
                     Label("Bring something over? (optional)", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Favorites, covers and launch commands can come from another frontend, or you can restore a Hearth backup. Platforms are scanned first, so Hearth knows your games. You can do this later under Settings, Backup and import.", Modifier.padding(vertical = 8.dp), 16, 4)
+                    SubLabel("Favorites, covers and launch commands can come from another frontend, or you can restore a Hearth backup. Platforms are scanned first, so Hearth knows your games. You can do this later under Settings, Backup.", Modifier.padding(vertical = 8.dp), 16, 4)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         SettingRow("ES-DE", "Pick the ES-DE folder. Favorites and covers come over", null, Modifier.focusRequester(fr)) { vm.pickFolder?.invoke { vm.importedInSetup = true; vm.importFrom("esde", it) } }
                         SettingRow("Pegasus", "Pick the folder with metadata.pegasus.txt. Launch commands come over") { vm.pickFolder?.invoke { vm.importedInSetup = true; vm.importFrom("pegasus", it) } }
@@ -1170,7 +1170,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                 "art" -> {
                     val names = app.hearth.home.Scrapers.all.map { it.name }
                     Label("Where should artwork come from?", size = 26, weight = FontWeight.SemiBold)
-                    SubLabel("Libretro works without an account. The others need a free key. If the preferred source finds nothing, Hearth tries the next one. You can change this later under Settings, Artwork & Metadata.", Modifier.padding(vertical = 8.dp), 16, 4)
+                    SubLabel("Libretro works without an account. The others need a free key. If the preferred source finds nothing, Hearth tries the next one. You can change this later under Settings, Artwork.", Modifier.padding(vertical = 8.dp), 16, 4)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         DropRow(vm, "Preferred scraper", null, names, d.settings.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } }
                         app.hearth.home.ui.keyRows(vm, d.settings).forEach { r -> SettingRow(r.title, r.sub, r.state) { r.edit() } }
@@ -1223,9 +1223,9 @@ fun FirstRunScreen(vm: AppViewModel) {
                     Label("The fire is lit.", size = 28, weight = FontWeight.SemiBold)
                     SubLabel("Anything marked Later is in Settings whenever you want it.", Modifier.padding(vertical = 8.dp), 17, 2)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                        SettingRow("Files", if (vm.hasStorageAccess()) "All files access is allowed" else "Not allowed yet. Settings, Library", if (vm.hasStorageAccess()) "Done" else "Later") { setStep(steps.indexOf("files")) }
+                        SettingRow("Files", if (vm.hasStorageAccess()) "All files access is allowed" else "Not allowed yet. Settings, System", if (vm.hasStorageAccess()) "Done" else "Later") { setStep(steps.indexOf("files")) }
                         SettingRow("Games", if (gamesDone) "Roms folder found, " + d.systems.size + " platforms" else "No games found yet. Settings, Library", if (gamesDone) "Done" else "Later") { setStep(steps.indexOf("games")) }
-                        SettingRow("Import", if (vm.importedInSetup) "Brought over from another frontend or a backup" else "Skipped. Settings, Backup and import", if (vm.importedInSetup) "Done" else "Later") { setStep(steps.indexOf("import")) }
+                        SettingRow("Import", if (vm.importedInSetup) "Brought over from another frontend or a backup" else "Skipped. Settings, Backup", if (vm.importedInSetup) "Done" else "Later") { setStep(steps.indexOf("import")) }
                         SettingRow("Artwork", if (keyed) "Libretro and your own keys" else "Libretro only. Add SteamGridDB in Settings", if (keyed) "Done" else "Later") { setStep(steps.indexOf("art")) }
                     }
                     Spacer(Modifier.height(10.dp))

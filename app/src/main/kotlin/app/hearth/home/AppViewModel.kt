@@ -531,6 +531,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         say("Times played is back to zero")
     }
 
+    fun resetAllPlays() {
+        store.update { d -> d.copy(meta = d.meta.mapValues { (_, m) -> if (m.plays == 0) m else m.copy(plays = 0) }) }
+        say("Times played is back to zero for every game")
+    }
+
     fun setHidden(g: GameEntry, hidden: Boolean) { editMeta(g.id) { it.copy(hidden = hidden, hiddenAt = System.currentTimeMillis()) }; syncShared() }
 
     /**
@@ -813,7 +818,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun revokeRootButton() { set { it.copy(rootGranted = false) }; say("Switch button turned off") }
 
     fun openSwitcher() {
-        if (!data.value.settings.rootGranted) { say("Grant root first under Settings, Controls"); return }
+        if (!data.value.settings.rootGranted) { say("Grant root first under Settings, System"); return }
         open(Screen.Switcher)
         loadRunning()
     }
@@ -1043,7 +1048,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Release date, genre, developer, publisher and summary for every game of a system that has none yet. TheGamesDB first, then IGDB, then ScreenScraper, using the ones with a key. Returns how many were found, or -1 without any key. */
     private suspend fun detailsPass(systemId: String, quiet: Boolean, force: Boolean = false): Int {
         val sources = detailSources()
-        if (sources.isEmpty()) { if (!quiet) say("Game details need a key for TheGamesDB, IGDB or ScreenScraper. Enter one under Artwork & Metadata first."); return -1 }
+        if (sources.isEmpty()) { if (!quiet) say("Game details need a key for TheGamesDB, IGDB or ScreenScraper. Enter one in Settings, Artwork first."); return -1 }
         val list = data.value.games[systemId].orEmpty().filter { g -> val m = data.value.meta[g.id]; force || (m?.summary == null && m?.released == null) }.map { named(it) }
         if (list.isEmpty()) { if (!quiet) say("Every game already has its details"); return 0 }
         var done = 0
@@ -1077,7 +1082,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val sources = detailSources()
             val art = what != 1
             val details = what != 0
-            if (details && sources.isEmpty() && !art) { say("Game details need a key. Enter one under Artwork & Metadata first."); return@launch }
+            if (details && sources.isEmpty() && !art) { say("Game details need a key. Enter one in Settings, Artwork first."); return@launch }
             var covers = 0
             var infos = 0
             var total = 0
@@ -1136,7 +1141,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 for (s in data.value.systems.map { it.id }) {
                     val r = detailsPass(s, true)
-                    if (r < 0) { say("Game details need a key. Enter one under Artwork & Metadata first."); return@launch }
+                    if (r < 0) { say("Game details need a key. Enter one in Settings, Artwork first."); return@launch }
                     n += r
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { say("Stopped. Found details for " + counted(n, "game")); throw e }
@@ -1175,7 +1180,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 scrapeQueue.clear()
                 throw e
             }
-            say("Artwork done: " + counted(covers, "cover") + if (details > 0) ", details for " + counted(details, "game") else if (noKey) ". Add a key under Artwork & Metadata for game details" else "")
+            say("Artwork done: " + counted(covers, "cover") + if (details > 0) ", details for " + counted(details, "game") else if (noKey) ". Add a key in Settings, Artwork for game details" else "")
         }
         scrapeJob = job
         fetchJob = job
@@ -1447,7 +1452,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 else if (data.value.meta[g.id]?.hero == null) artOk = fetchArt(g)
                 if (mode != 0) {
                     val sources = detailSources()
-                    if (sources.isEmpty()) say("Game details need a key. Enter one under Artwork & Metadata first.")
+                    if (sources.isEmpty()) say("Game details need a key. Enter one in Settings, Artwork first.")
                     else {
                         val info = withContext(Dispatchers.IO) { lookUpDetails(named, sources) }
                         if (info != null) {

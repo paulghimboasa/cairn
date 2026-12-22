@@ -223,7 +223,7 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
                     DTitle("Welcome to Hearth")
                     SubLabel(
                         if (empty) "Your library is empty, so the games in this tour are samples. They are not real. Hearth starts your emulators and has no games of its own."
-                        else "Five short cards show the buttons that matter. You can see this tour again in Settings, Updates and info.",
+                        else "Five short cards show the buttons that matter. You can see this tour again in Settings, System.",
                         size = 15, maxLines = 6,
                     )
                 }
@@ -261,7 +261,7 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
                         )
                     } else {
                         DTitle("You are set")
-                        SubLabel("Settings has the rest. If a game does not start, Settings, Updates and info has Copy launch log, and the tour can be replayed there.", size = 15, maxLines = 6)
+                        SubLabel("Settings has the rest. If a game does not start, Settings, System has Copy launch log, and the tour can be replayed there.", size = 15, maxLines = 6)
                         if (BuildConfig.QAM) SubLabel("The Quick Access Menu has volume, Wi-Fi and running apps. Turn it on in Settings.", size = 15, maxLines = 3)
                     }
                 }

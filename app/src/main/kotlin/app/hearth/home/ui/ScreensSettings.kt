@@ -1,5 +1,28 @@
 package app.hearth.home.ui
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.focusGroup
+import app.hearth.home.ui.firelight.hearth.LocalItemFocused
+import app.hearth.home.ui.firelight.fireGlass
+import app.hearth.home.ui.firelight.FireTabs
+import app.hearth.home.ui.firelight.FireTab
+import app.hearth.home.ui.firelight.FireSpec
+import app.hearth.home.ui.firelight.FireIcons
+import app.hearth.home.ui.firelight.FireHintKey
+import app.hearth.home.ui.firelight.FireCardSpec
+import app.hearth.home.ui.firelight.FireCard
+import app.hearth.home.ui.firelight.FireAboutPanel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,100 +75,139 @@ import kotlin.math.roundToInt
 import app.hearth.home.ThemeMode
 import app.hearth.home.Updater
 
-private val groups = listOf(
-    "Look" to listOf("Appearance", "Layout"),
-    "Library" to listOf("Platforms", "Artwork & Metadata"),
-    "Device" to listOf("Emulators", "Controls"),
-    "Data" to listOf("Backup and import"),
-    "About" to listOf("Updates and info"),
-)
-private val pageNames: List<String> = groups.flatMap { it.second }
+/** The pages of Settings, in the order of their cards. */
+object SettingsPages {
+    const val LIBRARY = 0
+    const val ARTWORK = 1
+    const val EMULATORS = 2
+    const val LOOK = 3
+    const val VIEWS = 4
+    const val CONTROLS = 5
+    const val BACKUP = 6
+    const val SYSTEM = 7
+}
 
+private val settingsCards = listOf(
+    FireCardSpec(FireIcons.folder, "Library", "Platforms, folders, sorting"),
+    FireCardSpec(FireIcons.image, "Artwork", "Covers, details, keys"),
+    FireCardSpec(FireIcons.chip, "Emulators", "What starts your games"),
+    FireCardSpec(FireIcons.theme, "Look and sound", "Theme, accent, sounds"),
+    FireCardSpec(FireIcons.home, "Home and views", "Start screen, lists, icons"),
+    FireCardSpec(FireIcons.pad, "Controls", "Buttons, quick menu"),
+    FireCardSpec(FireIcons.restart, "Backup", "Save, restore, import"),
+    FireCardSpec(FireIcons.system, "System", "Updates, access, help"),
+)
+
+/** The cards first; A opens one, B goes back to them. L1 and R1 switch between the pages. */
 @Composable
 fun SettingsScreen(vm: AppViewModel) {
-    val p = LocalPal.current
-    val focus = LocalFocusManager.current
-    val fr = rememberAutoFocus()
-    val page = vm.settingsPage.coerceIn(0, pageNames.size - 1)
-
+    val page = vm.settingsPage.coerceIn(0, settingsCards.lastIndex)
     PadEffect(vm) {
         when (it) {
-            Pad.L1 -> vm.settingsPage = (page + pageNames.size - 1) % pageNames.size
-            Pad.R1 -> vm.settingsPage = (page + 1) % pageNames.size
+            Pad.L1, Pad.R1 -> {
+                // from the cards they open the page that was open last
+                if (vm.settingsDetail) vm.settingsPage = (page + (if (it == Pad.R1) 1 else settingsCards.size - 1)) % settingsCards.size
+                vm.settingsDetail = true
+            }
             else -> {}
         }
     }
+    if (vm.settingsDetail) SettingsDetail(vm, page) else SettingsHome(vm, page)
+}
 
-    val compact = LocalCompact.current
-    androidx.compose.runtime.LaunchedEffect(Unit) { vm.settingsDetail = false }
-    // When a setting changes, its row can be rebuilt and the focus falls back to the first entry of the page list. Without this guard that entry switched the page to Appearance.
-    val bodyLost = remember { LongArray(2) }
-
-    @Composable
-    fun NavList(mod: Modifier) {
-        LazyColumn(mod, contentPadding = PaddingValues(bottom = 12.dp)) {
-            var n = 0
-            groups.forEach { (g, items) ->
-                item { SectionTitle(g) }
-                items.forEach { name ->
-                    val idx = n++
-                    item {
-                        FocusBox(
-                            { vm.settingsPage = idx; if (compact) vm.settingsDetail = true else focus.moveFocus(FocusDirection.Right) },
-                            (if (idx == page) Modifier.focusRequester(fr) else Modifier).fillMaxWidth().heightIn(min = 48.dp),
-                            selected = !compact && idx == page,
-                            contentAlignment = Alignment.CenterStart,
-                            onFocus = {
-                                val now = System.currentTimeMillis()
-                                // a dialog (drop-down, slider...) that just closed hands the focus back: it must not switch the page
-                                if (idx != page && !compact && (now - bodyLost[0] < 400 || vm.dialog != null || now - vm.dialogClosedAt < 900)) {
-                                    // focus was pushed out of the page: take it back to the selected entry
-                                    bodyLost[0] = 0
-                                    runCatching { fr.requestFocus() }
-                                } else vm.settingsPage = idx
-                            },
-                        ) {
-                            Label(name, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), 17, if (!compact && idx == page) LocalPal.current.accent else LocalPal.current.text)
-                        }
-                    }
+@Composable
+private fun SettingsHome(vm: AppViewModel, page: Int) {
+    val p = LocalPal.current
+    val fr = rememberAutoFocus()
+    Frame("Settings", listOf("A" to "Open", "B" to "Back", "L1/R1" to "Page"), status = true, hasTrailing = false) {
+        LazyVerticalGrid(
+            GridCells.Fixed(if (LocalScreenSize.current.width >= 800.dp) 3 else 2), Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
+            horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
+        ) {
+            itemsIndexed(settingsCards) { i, c ->
+                val card = if (i == SettingsPages.SYSTEM && vm.update?.newer == true) c.copy(badge = "Update") else c
+                FocusBox({ vm.settingsPage = i; vm.settingsDetail = true }, (if (i == page) Modifier.focusRequester(fr) else Modifier).fillMaxWidth().height(138.dp), plain = true) {
+                    FireCard(card, p.fire, LocalItemFocused.current, Modifier.fillMaxSize(), LocalAnim.current)
                 }
             }
         }
     }
+}
 
-    @Composable
-    fun PageBody() {
-        Box(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(p.surface.copy(alpha = 0.5f))
-                .onFocusChanged { st ->
-                    if (st.hasFocus) bodyLost[1] = 1L
-                    else if (bodyLost[1] == 1L) { bodyLost[1] = 0L; bodyLost[0] = System.currentTimeMillis() }
-                },
-        ) {
-            when (page) {
-                0 -> AppearancePage(vm)
-                1 -> LayoutPage(vm)
-                2 -> PlatformsPage(vm)
-                3 -> ArtworkPage(vm)
-                4 -> EmulatorsPage(vm)
-                5 -> ControlsPage(vm)
-                6 -> BackupPage(vm)
-                else -> AboutPage(vm)
-            }
+@Composable
+private fun SettingsDetail(vm: AppViewModel, page: Int) {
+    val p = LocalPal.current
+    val d by vm.data.collectAsState()
+    val screen = LocalScreenSize.current
+    val wide = screen.width >= 800.dp
+    // a page opens with the focus on its first row
+    val fr = rememberAutoFocus(page)
+    var about by remember(page) { mutableStateOf<Pair<String, String?>?>(null) }
+
+    // When a setting changes, its row can be built anew, and the focus with it is gone: Android then puts it on the first thing of the
+    // screen. Within a moment after a change the focus is taken back to the row that had it, or else to the first one.
+    val changedAt = remember { LongArray(1) }
+    var inside by remember { mutableStateOf(false) }
+    val row = remember { arrayOfNulls<FocusRequester>(1) }
+    LaunchedEffect(d.settings) { changedAt[0] = System.currentTimeMillis() }
+    LaunchedEffect(inside) {
+        if (!inside && row[0] != null) {
+            val before = row[0]
+            delay(40)
+            if (vm.dialog == null && System.currentTimeMillis() - changedAt[0] < 500 && !runCatching { before?.requestFocus() }.isSuccess) runCatching { fr.requestFocus() }
         }
     }
 
-    val title = if (compact && vm.settingsDetail) pageNames[page] else "Settings"
-    Frame(title, listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page")) {
-        if (compact) {
-            // narrow screen: the page list first, then the chosen page on its own
-            Box(Modifier.fillMaxSize().padding(horizontal = sidePad())) {
-                if (vm.settingsDetail) PageBody() else NavList(Modifier.fillMaxSize())
+    Frame(
+        "Settings", listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page"), status = true, hasTrailing = false,
+        headerCenter = {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Label(settingsCards[page].title, size = 30, weight = FontWeight.SemiBold)
+                if (wide) SubLabel("Settings", Modifier.padding(bottom = 5.dp), size = 15, maxLines = 1)
             }
-        } else {
-            Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                NavList(Modifier.width(230.dp).fillMaxHeight())
-                Box(Modifier.weight(1f).fillMaxHeight()) { PageBody() }
+        },
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            // the pages as tabs: L1 and R1 switch them, a finger taps them. The D-pad stays in the rows
+            val scroll = rememberScrollState()
+            LaunchedEffect(page, scroll.maxValue) { if (scroll.maxValue in 1 until Int.MAX_VALUE) scroll.animateScrollTo(scroll.maxValue * page / settingsCards.lastIndex) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (LocalController.current) FireHintKey("L1", p.fire, dim = true, size = FireSpec.HINT_KEY_COMPACT)
+                Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(scroll)) {
+                    FireTabs(settingsCards.map { FireTab(it.title) }, page, p.fire, focused = false, keys = false, animate = LocalAnim.current, tabModifier = { i ->
+                        Modifier.pointerInput(i) { detectTapGestures { vm.settingsPage = i } }
+                    })
+                }
+                if (LocalController.current) FireHintKey("R1", p.fire, dim = true, size = FireSpec.HINT_KEY_COMPACT)
+            }
+            Row(Modifier.weight(1f).fillMaxWidth().padding(start = sidePad(), end = sidePad(), top = 10.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().fireGlass(p.fire, shape).clip(shape)
+                        .onFocusChanged { if (it.hasFocus) row[0] = LastFocus.current; inside = it.hasFocus }
+                        .focusRequester(fr).focusGroup(),
+                ) {
+                    CompositionLocalProvider(LocalAbout provides { t, s -> row[0] = LastFocus.current; about = t to s }) {
+                        key(page) {
+                            when (page) {
+                                SettingsPages.LIBRARY -> LibraryPage(vm)
+                                SettingsPages.ARTWORK -> ArtworkPage(vm)
+                                SettingsPages.EMULATORS -> EmulatorsPage(vm)
+                                SettingsPages.LOOK -> LookPage(vm)
+                                SettingsPages.VIEWS -> ViewsPage(vm)
+                                SettingsPages.CONTROLS -> ControlsPage(vm)
+                                SettingsPages.BACKUP -> BackupPage(vm)
+                                else -> SystemPage(vm)
+                            }
+                        }
+                    }
+                }
+                // what the focused row does, in full: the line under a setting is cut after two lines
+                if (wide) {
+                    val a = about
+                    FireAboutPanel(a?.first ?: settingsCards[page].title, a?.second ?: settingsCards[page].sub, p.fire, Modifier.width(244.dp))
+                }
             }
         }
     }
@@ -154,8 +216,8 @@ fun SettingsScreen(vm: AppViewModel) {
 /** A note that the controller can stop on, so a long text at the end of a page can always be scrolled into view and read. */
 @Composable
 private fun Note(text: String) {
-    FocusBox({}, Modifier.fillMaxWidth().padding(horizontal = 4.dp), RoundedCornerShape(12.dp), background = null) {
-        SubLabel(text, Modifier.padding(horizontal = 10.dp, vertical = 8.dp), 14, 5)
+    FocusBox({}, Modifier.fillMaxWidth()) {
+        SubLabel(text, Modifier.padding(horizontal = 16.dp, vertical = 9.dp), 14, 6)
     }
 }
 
@@ -163,7 +225,7 @@ private fun Note(text: String) {
 @Composable
 private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     // the list fades out at its top and bottom edge, so rows do not end in a hard cut. A focused row is scrolled in past the fade.
-    val fade = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.toPx() }
+    val fade = with(androidx.compose.ui.platform.LocalDensity.current) { 26.dp.toPx() }
     val spec = remember(fade) {
         object : androidx.compose.foundation.gestures.BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
@@ -183,11 +245,11 @@ private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> U
             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
-                val f = 28.dp.toPx().coerceAtMost(size.height / 4)
+                val f = 18.dp.toPx().coerceAtMost(size.height / 4)
                 drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, f), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                 drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - f, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             },
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp), content = content,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), content = content,
     )
     }
 }
@@ -196,46 +258,98 @@ private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> U
 
 
 @Composable
-private fun LayoutPage(vm: AppViewModel) {
+private fun ViewsPage(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val s = d.settings
     val view = listOf("List", "Grid")
+    val ctxIcons = androidx.compose.ui.platform.LocalContext.current
+    val packs = remember { app.hearth.home.IconPacks.installed(ctxIcons) }
     Page {
+        item { SectionTitle("Home") }
+        item {
+            DropRow(vm, "Start screen", "B switches between the two screens. The Library shows the last platform you started a game from, or the top platform after Hearth was closed", listOf("Systems", "Library"), s.startScreen.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(startScreen = i) } }
+        }
+        item { ToggleRow("Return to the last game", "Pressing Home takes you back to the game you played last. Everywhere else the list keeps the game you had selected", s.returnToGame) { v -> vm.set { x -> x.copy(returnToGame = v) } } }
+        item { SettingRow("Home app", if (vm.isHome()) "Hearth is your home app" else "Make Hearth start when you press Home", "Open") { vm.openHomeSettings() } }
+        item { ToggleRow("Show Favorites", "The Favorites entry on the platform chooser. Your favorites are kept when it is hidden", s.showFavorites) { v -> vm.set { x -> x.copy(showFavorites = v) } } }
+        item { ToggleRow("Show Recent", "The Recent entry on the platform chooser", s.showRecent) { v -> vm.set { x -> x.copy(showRecent = v) } } }
         item { SectionTitle("Views") }
+        item {
+            DropRow(vm, "Game screen style", "Classic shows lists, grids and cards. Showcase shows a large background picture and a row of covers. Showcase looks best with a SteamGridDB key", listOf("Classic", "Showcase"), s.gameStyle.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(gameStyle = i) } }
+        }
+        if (s.gameStyle == 1) item { ToggleRow("Open game page first", "A on a game opens its page. Turn off to start the game directly. Hold A for the game menu. Classic always starts the game", s.gamePageFirst) { v -> vm.set { x -> x.copy(gamePageFirst = v) } } }
         item { ChoiceRow("Platforms", null, view, if (s.platformGrid) 1 else 0) { i -> vm.set { x -> x.copy(platformGrid = i == 1) } } }
         item {
             ChoiceRow("Games", "The button in the bottom bar switches between them", listOf("List", "Grid", "Cards"), if (s.gameCards) 2 else if (s.gameGrid) 1 else 0) { i ->
                 vm.set { x -> x.copy(gameGrid = i == 1, gameCards = i == 2) }
             }
         }
-        item { ChoiceRow("Apps", null, view, if (s.appsGrid) 1 else 0) { i -> vm.set { x -> x.copy(appsGrid = i == 1) } } }
-        item {
-            DropRow(vm, "Game screen style", "Classic shows lists, grids and cards. Showcase shows a large background picture and a row of covers. Showcase looks best with a SteamGridDB key", listOf("Classic", "Showcase"), s.gameStyle.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(gameStyle = i) } }
-        }
-        if (s.gameStyle == 1) {
-            item { SectionTitle("Showcase") }
-            item { ToggleRow("Open game page first", "A on a game opens its page. Turn off to start the game directly. Hold A for the game menu. Classic always starts the game", s.gamePageFirst) { v -> vm.set { x -> x.copy(gamePageFirst = v) } } }
-        }
-        item { SectionTitle("Size and order") }
-        item { ChoiceRow("Sort games by", null, listOf("Name", "Last played", "Most played"), s.sort) { i -> vm.set { x -> x.copy(sort = i) } } }
-        item { ToggleRow("Clean up game names", "Hides tags such as (USA) and [!]", s.cleanNames) { v -> vm.set { x -> x.copy(cleanNames = v) }; vm.rescan() } }
-        item { SectionTitle("Platform list") }
-        item { ToggleRow("Show Favorites", "The Favorites entry on the platform chooser. Your favorites are kept when it is hidden", s.showFavorites) { v -> vm.set { x -> x.copy(showFavorites = v) } } }
-        item { ToggleRow("Show Recent", "The Recent entry on the platform chooser", s.showRecent) { v -> vm.set { x -> x.copy(showRecent = v) } } }
-        item { SettingRow("Order of platforms", "Also the order of L1 and R1 in a platform", "Change") { vm.reorderMode = true; vm.showPlatforms() } }
         item {
             val shapes = listOf("2:3", "3:4", "1:1", "16:9")
             DropRow(vm, "Favorites and Recent cover shape", "One shape for the grid and card views of these lists. The list view keeps each platform's own shape", shapes, shapes.indexOf(s.favCoverShape).coerceAtLeast(0)) { i -> vm.set { x -> x.copy(favCoverShape = shapes[i]) } }
         }
-        item { SectionTitle("Start and home") }
-        item {
-            DropRow(vm, "Start screen", "B switches between the two screens. The Library shows the last platform you started a game from, or the top platform after Hearth was closed", listOf("Systems", "Library"), s.startScreen.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(startScreen = i) } }
+        item { ChoiceRow("Apps", null, view, if (s.appsGrid) 1 else 0) { i -> vm.set { x -> x.copy(appsGrid = i == 1) } } }
+        item { SectionTitle("App icons") }
+        if (packs.isEmpty()) {
+            item { SettingRow("Icon pack", "No icon pack installed. Packs in the usual launcher format (Nova, ADW, Apex) work here", "None") { } }
+        } else {
+            val packNames = listOf("None (system icons)") + packs.map { it.label }
+            val cur = packs.indexOfFirst { it.pkg == s.iconPack } + 1
+            item {
+                DropRow(vm, "Icon pack", "Apps the pack does not cover keep their own icon", packNames, cur) { i ->
+                    vm.set { x -> x.copy(iconPack = if (i == 0) "" else packs[i - 1].pkg) }
+                }
+            }
         }
-        item { SettingRow("Home app", if (vm.isHome()) "Hearth is your home app" else "Make Hearth start when you press Home", "Open") { vm.openHomeSettings() } }
-        item { ToggleRow("Return to the last game", "Pressing Home takes you back to the game you played last. Everywhere else the list keeps the game you had selected", s.returnToGame) { v -> vm.set { x -> x.copy(returnToGame = v) } } }
-        item { SectionTitle("Motion") }
-        item { ToggleRow("Animations", "Short and simple. Turn off for instant changes", s.animations) { v -> vm.set { x -> x.copy(animations = v) } } }
-        item { SectionTitle("Sound") }
+        item { ToggleRow("Darken light icons", "In the light theme, icons that are white outlines are drawn dark so they stay visible", s.darkenIcons) { v -> vm.set { x -> x.copy(darkenIcons = v) } } }
+    }
+}
+
+
+@Composable
+private fun LookPage(vm: AppViewModel) {
+    val d by vm.data.collectAsState()
+    val s = d.settings
+    val names = listOf("Light" to "Warm light background", "Dark" to "The default", "AMOLED" to "True black", "Follow system" to "Switches with Android")
+    val p = LocalPal.current
+    val classic = s.gameStyle == 0
+    Page {
+        item { SectionTitle("Theme") }
+        names.forEachIndexed { i, (t, sub) ->
+            item { SettingRow(t, sub, if (s.theme.ordinal == i) "Selected" else "☐") { vm.set { x -> x.copy(theme = ThemeMode.values()[i]) } } }
+        }
+        item { SectionTitle("Accent colour  ·  " + accentNames[s.accent.coerceIn(0, accentNames.size - 1)]) }
+        accentColors.chunked(6).forEachIndexed { r, row ->
+            item {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEachIndexed { c, color ->
+                        val i = r * 6 + c
+                        val about = LocalAbout.current
+                        FocusBox({ vm.set { x -> x.copy(accent = i) } }, Modifier, CircleShape, onFocus = { about?.invoke("Accent colour", "Tints the glow of focus, the embers and the main buttons. The warm room stays the same in every colour.") }) {
+                            Box(Modifier.padding(7.dp).size(38.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+                                if (s.accent == i) SvgIcon(FireIcons.check, size = 20.dp, color = p.onAccent, stroke = 3f)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // a custom background image exists only in the Classic design; Showcase draws each game's own background
+        item { SectionTitle("Background") }
+        if (classic) {
+            item {
+                SettingRow("Choose an image", if (s.bgImage == null) "Using the warm room of the theme" else "Custom image in use") {
+                    vm.pickImage?.invoke { uri -> vm.setBackground(uri) }
+                }
+            }
+            if (s.bgImage != null) item { SettingRow("Remove image") { vm.setBackground(null) } }
+        }
+        item {
+            SettingRow("Background blur", if (classic) "Softens your custom background image" else "Softens the Showcase backgrounds. The game page shows its picture sharp", if (s.bgBlur == 0) "Off" else s.bgBlur.toString()) {
+                vm.dialog = Dlg.Slider("Background blur", 0, 30, s.bgBlur, "") { v -> vm.set { x -> x.copy(bgBlur = v) } }
+            }
+        }
+        item { SectionTitle("Sound and feel") }
         item { ToggleRow("Interface sounds", "Soft ticks when you move, select or go back. They follow your system volume", s.uiSounds) { v -> vm.set { x -> x.copy(uiSounds = v) } } }
         item {
             DropRow(vm, "Sound style", "Ember wood: soft knocks with a faint crackle. Hearth glow: warm, rounded tones. Chime: airy bell tones", listOf("Ember wood (default)", "Hearth glow", "Chime"), s.uiSoundStyle.coerceIn(0, 2)) { i ->
@@ -244,73 +358,15 @@ private fun LayoutPage(vm: AppViewModel) {
                 Sounds.select()
             }
         }
-    }
-}
-
-
-@Composable
-private fun AppearancePage(vm: AppViewModel) {
-    val d by vm.data.collectAsState()
-    val names = listOf("Off white" to "Warm light background", "Dark grey" to "The default", "Black" to "True black for AMOLED screens", "Follow system" to "Switches with Android")
-    val p = LocalPal.current
-    val ctxIcons = androidx.compose.ui.platform.LocalContext.current
-    val packs = remember { app.hearth.home.IconPacks.installed(ctxIcons) }
-    Page {
-        item { SectionTitle("Theme") }
-        names.forEachIndexed { i, (t, s) ->
-            item { SettingRow(t, s, if (d.settings.theme.ordinal == i) "Selected" else null) { vm.set { x -> x.copy(theme = ThemeMode.values()[i]) } } }
-        }
-        item { SectionTitle("Accent colour") }
-        accentColors.chunked(5).forEachIndexed { r, row ->
-            item {
-                Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEachIndexed { c, color ->
-                        val i = r * 5 + c
-                        FocusBox({ vm.set { x -> x.copy(accent = i) } }, Modifier, CircleShape) {
-                            Box(Modifier.padding(6.dp).size(44.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-                                if (d.settings.accent == i) Label("✓", size = 20, color = p.onAccent, weight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        item { SubLabel(accentNames[d.settings.accent.coerceIn(0, accentNames.size - 1)], Modifier.padding(horizontal = 14.dp, vertical = 6.dp), 15) }
-        val classic = d.settings.gameStyle == 0
-        // a custom background image exists only in the Classic design; Showcase draws each game's own background
-        item { SectionTitle(if (classic) "Background image" else "Background") }
-        if (classic) {
-            item {
-                SettingRow("Choose an image", if (d.settings.bgImage == null) "Using the plain theme background" else "Custom image in use") {
-                    vm.pickImage?.invoke { uri -> vm.setBackground(uri) }
-                }
-            }
-            if (d.settings.bgImage != null) item { SettingRow("Remove image") { vm.setBackground(null) } }
-        }
-        item { SectionTitle("Apps list") }
-        if (packs.isEmpty()) {
-            item { SettingRow("Icon pack", "No icon pack installed. Packs in the usual launcher format (Nova, ADW, Apex) work here", "None") { } }
-        } else {
-            val packNames = listOf("None (system icons)") + packs.map { it.label }
-            val cur = packs.indexOfFirst { it.pkg == d.settings.iconPack } + 1
-            item {
-                DropRow(vm, "Icon pack", "Apps the pack does not cover keep their own icon", packNames, cur) { i ->
-                    vm.set { x -> x.copy(iconPack = if (i == 0) "" else packs[i - 1].pkg) }
-                }
-            }
-        }
-        item { ToggleRow("Darken light icons", "In the light theme, icons that are white outlines are drawn dark so they stay visible", d.settings.darkenIcons) { v -> vm.set { x -> x.copy(darkenIcons = v) } } }
-        item {
-            SettingRow("Background blur", if (classic) "Softens your custom background image" else "Softens the Showcase and game page backgrounds", if (d.settings.bgBlur == 0) "Off" else d.settings.bgBlur.toString()) {
-                vm.dialog = Dlg.Slider("Background blur", 0, 30, d.settings.bgBlur, "") { v -> vm.set { x -> x.copy(bgBlur = v) } }
-            }
-        }
+        item { ToggleRow("Vibration", null, s.haptics) { v -> vm.set { x -> x.copy(haptics = v) } } }
+        item { ToggleRow("Animations", "Short and simple. Turn off for instant changes", s.animations) { v -> vm.set { x -> x.copy(animations = v) } } }
     }
 }
 
 @Composable
-private fun PlatformsPage(vm: AppViewModel) {
+private fun LibraryPage(vm: AppViewModel) {
     val d by vm.data.collectAsState()
+    val s0 = d.settings
     Page {
         item { SectionTitle("Folders") }
         item {
@@ -331,7 +387,16 @@ private fun PlatformsPage(vm: AppViewModel) {
             }
         }
         item { SettingRow("Add a platform") { vm.dialog = Dlg.AddSystem } }
-        item { SectionTitle("Hidden games per platform") }
+        item { SettingRow("Order of platforms", "Also the order of L1 and R1 in a platform", "Change") { vm.reorderMode = true; vm.showPlatforms() } }
+        item { SectionTitle("Games") }
+        item { ChoiceRow("Sort games by", null, listOf("Name", "Last played", "Most played"), s0.sort) { i -> vm.set { x -> x.copy(sort = i) } } }
+        item { ToggleRow("Clean up game names", "Hides tags such as (USA) and [!]", s0.cleanNames) { v -> vm.set { x -> x.copy(cleanNames = v) }; vm.rescan() } }
+        if (d.meta.values.any { it.plays > 0 }) item {
+            SettingRow("Reset times played", "Sets the counter of every game back to zero") {
+                vm.dialog = Dlg.Confirm("Reset times played for every game?", "All games start again at zero. Recent, favorites and artwork stay as they are.", true) { vm.resetAllPlays() }
+            }
+        }
+        item { SectionTitle("Hidden games") }
         var any = false
         d.systems.forEach { sys ->
             val n = vm.gamesOf(sys.id, true).size
@@ -387,12 +452,12 @@ private fun ArtworkPage(vm: AppViewModel) {
         item { ToggleRow("Pick covers automatically", "Fill in missing covers without asking", s.autoCover) { v -> vm.set { x -> x.copy(autoCover = v) } } }
         item { SettingRow("Fetch artwork for all platforms", "Finds the covers and wide pictures that are missing") { vm.fetchAllArtwork() } }
         item { Note("Box art shape and \"Find missing covers\" are in each platform's settings.") }
-        item { SectionTitle("Metadata") }
+        item { SectionTitle("Details") }
         item { Note("Details come from TheGamesDB first, then IGDB, then ScreenScraper. Only sources with a key are used.") }
         item { ToggleRow("Fetch details for new games", "Release date, genre, developer, publisher and a short description", s.autoDetails) { v -> vm.set { x -> x.copy(autoDetails = v) } } }
         item { SettingRow("Fetch game details", "$ready of 3 sources ready", "Start") { vm.fetchAllDetails() } }
         item { SectionTitle("Maintenance") }
-        item { SettingRow("Replace Artwork & Metadata", "Fetch it again for the platforms you choose") { vm.dialog = Dlg.ReplaceOptions } }
+        item { SettingRow("Replace artwork and details", "Fetch it again for the platforms you choose") { vm.dialog = Dlg.ReplaceOptions } }
     }
 }
 
@@ -488,7 +553,6 @@ private fun ControlsPage(vm: AppViewModel) {
         item { SettingRow("Learn the confirm button", "Press the button that should confirm and Hearth sets the layout", "Start") { vm.askConfirmButton() } }
         if (BuildConfig.QAM) item { ToggleRow("Quick Access Menu", "Select opens it. On touch, swipe in from the middle of the right edge. Works inside Hearth", s.qam) { v -> vm.set { x -> x.copy(qam = v) } } }
         if (BuildConfig.QAM && s.qam) item { SettingRow("Replay the menu tour", "Five cards about the Quick Access Menu") { vm.startQamTour() } }
-        item { ToggleRow("Vibration", null, s.haptics) { v -> vm.set { x -> x.copy(haptics = v) } } }
         item {
             SettingRow("Button help", "What every button does") {
                 vm.dialog = Dlg.Info(
@@ -497,25 +561,13 @@ private fun ControlsPage(vm: AppViewModel) {
                 )
             }
         }
-        item { SectionTitle("System") }
-        item { SettingRow("All files access", "Needed to read your ROM folders", if (vm.hasStorageAccess()) "Allowed" else "Not allowed") { vm.requestStorageAccess() } }
-        item {
-            SettingRow(
-                "Root access", "Optional. Adds a Switch button that lists running apps and closes them. Hearth only asks when you press this",
-                if (!vm.rootAvailable) "No root found" else if (s.rootGranted) "Granted" else "Not granted",
-            ) {
-                if (!vm.rootAvailable) vm.say("This device has no su binary")
-                else if (s.rootGranted) vm.dialog = Dlg.Confirm("Turn the Switch button off?", "The button disappears. You can grant root again here at any time.", danger = false) { vm.revokeRootButton() }
-                else vm.requestRoot()
-            }
-        }
     }
 }
 
 
 
 @Composable
-private fun AboutPage(vm: AppViewModel) {
+private fun SystemPage(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val s = d.settings
     val u = vm.update
@@ -528,6 +580,18 @@ private fun AboutPage(vm: AppViewModel) {
         item {
             SettingRow("GitHub repository", "owner/name that publishes releases", Updater.repo(s)) {
                 vm.dialog = Dlg.Text("GitHub repository", Updater.repo(s)) { v -> vm.set { x -> x.copy(repo = v.trim()) } }
+            }
+        }
+        item { SectionTitle("Access") }
+        item { SettingRow("All files access", "Needed to read your ROM folders", if (vm.hasStorageAccess()) "Allowed" else "Not allowed") { vm.requestStorageAccess() } }
+        item {
+            SettingRow(
+                "Root access", "Optional. Adds a Switch button that lists running apps and closes them. Hearth only asks when you press this",
+                if (!vm.rootAvailable) "No root found" else if (s.rootGranted) "Granted" else "Not granted",
+            ) {
+                if (!vm.rootAvailable) vm.say("This device has no su binary")
+                else if (s.rootGranted) vm.dialog = Dlg.Confirm("Turn the Switch button off?", "The button disappears. You can grant root again here at any time.", danger = false) { vm.revokeRootButton() }
+                else vm.requestRoot()
             }
         }
         item { SectionTitle("Help") }
