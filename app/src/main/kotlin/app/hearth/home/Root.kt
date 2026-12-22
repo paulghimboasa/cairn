@@ -53,6 +53,9 @@ object Root {
     /** Wi-Fi and Bluetooth, fixed commands only. */
     fun setWifi(on: Boolean): Boolean = run(if (on) "svc wifi enable" else "svc wifi disable", 15)?.code == 0
     fun setBluetooth(on: Boolean): Boolean = run(if (on) "svc bluetooth enable" else "svc bluetooth disable", 15)?.code == 0
+    /** The name of the connected Wi-Fi network, and the devices connected over Bluetooth that send input. Fixed commands, only read. */
+    fun wifiName(): String? = run("cmd wifi status", 10)?.let { RadioNames.wifi(it.text) }
+    fun bluetoothInputs(): List<String> = run("cat /proc/bus/input/devices", 10)?.let { RadioNames.inputs(it.text) }.orEmpty()
     fun setVolume(level: Int): Boolean = run("cmd media_session volume --stream 3 --set ${level.coerceIn(0, 100)}", 10)?.code == 0
     fun reboot(): Boolean = run("svc power reboot || reboot", 10)?.code == 0
     fun powerOff(): Boolean = run("svc power shutdown || reboot -p", 10)?.code == 0

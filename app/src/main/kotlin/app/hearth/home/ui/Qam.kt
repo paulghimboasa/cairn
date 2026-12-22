@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.RadioNames
 import app.hearth.home.ui.firelight.FireIcons
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
@@ -617,32 +618,45 @@ private fun WifiTile(vm: AppViewModel, root: Boolean, modifier: Modifier) {
             delay(1000)
         }
     }
-    val sub = if (!root) "Opens the panel" else if (!on) "Off" else if (linked) "Connected" else "On"
+    // with root the network's name. Asked for once per connection and not every second, because Magisk may show a note for each request
+    var name by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(root, on, linked) {
+        name = null
+        if (root && on && linked) name = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Root.wifiName() }
+    }
+    val sub = if (!on) "Off" else if (linked) name ?: "Connected" else "On"
     Tile("Wi-Fi", sub, on, QIcons.wifi, modifier) {
         if (root) { on = !on; vm.rootToggle("wifi", on) } else startIntent(ctx, Intent(android.provider.Settings.Panel.ACTION_WIFI))
     }
 }
 
-/** Game controllers that are plugged in or paired, not counting virtual ones. */
-private fun controllerCount(): Int = android.view.InputDevice.getDeviceIds().count { id ->
-    val dev = android.view.InputDevice.getDevice(id)
-    dev != null && !dev.isVirtual && (dev.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
-}
+/** Names of the headphones and speakers that play over Bluetooth now. Android tells these without a permission. */
+private fun bluetoothSpeakers(ctx: Context): List<String> = runCatching {
+    ctx.getSystemService(android.media.AudioManager::class.java).getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+        .filter { it.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER }
+        .map { it.productName?.toString().orEmpty() }
+}.getOrDefault(emptyList())
 
 @Composable
 private fun BluetoothTile(vm: AppViewModel, root: Boolean, modifier: Modifier) {
     val ctx = LocalContext.current
     val bt = remember { ctx.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter }
     var on by remember { mutableStateOf(false) }
-    var pads by remember { mutableIntStateOf(0) }
+    // changes when something connects or disconnects: the names are only asked for again then
+    var around by remember { mutableStateOf<List<Any>>(emptyList()) }
     LaunchedEffect(Unit) {
         while (true) {
             on = runCatching { bt?.isEnabled == true }.getOrDefault(false)
-            pads = runCatching { controllerCount() }.getOrDefault(0)
+            around = listOf(android.view.InputDevice.getDeviceIds().toList(), bluetoothSpeakers(ctx))
             delay(1000)
         }
     }
-    val sub = if (!root) "Opens settings" else if (!on) "Off" else if (pads == 1) "1 controller" else if (pads > 1) "$pads controllers" else "On"
+    var names by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(root, on, around) {
+        names = if (!root || !on || around.isEmpty()) null
+        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { RadioNames.line(Root.bluetoothInputs() + bluetoothSpeakers(ctx)) }
+    }
+    val sub = if (!on) "Off" else names ?: "On"
     Tile("Bluetooth", sub, on, QIcons.bluetooth, modifier) {
         if (root) { on = !on; vm.rootToggle("bt", on) } else startIntent(ctx, Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
     }
