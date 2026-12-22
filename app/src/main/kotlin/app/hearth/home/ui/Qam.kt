@@ -391,7 +391,7 @@ private fun QamContent(
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
         LazyColumn(modifier.fillMaxWidth().fireBarFade(), contentPadding = PaddingValues(
             // beside the round tabs the same room on both sides: 18 from the handle, and 18 to the buttons (8 here, 10 in their bar)
-            start = if (LocalCompact.current) 18.dp else FireQuickSpec.CONTENT_START, end = if (LocalCompact.current) 12.dp else FireQuickSpec.ROOM - 10.dp, top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            start = if (LocalCompact.current) 18.dp else FireQuickSpec.CONTENT_START, end = if (LocalCompact.current) 18.dp else FireQuickSpec.ROOM - 10.dp, top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (tab) {
                 "quick" -> quickTab(vm, d, ctx)
                 "game" -> gameTab(vm, d, close)

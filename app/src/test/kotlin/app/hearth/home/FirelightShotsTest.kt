@@ -857,6 +857,37 @@ class FirelightShotsTest {
         org.junit.Assert.assertEquals(Screen.Games("gba"), vm.current)
     }
 
+    // ---- the window of pictures
+    private fun pictures(name: String, data: AppData = artLibrary { it.copy(controllerMode = 2) }, then: (AppViewModel, (Long) -> Unit) -> Unit = { _, _ -> }) = real(name, data, then = { vm, settle ->
+        // no network here: the list of the source is a set of drawn pictures
+        vm.testCandidates = { kind -> hues.take(7).mapIndexed { i, c -> CoverCandidate("file://$kind$i", if (kind == "cover") picture("k$i", 200, 300, hues[(i + 3) % 9]) else picture("w$i", 640, 360, hues[(i + 3) % 9]), "Test") } }
+        rule.runOnUiThread { vm.dialog = Dlg.Cover(vm.gameById("snes-2")!!) }; settle(900)
+        then(vm, settle)
+    })
+    /** A picture from before: it stands first, with the check mark. */
+    @Test fun realPictures() = pictures("real_pictures")
+    @Test fun realPicturesLight() = pictures("real_pictures_light", artLibrary { it.copy(controllerMode = 2, theme = ThemeMode.LIGHT) })
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhonePictures() = pictures("real_phone_pictures")
+    /** Choosing keeps the window open, moves the check mark, and the old file is there until the window closes. */
+    @Test fun choosingKeepsWindowOpen() = pictures("real_pictures_chosen") { vm, settle ->
+        val g = vm.gameById("snes-2")!!
+        val before = vm.data.value.meta["snes-2"]!!.cover!!
+        val fresh = picture("fresh", 200, 300, hues[5])
+        rule.runOnUiThread { vm.useArt(g, "cover", fresh, "file://cover2") }; settle(500)
+        org.junit.Assert.assertTrue("still open", vm.dialog is Dlg.Cover)
+        val m = vm.data.value.meta["snes-2"]!!
+        org.junit.Assert.assertEquals(fresh, m.cover)
+        org.junit.Assert.assertEquals(vm.artCode("file://cover2"), m.artFrom[java.io.File(fresh).name])
+        org.junit.Assert.assertTrue("the old one can be taken back", java.io.File(before).exists())
+        rule.runOnUiThread { vm.clearCover(g) }; settle(300)
+        org.junit.Assert.assertTrue("still open after Remove", vm.dialog is Dlg.Cover)
+        rule.runOnUiThread { vm.useArt(g, "cover", fresh) }; settle(300)
+        rule.runOnUiThread { vm.dialog = null }; settle(500)
+        org.junit.Assert.assertFalse("the old one is gone with the window", java.io.File(before).exists())
+        org.junit.Assert.assertTrue(java.io.File(fresh).exists())
+        rule.runOnUiThread { vm.dialog = Dlg.Cover(g) }; settle(900)
+    }
+
     @Test fun realMenu() = real("real_menu", library()) { vm -> vm.dialog = Dlg.Pick("Menu", listOf("Settings", "Change view", "Add platform"), -1, listOf(FireIcons.settings, FireIcons.apps, FireIcons.addPlatform), menu = true) {} }
     @Test fun realGameMenu() = real("real_game_menu", artLibrary { it.copy(gameGrid = true) }) { vm -> snes(vm); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ vm.dialog = Dlg.GameMenu(vm.gameById("snes-2")!!) }, 700) }
     @Test fun realPick() = real("real_pick", library()) { vm -> vm.dialog = Dlg.Pick("Sort games by", listOf("Name", "Last played", "Most played"), 1) {} }

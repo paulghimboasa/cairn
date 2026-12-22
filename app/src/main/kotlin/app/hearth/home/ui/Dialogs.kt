@@ -1,5 +1,7 @@
 package app.hearth.home.ui
 
+import java.io.File
+import app.hearth.home.ui.firelight.FirePictureTile
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.layout
@@ -826,7 +828,7 @@ private fun SetupSystemDialog(vm: AppViewModel, id: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CoverDialog(vm: AppViewModel, g: GameEntry) {
+private fun androidx.compose.foundation.layout.ColumnScope.CoverDialog(vm: AppViewModel, g: GameEntry) {
     val d by vm.data.collectAsState()
     val p = LocalPal.current
     val scrapers = Scrapers.all
@@ -836,7 +838,7 @@ private fun CoverDialog(vm: AppViewModel, g: GameEntry) {
     var results by remember { mutableStateOf<Map<Int, Result<List<CoverCandidate>>>>(emptyMap()) }
     var shown by remember(tab, kind) { mutableStateOf(10) }
     val fr = rememberAutoFocus()
-    val artKind = when (kind) { 1 -> "wide"; 3 -> "logo"; else -> "hero" }
+    val artKind = when (kind) { 0 -> "cover"; 1 -> "wide"; 3 -> "logo"; else -> "hero" }
     // the picture that was picked last gets the focus when more are loaded, so the controller keeps its place
     var focusIdx by remember(tab, kind) { mutableStateOf(-1) }
     val ratio = if (kind == 0) (vm.systemCfg(g.systemId)?.artRatio ?: "3:4") else "16:9"
@@ -844,69 +846,82 @@ private fun CoverDialog(vm: AppViewModel, g: GameEntry) {
 
     LaunchedEffect(key) {
         if (!results.containsKey(key)) {
-            val r = if (kind == 0) vm.fetchCovers(g, scrapers[tab]) else vm.fetchArtCandidates(g, scrapers[tab], artKind)
+            val r = vm.testCandidates?.let { Result.success(it(artKind)) } ?: if (kind == 0) vm.fetchCovers(g, scrapers[tab]) else vm.fetchArtCandidates(g, scrapers[tab], artKind)
             results = results + (key to r)
         }
     }
 
+    // the window stays open after a choice, so all four kinds can be set in one go
+    androidx.compose.runtime.DisposableEffect(g.id) { vm.openArtWindow(); onDispose { vm.closeArtWindow(g.id) } }
+    val m = d.meta[g.id]
+    fun fileOfKind(k: String) = vm.artPath(m, k)?.takeIf { File(it).exists() }
+    val current = fileOfKind(artKind)
+    val code = current?.let { m?.artFrom?.get(File(it).name) }
+    // the pictures this game had while the window is open: one that is not in the list of this source stands before it
+    val had = remember { androidx.compose.runtime.mutableStateMapOf<String, List<String>>() }
+    androidx.compose.runtime.LaunchedEffect(artKind, current) { if (current != null && current !in had[artKind].orEmpty()) had[artKind] = had[artKind].orEmpty() + current }
+
     DTitle("Pictures for " + g.title)
-    Segmented(listOf("Cover", "Wide capsule", "Background", "Logo"), kind, { kind = it }, focus = fr)
+    Segmented(listOf("Cover", "Wide capsule", "Background", "Logo"), kind, { kind = it }, focus = fr, lit = listOf("cover", "wide", "hero", "logo").map { fileOfKind(it) != null })
     Spacer(Modifier.height(6.dp))
     Segmented(scrapers.map { it.name }, tab, { tab = it })
-    Spacer(Modifier.height(8.dp))
-    val m = d.meta[g.id]
-    val hasCurrent = when (kind) { 0 -> vm.coverOf(g) != null; 1 -> m?.wide != null; 3 -> m?.logo != null; else -> m?.hero != null }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CButton("Upload my own", {
-            vm.dialog = null
-            vm.pickImage?.invoke { uri -> if (kind == 0) vm.setCoverFromUri(g, uri) else vm.setArtFromUri(g, uri, artKind) }
-        })
-        if (hasCurrent) CButton("Remove", { if (kind == 0) vm.clearCover(g) else vm.clearArt(g, artKind); vm.dialog = null })
-        CButton("Close", { vm.dialog = null })
-    }
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(4.dp))
     val r = results[key]
-    when {
-        r == null -> SubLabel("Searching " + scrapers[tab].name + "…", size = 16)
-        r.isFailure -> {
-            val msg = r.exceptionOrNull()?.message ?: "Something went wrong"
-            SubLabel(if (msg == "No API key") "Add your " + scrapers[tab].name + " API key in Settings, Artwork." else msg, size = 16, maxLines = 3)
-        }
-        else -> {
-            val all = r.getOrNull().orEmpty()
-            if (all.isEmpty()) {
-                SubLabel(if (kind == 0) "No covers found for this title." else "Nothing found here. SteamGridDB has the most wide pictures and logos.", size = 16)
-            } else {
-                val visible = all.take(shown)
-                val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-                // the new pictures start below the old ones, out of view: scroll to the first one so it is built and can take the focus
-                androidx.compose.runtime.LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx) } }
-                LazyVerticalGrid(
-                    GridCells.Adaptive(if (ratio == "16:9") 190.dp else 100.dp), Modifier.heightIn(max = dlgMax(260.dp)), state = gridState,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(FireSpec.EDGE),
-                    horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
-                ) {
-                    itemsIndexed(visible, key = { i, c -> i.toString() + c.url }) { i, c ->
-                        val itemFr = remember { FocusRequester() }
-                        if (i == focusIdx) androidx.compose.runtime.LaunchedEffect(focusIdx, shown) {
-                            kotlinx.coroutines.delay(60)
-                            if (runCatching { itemFr.requestFocus() }.isSuccess) focusIdx = -1
-                        }
-                        FocusBox({
-                            if (kind == 0) vm.setCoverFromUrl(g, c.url) else vm.setArtFromUrl(g, c.url, artKind)
-                            vm.dialog = null
-                        }, Modifier.focusRequester(itemFr), plain = true) {
-                            AsyncImage(
-                                model = c.thumb, contentDescription = "Picture " + (i + 1), contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop,
-                                modifier = Modifier.fillMaxWidth().aspectRatioFor(ratio).fireFocus(LocalItemFocused.current, FireFocusKind.Grow, 12.dp, p.fire, LocalAnim.current)
-                                    .clip(RoundedCornerShape(12.dp)).background(p.fire.text.copy(alpha = 0.08f)),
-                            )
-                        }
-                    }
-                    if (shown < all.size) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { CButton("Load more", { focusIdx = shown; shown += 10 }) }
-                }
+    val all = r?.getOrNull().orEmpty()
+    val message = when {
+        r == null -> "Searching " + scrapers[tab].name + "…"
+        r.isFailure -> (r.exceptionOrNull()?.message ?: "Something went wrong").let { if (it == "No API key") "Add your " + scrapers[tab].name + " API key in Settings, Artwork." else it }
+        all.isEmpty() -> if (kind == 0) "No covers found for this title." else "Nothing found here. SteamGridDB has the most wide pictures and logos."
+        else -> null
+    }
+    val codes = remember(all) { all.map { vm.artCode(it.url) } }
+    val own = had[artKind].orEmpty().filterIndexed { i, f ->
+        val c = m?.artFrom?.get(File(f).name)
+        // the first one, uploads and the one in use; what was tried in between is still in its own source
+        (c == null || c !in codes) && (i == 0 || c == null || f == current) && File(f).exists()
+    }
+    val visible = all.take(shown)
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    // the new pictures start below the old ones, out of view: scroll to the first one so it is built and can take the focus
+    androidx.compose.runtime.LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(own.size + focusIdx) } }
+    @Composable
+    fun Tile(model: Any, name: String, picked: Boolean, saving: Boolean, req: FocusRequester?, act: () -> Unit) {
+        FocusBox(act, if (req != null) Modifier.focusRequester(req) else Modifier, plain = true) {
+            FirePictureTile(p.fire, LocalItemFocused.current, picked, Modifier.fillMaxWidth().aspectRatioFor(ratio), if (saving) "Saving…" else null, animate = LocalAnim.current) {
+                AsyncImage(model = model, contentDescription = if (picked) "$name, in use" else name, contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
         }
+    }
+    LazyVerticalGrid(
+        GridCells.Adaptive(if (ratio == "16:9") 190.dp else 100.dp),
+        // as high as there is room; the buttons below always stay in view
+        Modifier.weight(1f, fill = false).heightIn(max = if (LocalCompact.current) 560.dp else 260.dp), state = gridState,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(FireSpec.EDGE),
+        horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
+    ) {
+        items(own.size, key = { own[it] }) { i ->
+            val f = own[i]
+            Tile(File(f), "Picture set before", f == current, false, null) { vm.savingArt = null; if (f != current) vm.useArt(g, artKind, f) }
+        }
+        itemsIndexed(visible, key = { i, c -> i.toString() + c.url }) { i, c ->
+            val itemFr = remember { FocusRequester() }
+            if (i == focusIdx) androidx.compose.runtime.LaunchedEffect(focusIdx, shown) {
+                kotlinx.coroutines.delay(60)
+                if (runCatching { itemFr.requestFocus() }.isSuccess) focusIdx = -1
+            }
+            val picked = code != null && codes.getOrNull(i) == code
+            Tile(c.thumb, "Picture " + (i + 1), picked, vm.savingArt == artKind to c.url, itemFr) { if (!picked) vm.chooseArt(g, artKind, c.url) else vm.savingArt = null }
+        }
+        if (message != null) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { SubLabel(message, size = 16, maxLines = 3) }
+        if (shown < all.size) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { CButton("Load more", { focusIdx = shown; shown += 10 }) }
+    }
+    Spacer(Modifier.height(4.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        CButton("Upload my own", { vm.pickImage?.invoke { uri -> if (kind == 0) vm.setCoverFromUri(g, uri) else vm.setArtFromUri(g, uri, artKind) } })
+        // it stays in its place without a picture, so the focus does not get lost
+        HButton({ vm.savingArt = null; if (kind == 0) vm.clearCover(g) else vm.clearArt(g, artKind) }, label = "Remove", size = 44.dp, enabled = current != null)
+        Spacer(Modifier.weight(1f))
+        CButton("Done", { vm.dialog = null }, primary = true)
     }
 }
 

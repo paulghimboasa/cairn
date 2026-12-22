@@ -45,7 +45,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireTour.kt` | `FireTourVeil` (dimmed layer with a hole 12 larger than the item) and `FireTourCard`. |
 | `FireBar.kt` | `FireBottomBar` (touch buttons at the left, hints at the right; on the warm band or, with `band = false`, straight on the background), `LocalFireBand`, `fireBarFade`, `fireSideFade`, `FireHints`, `FireHintItem`, `FireHintKey`. |
 | `FireHeader.kt` | `FireCameraStrip` and `FireCamera` (the strip beside the camera on a screen held upright), `fireCameraSides`, `Modifier.fireClearOfCamera` and `FIRE_CAMERA_GAP` (sideways), `FireHeader`, `FireBrand` (logo and serif title), `FireStatus` (clock and battery), `FireTabs`. |
-| `FireTiles.kt` | `FireTile`, `FireContinueTile`, `FireIconTile` (an icon or picture over a bar with the name) with `fireLightOutline`, `FireCover`, `FireMissingCover`. |
+| `FireTiles.kt` | `FireTile`, `FireContinueTile`, `FireIconTile` (an icon or picture over a bar with the name) with `fireLightOutline`, `FirePictureTile` (a picture to choose, with the check mark), `FireCover`, `FireMissingCover`. |
 | `FireCards.kt` | `FireCard`, `FireSettingsHome` (the first page of Settings), `FireSettingsBottomRow`. |
 | `FireQuick.kt` | `FireQuickPanel`, its movement (`FireQuickSlide`, `FireQuickMotion`, `fireQuickPlace`, `fireQuickPull`, `FireQuickGrip`), `FireQuickTabs`, `FireSliderCard`, `FireToggleTile`, `FireQuickRow`, `FireSwitch`, `FireStepper`, `FireBarTrack`. |
 | `FireField.kt` | `FireField` (search, address, find), `FireKeyGrid`, `FireSearchScreen`. |
@@ -363,6 +363,12 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
   on the main action, and on Cancel when the action deletes something, or when the text has to be read first (something
   from the internet). Dialogs are solid everywhere. No signs in a button's text (no check mark). A dialog without a main
   action has no button in the accent, and a button that deletes something on the side stays quiet.
+- **Choosing pictures** (Hearth's and Cauldron's "Pictures for …"): the window stays open after a choice, so cover, wide
+  capsule, background and logo are set in one go; only Done or B closes it. The picture in use has a check mark
+  (`FirePictureTile`), the focus is only the frame; "Saving…" lies over a new one until it is there. An ember behind each
+  kind is lit when it has a picture. A picture that is not in the list (uploaded, from another source, from before)
+  stands first. What was replaced is deleted only when the window closes, so a choice can be taken back. Upload and Remove
+  keep it open too. The buttons are below the pictures, Done on the accent.
 - **Pickers:** a dialog with list rows (`Dense` focus) and a lit ember on the current choice.
 - **Sliders:** Hearth's slider dialog (left and right change the value, tap or drag on touch).
 - **Text:** the shared keys (below). A field shows a 2 accent caret.

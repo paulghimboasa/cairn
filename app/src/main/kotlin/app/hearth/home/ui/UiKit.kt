@@ -446,13 +446,18 @@ fun DropRow(
 fun Segmented(
     options: List<String>, index: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier,
     focus: androidx.compose.ui.focus.FocusRequester? = null,
+    /** An ember behind each word: lit when there is something, a coal when not. Null: none. */
+    lit: List<Boolean>? = null,
 ) {
     val p = LocalPal.current
     Row(modifier.clip(RoundedCornerShape(50)).fireGlass(p.fire, RoundedCornerShape(50)).horizontalScroll(rememberScrollState()).padding(3.dp)) {
         options.forEachIndexed { i, o ->
             val m = if (i == index && focus != null) Modifier.focusRequester(focus) else Modifier
             FocusBox({ onChange(i) }, m.heightIn(min = 40.dp), RoundedCornerShape(50), background = if (i == index) p.fire.text.copy(alpha = 0.14f) else null) {
-                Label(o, Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), 15, weight = if (i == index) FontWeight.SemiBold else FontWeight.Medium)
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Label(o, size = 15, weight = if (i == index) FontWeight.SemiBold else FontWeight.Medium)
+                    if (lit != null) FireEmberDot(lit.getOrElse(i) { false }, p.fire, size = 7.dp)
+                }
             }
         }
     }

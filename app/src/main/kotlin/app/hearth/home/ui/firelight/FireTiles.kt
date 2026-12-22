@@ -1,5 +1,7 @@
 package app.hearth.home.ui.firelight
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
@@ -248,5 +250,37 @@ fun FireMissingCover(title: String, pal: FirePal, modifier: Modifier = Modifier,
         contentAlignment = Alignment.Center,
     ) {
         if (showTitle) BasicText(title, style = fireTitle(18.sp, pal.text, FontWeight.Medium), maxLines = 4, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * A picture to choose from (covers, backgrounds, logos). [picked] is the one in use: a check mark on the accent at the top
+ * right, apart from the focus, which is the frame around the tile. [note] lies over it for a moment ("Saving…"). Give it its
+ * size in [modifier]. The window it stands in stays open after a choice. Grow focus.
+ */
+@Composable
+fun FirePictureTile(
+    pal: FirePal,
+    focused: Boolean,
+    picked: Boolean,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+    radius: Dp = 12.dp,
+    animate: Boolean = true,
+    picture: @Composable BoxScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(radius)
+    Box(modifier.fireFocus(focused, FireFocusKind.Grow, radius, pal, animate)) {
+        Box(Modifier.fillMaxSize().clip(shape).background(pal.text.copy(alpha = 0.08f))) {
+            picture()
+            if (note != null) Box(Modifier.fillMaxSize().background(pal.solid.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
+                BasicText(note, style = fireText(FireType.SMALL, pal.text, FontWeight.SemiBold), maxLines = 1)
+            }
+        }
+        if (picked) Box(
+            // the ring in the window's own colour keeps it apart from a bright picture
+            Modifier.align(Alignment.TopEnd).padding(5.dp).size(30.dp).background(pal.solid, CircleShape).padding(3.dp).background(pal.accent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { FireIcon(FireIcons.check, pal.onAccent, size = 16.dp, stroke = 3f) }
     }
 }

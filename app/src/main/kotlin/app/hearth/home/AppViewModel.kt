@@ -1019,23 +1019,60 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             for (c in r.getOrNull().orEmpty().take(3)) {
                 val dest = newArtFile(g, "cover")
                 val ok = withContext(Dispatchers.IO) { runCatching { Net.download(c.url, dest) }.isSuccess }
-                if (ok) { replaceCover(g, dest); return Saved(s.name, null, true) }
+                if (ok) { replaceCover(g, dest, c.url); return Saved(s.name, null, true) }
                 dest.delete()
             }
         }
         return Saved(null, err, answered)
     }
 
-    fun setCoverFromUrl(g: GameEntry, url: String) {
+    /** Only for the picture tests, which have no network: the pictures a source offers. */
+    var testCandidates: ((String) -> List<CoverCandidate>)? = null
+    /** What is being saved in the window of pictures: the kind ("cover", "wide", "hero", "logo") and the address. */
+    var savingArt by mutableStateOf<Pair<String, String>?>(null)
+    /** True while the window of pictures is open: pictures that were replaced stay until it closes, so a choice can be taken back. */
+    private var artWindow = false
+    private val artOld = HashSet<String>()
+
+    fun openArtWindow() { artWindow = true }
+    fun closeArtWindow(id: String) {
+        artWindow = false
+        val m = data.value.meta[id]
+        val used = setOfNotNull(m?.cover, m?.hero, m?.logo, m?.wide)
+        (artOld - used).forEach { File(it).delete() }
+        artOld.clear()
+        val names = used.map { File(it).name }.toSet()
+        if (m != null && m.artFrom.keys.any { it !in names }) editMeta(id) { it.copy(artFrom = it.artFrom.filterKeys { n -> n in names }) }
+    }
+    private fun dropArt(path: String?) { if (path == null) return; if (artWindow) artOld += path else File(path).delete() }
+
+    /** A short code of a picture's address, without the login some sources put into it. */
+    fun artCode(url: String): String = java.security.MessageDigest.getInstance("SHA-1")
+        .digest(url.replace(Regex("([?&])(devid|devpassword|ssid|sspassword)=[^&]*"), "$1").toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+    private fun GameMeta.from(path: String?, url: String?): GameMeta =
+        if (path == null || url == null) this else copy(artFrom = artFrom + (File(path).name to artCode(url)))
+
+    fun artPath(m: GameMeta?, kind: String): String? = if (kind == "cover") m?.cover else artOf(m, kind)
+
+    /** A picture chosen in the window: it is saved while the window stays open. The last choice counts; when the download fails the old one stays. */
+    fun chooseArt(g: GameEntry, kind: String, url: String) {
+        val mine = kind to url
+        savingArt = mine
         viewModelScope.launch {
-            busy = "Saving cover"
-            val dest = newArtFile(g, "cover")
-            val ok = withContext(Dispatchers.IO) {
-                runCatching { Net.download(url, dest) }.isSuccess
-            }
-            busy = null
-            if (ok) { replaceCover(g, dest); editMeta(g.id) { it.copy(userPicked = true) } } else { dest.delete(); say("Could not download the cover") }
+            val dest = newArtFile(g, kind)
+            val ok = withContext(Dispatchers.IO) { runCatching { Net.download(url, dest) }.isSuccess }
+            if (savingArt !== mine) { dest.delete(); return@launch }
+            savingArt = null
+            if (!ok) { dest.delete(); say("Could not download the picture"); return@launch }
+            useArt(g, kind, dest.path, url)
         }
+    }
+
+    /** Makes the file at [path] the picture of [kind]. */
+    fun useArt(g: GameEntry, kind: String, path: String, url: String? = null) {
+        val old = artPath(data.value.meta[g.id], kind)
+        if (old != path) dropArt(old)
+        editMeta(g.id) { (if (kind == "cover") it.copy(cover = path, userPicked = true) else it.withArt(kind, path, true)).from(path, url) }
     }
 
     fun setCoverFromUri(g: GameEntry, uri: Uri) {
@@ -1045,7 +1082,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
             }.isSuccess
             withContext(Dispatchers.Main) {
-                if (ok) { replaceCover(g, dest); editMeta(g.id) { it.copy(userPicked = true) } } else { dest.delete(); say("Could not read that image") }
+                if (ok) useArt(g, "cover", dest.path) else { dest.delete(); say("Could not read that image") }
             }
         }
     }
@@ -1057,14 +1094,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun newArtFile(g: GameEntry, kind: String) = File(coversDir, g.id + "-" + kind + "-" + System.currentTimeMillis() + ".img")
 
     /** Makes [dest] the cover of the game and deletes the old file. */
-    private fun replaceCover(g: GameEntry, dest: File) {
+    private fun replaceCover(g: GameEntry, dest: File, url: String? = null) {
         val old = data.value.meta[g.id]?.cover
-        editMeta(g.id) { it.copy(cover = dest.path) }
+        editMeta(g.id) { it.copy(cover = dest.path, artFrom = if (old == null) it.artFrom else it.artFrom - File(old).name).from(dest.path, url) }
         if (old != null && old != dest.path) File(old).delete()
     }
 
     fun clearCover(g: GameEntry) {
-        coverOf(g)?.delete()
+        dropArt(coverOf(g)?.path)
         editMeta(g.id) { it.copy(cover = null) }
     }
 
@@ -1398,28 +1435,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val c = when (kind) { "wide" -> copy(wide = path); "logo" -> copy(logo = path); else -> copy(hero = path) }
         return if (picked) c.copy(artTried = true, userPicked = true) else c
     }
-    fun setArtFromUrl(g: GameEntry, url: String, kind: String) {
-        viewModelScope.launch {
-            busy = "Saving picture"
-            val m = data.value.meta[g.id]
-            val path = saveArt(url, g, kind, artOf(m, kind))
-            editMeta(g.id) { it.withArt(kind, path, true) }
-            busy = null
-        }
-    }
     fun setArtFromUri(g: GameEntry, uri: Uri, kind: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val dest = newArtFile(g, kind)
             val ok = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } } }.isSuccess
             withContext(Dispatchers.Main) {
                 if (!ok) { dest.delete(); say("Could not read that image"); return@withContext }
-                artOf(data.value.meta[g.id], kind)?.let { File(it).delete() }
-                editMeta(g.id) { it.withArt(kind, dest.path, true) }
+                useArt(g, kind, dest.path)
             }
         }
     }
     fun clearArt(g: GameEntry, kind: String) {
-        artOf(data.value.meta[g.id], kind)?.let { File(it).delete() }
+        dropArt(artOf(data.value.meta[g.id], kind))
         editMeta(g.id) { it.withArt(kind, null, false) }
     }
 
@@ -1475,7 +1502,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val hero = saveArt(art.hero, g, "hero", m?.hero)
         val logo = saveArt(art.logo, g, "logo", m?.logo)
         val wide = saveArt(art.wide, g, "wide", m?.wide)
-        editMeta(g.id) { it.copy(hero = hero, logo = logo, wide = wide, artTried = true) }
+        editMeta(g.id) {
+            // only what is new gets a new code; a download that failed leaves the old picture and its code
+            var n = it.copy(hero = hero, logo = logo, wide = wide, artTried = true)
+            if (hero != m?.hero) n = n.from(hero, art.hero)
+            if (logo != m?.logo) n = n.from(logo, art.logo)
+            if (wide != m?.wide) n = n.from(wide, art.wide)
+            n
+        }
         return !art.isEmpty()
     }
 
