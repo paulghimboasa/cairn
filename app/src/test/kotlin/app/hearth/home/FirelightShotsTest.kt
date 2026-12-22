@@ -207,7 +207,7 @@ class FirelightShotsTest {
     @Test fun partStart() = board("part_start", art = true) { pal ->
         Home(pal, -1)
         Box(Modifier.fillMaxSize().background(pal.scrim.copy(alpha = 0.35f))) {
-            FireMenuPanel("Menu", pal, Modifier.align(Alignment.CenterEnd).padding(vertical = 56.dp)) {
+            FireMenuPanel("Menu", pal, Modifier.align(Alignment.TopEnd).padding(vertical = 56.dp)) {
                 FireRow("Theme and look", pal, true, icon = FireIcons.theme)
                 FireRow("Settings", pal, false, icon = FireIcons.settings)
                 FireRow("Switch to Cauldron", pal, false, icon = FireIcons.home)
@@ -376,6 +376,27 @@ class FirelightShotsTest {
 
     @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun home43() = board("home_43", art = true) { pal ->
         FireHearthHome(pal, cont, tiles.take(7), 0, "16:48", 82, columns = 4, side = 16.dp, tileHeight = 130.dp)
+    }
+
+    // The strip beside the camera on a phone held upright: a camera in the middle, and one in the left corner
+    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun cameraMiddle() = board("camera_middle", art = true) { pal ->
+        androidx.compose.foundation.layout.Column {
+            Box(Modifier.fillMaxWidth()) {
+                FireCameraStrip("16:48", 82, pal, camera = FireCamera(342.dp, 378.dp), height = 36.dp)
+                Box(Modifier.align(Alignment.Center).size(26.dp).background(Color.Black, androidx.compose.foundation.shape.CircleShape))
+            }
+            FireHearthHome(pal, cont, tiles.take(6), 0, "16:48", 82, columns = 2, side = 16.dp, tileHeight = 120.dp, hints = listOf(FireHint("A", "Open"), FireHint("Y", "Search"), FireHint("Start", "Menu")))
+        }
+    }
+
+    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun cameraCorner() = board("camera_corner", art = true) { pal ->
+        androidx.compose.foundation.layout.Column {
+            Box(Modifier.fillMaxWidth()) {
+                FireCameraStrip("16:48", 82, pal, camera = FireCamera(14.dp, 50.dp), height = 36.dp)
+                Box(Modifier.align(Alignment.CenterStart).padding(start = 19.dp).size(26.dp).background(Color.Black, androidx.compose.foundation.shape.CircleShape))
+            }
+            FireHearthHome(pal, cont, tiles.take(6), 0, "16:48", 82, columns = 2, side = 16.dp, tileHeight = 120.dp, hints = listOf(FireHint("A", "Open"), FireHint("Y", "Search"), FireHint("Start", "Menu")))
+        }
     }
 
     @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun homeUpright() = board("home_upright", art = true) { pal ->
