@@ -453,7 +453,8 @@ class FirelightShotsTest {
         for (i in 1..100) { if (data == null || vm.isInstalled(sampleEmulator())) break; org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(50) }
         settle(1500)
         if (open != null) { rule.runOnUiThread { open(vm) }; settle(1000) }
-        settle(500)
+        // pictures load on another thread
+        repeat(6) { Thread.sleep(50); settle(200) }
         rule.onRoot().captureRoboImage("build/screens/$name.png")
     }
 
@@ -489,17 +490,43 @@ class FirelightShotsTest {
         )
     }
 
+    /** A plain drawn picture as a file: two rows of hills and a sun, in [c]. */
+    private fun picture(name: String, w: Int, h: Int, c: Long): String {
+        val dir = java.io.File(org.robolectric.RuntimeEnvironment.getApplication().filesDir, "art").apply { mkdirs() }
+        val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(b)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        fun shade(k: Float): Int { val a = c.toInt(); return android.graphics.Color.rgb(((a shr 16 and 255) * k).toInt().coerceAtMost(255), ((a shr 8 and 255) * k).toInt().coerceAtMost(255), ((a and 255) * k).toInt().coerceAtMost(255)) }
+        cv.drawColor(shade(0.7f))
+        paint.color = shade(1.7f); cv.drawCircle(w * 0.66f, h * 0.3f, minOf(w, h) * 0.2f, paint)
+        for ((k, y) in listOf(1.1f to 0.62f, 0.45f to 0.78f)) {
+            val p = android.graphics.Path().apply { moveTo(0f, h * y); for (i in 1..6) lineTo(w * i / 6f, h * (y + if (i % 2 == 0) 0.06f else -0.12f)); lineTo(w.toFloat(), h.toFloat()); lineTo(0f, h.toFloat()); close() }
+            paint.color = shade(k); cv.drawPath(p, paint)
+        }
+        val file = java.io.File(dir, "$name.png")
+        file.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return file.path
+    }
+
+    private val hues = listOf(0xFF4B2A5A, 0xFF2E4A3A, 0xFF8A4A2C, 0xFF2C3E5E, 0xFF5E2A3C, 0xFF4A4A26, 0xFF2A5056, 0xFF5A3A6A, 0xFF7A3550)
+
+    /** [library] with pictures: covers for the first nine SNES games, backgrounds for them too. */
+    private fun artLibrary(settings: (Settings) -> Settings = { it }): AppData = library(settings).let { d ->
+        d.copy(meta = d.meta + hues.indices.associate { i -> "snes-$i" to (d.meta["snes-$i"] ?: GameMeta()).copy(cover = picture("c$i", 200, 300, hues[i]), hero = picture("h$i", 640, 360, hues[i])) } +
+            ("snes-2" to d.meta["snes-2"]!!.copy(cover = picture("c2", 200, 300, hues[2]), hero = picture("h2", 640, 360, hues[2]), summary = "A boy, his bat and three friends set out to stop a star that fell on a quiet town.")))
+    }
+
     private fun sampleEmulator() = EmulatorDef(id = "sample", name = "Cauldron", packages = listOf(org.robolectric.RuntimeEnvironment.getApplication().packageName))
 
     @Test fun realStart() = real("real_start", null)
 
     private val snes: (AppViewModel) -> Unit = { vm -> vm.focusMemory["snes"] = "snes-2"; vm.open(Screen.Games("snes")) }
-    @Test fun realGames() = real("real_games", library(), snes)
-    @Test fun realGamesLight() = real("real_games_light", library { it.copy(theme = ThemeMode.LIGHT) }, snes)
-    @Test fun realGamesGrid() = real("real_games_grid", library { it.copy(gameGrid = true) }, snes)
-    @Test fun realGamesCards() = real("real_games_cards", library { it.copy(gameCards = true) }, snes)
-    @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realGames43() = real("real_games_43", library(), snes)
-    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realGamesUpright() = real("real_games_upright", library { it.copy(controllerMode = 2) }, snes)
+    @Test fun realGames() = real("real_games", artLibrary(), snes)
+    @Test fun realGamesLight() = real("real_games_light", artLibrary { it.copy(theme = ThemeMode.LIGHT) }, snes)
+    @Test fun realGamesGrid() = real("real_games_grid", artLibrary { it.copy(gameGrid = true) }, snes)
+    @Test fun realGamesCards() = real("real_games_cards", artLibrary { it.copy(gameCards = true) }, snes)
+    @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realGames43() = real("real_games_43", artLibrary(), snes)
+    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realGamesUpright() = real("real_games_upright", artLibrary { it.copy(controllerMode = 2) }, snes)
 
     @Test fun realHome() = real("real_home", library())
     @Test fun realHomeLight() = real("real_home_light", library { it.copy(theme = ThemeMode.LIGHT) })
@@ -507,4 +534,83 @@ class FirelightShotsTest {
     @Test fun realHomeList() = real("real_home_list", library { it.copy(platformGrid = false) })
     @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realHome43() = real("real_home_43", library())
     @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realHomeUpright() = real("real_home_upright", library { it.copy(controllerMode = 2) })
+
+    // ---- Showcase and the game page
+    private val show: (Settings) -> Settings = { it.copy(gameStyle = 1) }
+    @Test fun realShowcase() = real("real_showcase", artLibrary(show), snes)
+    @Test fun realShowcaseLight() = real("real_showcase_light", artLibrary { show(it).copy(theme = ThemeMode.LIGHT) }, snes)
+    @Test fun realShowcaseHome() = real("real_showcase_home", artLibrary(show))
+    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realShowcaseUpright() = real("real_showcase_upright", artLibrary { show(it).copy(controllerMode = 2) }, snes)
+    @Test fun realGamePage() = real("real_game_page", artLibrary(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
+    @Test fun realGamePageNoArt() = real("real_game_page_no_art", library(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
+
+    // ---- Apps, Running apps, Search, the editors
+    private val someApps = listOf("Calendar", "Camera", "Cauldron", "Chrome", "Clock", "Discord", "Ember", "Files", "Gallery", "Mail", "Maps", "Music", "Settings", "Wildfire").map { AppInfo(it, "sample." + it.lowercase()) }
+    @Test fun realApps() = real("real_apps", library()) { vm -> vm.apps = someApps; vm.open(Screen.Apps) }
+    @Test fun realAppsList() = real("real_apps_list", library { it.copy(appsGrid = false) }) { vm -> vm.apps = someApps; vm.open(Screen.Apps) }
+    private val someRunning = listOf(RunningApp("Cauldron", "sample.cauldron", 1, "2 min ago", "212 MB", null), RunningApp("Wildfire", "sample.wildfire", 2, "1 h ago", "340 MB", null), RunningApp("Discord", "sample.discord", 3, "3 h ago", "180 MB", null))
+    @Test fun realSwitcher() = real("real_switcher", library()) { vm -> vm.running = someRunning; vm.runningState = 2; vm.open(Screen.Switcher) }
+    @Test fun realSearch() = real("real_search", artLibrary()) { vm -> vm.open(Screen.Search); vm.query = "er" }
+    @Test fun realSearchEmpty() = real("real_search_empty", library()) { vm -> vm.open(Screen.Search) }
+    @Test fun realReorder() = real("real_reorder", library()) { vm -> vm.reorderMode = true }
+    @Test fun realPlatform() = real("real_platform", library()) { vm -> vm.open(Screen.SystemEdit("snes")) }
+    @Test fun realCommand() = real("real_command", library()) { vm -> vm.open(Screen.LaunchEdit("snes")) }
+    @Test fun realEmpty() = real("real_empty", library().copy(systems = emptyList(), games = emptyMap(), meta = emptyMap()))
+
+    // ---- the quick menu
+    private fun menu(name: String, tab: String, settings: (Settings) -> Settings = { it }, more: (AppViewModel) -> Unit = {}) = real(name, artLibrary(settings)) { vm -> snes(vm); more(vm); vm.qamTab = tab; vm.qam = true }
+    @Test fun realQamQuick() = menu("real_qam", "quick")
+    @Test fun realQamLight() = menu("real_qam_light", "quick", { it.copy(theme = ThemeMode.LIGHT) })
+    @Test fun realQamGame() = menu("real_qam_game", "game")
+    @Test fun realQamActivity() = menu("real_qam_activity", "activity")
+    @Test fun realQamShortcuts() = menu("real_qam_shortcuts", "shortcuts")
+    @Test fun realQamNotifications() {
+        val c = org.robolectric.RuntimeEnvironment.getApplication()
+        android.provider.Settings.Secure.putString(c.contentResolver, "enabled_notification_listeners", c.packageName + "/x")
+        val now = System.currentTimeMillis()
+        Notifs.connected = true
+        Notifs.items = listOf(
+            NItem("1", "sample.discord", "Discord", "Max", "Up for co-op tonight?", now - 5 * 60_000 - 5_000, false, null, true),
+            NItem("2", "sample.wildfire", "Wildfire", "Download finished", "Cauldron-0.4.0.apk", now - 12 * 60_000 - 5_000, false, null, true),
+        )
+        Notifs.media = MediaInfo("sample.music", "Music", "Lo-fi beats to rest to", "Chill Hop", null, false, 65_000, 180_000, 0, 1f)
+        try { menu("real_qam_notifications", "notifications") } finally { Notifs.items = emptyList(); Notifs.media = null; Notifs.connected = false }
+    }
+
+    // ---- dialogs and menus
+    @Test fun realMenu() = real("real_menu", library()) { vm -> vm.dialog = Dlg.Pick("Menu", listOf("Settings", "Change view", "Add platform"), -1, listOf(FireIcons.settings, FireIcons.apps, FireIcons.addPlatform), menu = true) {} }
+    @Test fun realGameMenu() = real("real_game_menu", artLibrary { it.copy(gameGrid = true) }) { vm -> snes(vm); android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ vm.dialog = Dlg.GameMenu(vm.gameById("snes-2")!!) }, 700) }
+    @Test fun realPick() = real("real_pick", library()) { vm -> vm.dialog = Dlg.Pick("Sort games by", listOf("Name", "Last played", "Most played"), 1) {} }
+    @Test fun realConfirm() = real("real_confirm", library()) { vm -> vm.dialog = Dlg.Confirm("Remove SNES?", "Hearth forgets this platform, its covers and favorites. Your files are not touched.") {} }
+    @Test fun realSlider() = real("real_slider", library()) { vm -> vm.dialog = Dlg.Slider("Background blur", 0, 30, 12, "") {} }
+    @Test fun realText() = real("real_text", library()) { vm -> vm.dialog = Dlg.Text("Name of the game", "EarthBound") {} }
+    @Test fun realAddPlatform() = real("real_add_platform", library()) { vm -> vm.dialog = Dlg.AddSystem }
+    @Test fun realMessage() = real("real_message", library()) { vm -> vm.busy = "Finding artwork 48 of 112"; vm.stoppable = true }
+    @Test fun realStarting() = real("real_starting", library()) { vm -> vm.launching = "Super Metroid" }
+
+    // ---- Settings
+    @Test fun realSettings() = real("real_settings", library()) { vm -> vm.open(Screen.Settings) }
+    @Test fun realSettingsLight() = real("real_settings_light", library { it.copy(theme = ThemeMode.LIGHT) }) { vm -> vm.open(Screen.Settings) }
+    @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realSettings43() = real("real_settings_43", library()) { vm -> vm.open(Screen.Settings) }
+    private fun page(name: String, n: Int) = real(name, library()) { vm -> vm.openSettingsPage(n) }
+    @Test fun realSetLibrary() = page("real_set_library", 0)
+    @Test fun realSetArtwork() = page("real_set_artwork", 1)
+    @Test fun realSetEmulators() = page("real_set_emulators", 2)
+    @Test fun realSetLook() = page("real_set_look", 3)
+    @Test fun realSetViews() = page("real_set_views", 4)
+    @Test fun realSetControls() = page("real_set_controls", 5)
+    @Test fun realSetBackup() = page("real_set_backup", 6)
+    @Test fun realSetSystem() = page("real_set_system", 7)
+    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realSetUpright() = real("real_set_upright", library { it.copy(controllerMode = 2) }) { vm -> vm.openSettingsPage(3) }
+
+    // ---- setup, splash, tours
+    private fun setupStep(name: String, n: Int) = real(name, AppData(settings = Settings(accent = 6, animations = false, uiSounds = false, autoUpdate = false, autoCover = false, weeklyBackup = false, ratioMigrated = true, firstRunStep = n)))
+    @Test fun realSetupGames() = setupStep("real_setup_games", 2)
+    @Test fun realSetupArt() = setupStep("real_setup_art", 4)
+    @Test fun realSetupLook() = setupStep("real_setup_look", 6)
+    @Test fun realSetupDone() = setupStep("real_setup_done", 7)
+    @Test fun realTourHome() = real("real_tour_home", library()) { vm -> vm.startTour(); vm.tourGo(1) }
+    @Test fun realTourMenu() = real("real_tour_menu", library()) { vm -> vm.startTour(); vm.tourGo(2) }
+    @Test fun realTourGame() = real("real_tour_game", artLibrary()) { vm -> vm.startTour(); vm.tourGo(3) }
+    @Test fun realTourQam() = real("real_tour_qam", artLibrary()) { vm -> snes(vm); vm.startQamTour(); vm.qamTourGo(1) }
 }

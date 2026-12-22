@@ -185,13 +185,6 @@ fun Label(
 fun SubLabel(text: String, modifier: Modifier = Modifier, size: Int = 14, maxLines: Int = 2) =
     Label(text, modifier, size, LocalPal.current.sub, maxLines = maxLines)
 
-/**
- * Firelight has no drop shadows: under glass a shadow shows as a dark smudge. Screens that still ask for one get nothing, until
- * they are moved to the kit's surfaces.
- */
-@Suppress("UNUSED_PARAMETER")
-fun Modifier.lift(elevation: Dp, shape: Shape): Modifier = this
-
 /** The focus target that was focused last, so closing a dialog can hand the focus back to the row that opened it. */
 object LastFocus {
     @Volatile var current: androidx.compose.ui.focus.FocusRequester? = null
