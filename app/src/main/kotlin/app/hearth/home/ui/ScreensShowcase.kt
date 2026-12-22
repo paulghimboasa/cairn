@@ -481,8 +481,16 @@ private fun ShowcasePortrait(
     val m = d.meta[g.id]
     val fav = m?.favorite == true
     val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = at) { games.size }
-    LaunchedEffect(pager.currentPage) { if (pager.currentPage != at) onAt(pager.currentPage) }
-    LaunchedEffect(at) { if (pager.currentPage != at) runCatching { pager.animateScrollToPage(at) } }
+    // On its way to another game the row passes the ones between. They must not count as selected: that used to stop the row halfway, on
+    // the wrong game. Only a finger's swipe selects what comes to the middle.
+    var jumping by remember { mutableStateOf(false) }
+    LaunchedEffect(pager.currentPage, jumping) { if (!jumping && pager.currentPage != at) onAt(pager.currentPage) }
+    LaunchedEffect(at) {
+        if (pager.currentPage != at) {
+            jumping = true
+            try { if (kotlin.math.abs(pager.currentPage - at) > 2) pager.scrollToPage(at) else pager.animateScrollToPage(at) } finally { jumping = false }
+        }
+    }
     val input = androidx.compose.ui.platform.LocalInputModeManager.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val anim = LocalAnim.current

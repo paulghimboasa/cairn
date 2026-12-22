@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -230,10 +231,19 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
         val game = marks.firstOrNull { it.first == "game" }?.second
         val anchor = if (game != null) at("bar")?.translate(-origin) else rects.firstOrNull()
         val place: Modifier = if (anchor == null) Modifier.align(Alignment.Center) else {
-            val beside = game != null && game.right + gapPx + cardWpx + edge <= wPx
-            val x = if (game != null && beside) game.right + gapPx else (anchor.center.x - cardWpx / 2).coerceIn(edge + camL, maxOf(edge + camL, wPx - cardWpx - edge - camR))
-            if (anchor.center.y < hPx / 2) Modifier.align(Alignment.TopStart).offset { IntOffset(x.toInt(), (anchor.bottom + gapPx).toInt()) }
-            else Modifier.align(Alignment.BottomStart).offset { IntOffset(x.toInt(), -(hPx - anchor.top + gapPx).toInt()) }
+            // beside a game, and beside a tall item such as the Continue card, which leaves no room above or below it
+            val beside = (game != null && game.right + gapPx + cardWpx + edge + camR <= wPx) || (game == null && anchor.height > hPx * 0.4f && anchor.right + gapPx + cardWpx + edge + camR <= wPx)
+            val x = if (beside) (game ?: anchor).right + gapPx else (anchor.center.x - cardWpx / 2).coerceIn(edge + camL, maxOf(edge + camL, wPx - cardWpx - edge - camR))
+            // the card is measured first, so it never leaves the screen
+            Modifier.align(Alignment.TopStart).layout { m, c ->
+                val pl = m.measure(c)
+                val y = when {
+                    game == null && beside -> anchor.center.y - pl.height / 2f
+                    anchor.center.y < hPx / 2 -> anchor.bottom + gapPx
+                    else -> anchor.top - gapPx - pl.height
+                }.coerceIn(edge, maxOf(edge, hPx - pl.height - edge))
+                layout(pl.width, pl.height) { pl.place(x.toInt(), y.toInt()) }
+            }
         }
         Column(
             place.width(cardW).fireSolid(p.fire, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(20.dp).then(cardMod),

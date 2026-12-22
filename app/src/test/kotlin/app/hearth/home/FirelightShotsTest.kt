@@ -676,6 +676,8 @@ class FirelightShotsTest {
     @Test fun realSetupLook() = setupStep("real_setup_look", 6)
     @Test fun realSetupDone() = setupStep("real_setup_done", 7)
     @Test fun realTourHome() = real("real_tour_home", library()) { vm -> vm.startTour(); vm.tourGo(1) }
+    @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realTourHome43() = real("real_tour_home_43", artLibrary()) { vm -> vm.startTour(); vm.tourGo(1) }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneTour() = real("real_phone_tour", artLibrary { it.copy(controllerMode = 2) }) { vm -> vm.startTour(); vm.tourGo(1) }
     @Test fun realTourMenu() = real("real_tour_menu", library()) { vm -> vm.startTour(); vm.tourGo(2) }
     @Test fun realTourGame() = real("real_tour_game", artLibrary()) { vm -> vm.startTour(); vm.tourGo(3) }
     @Test fun realTourQam() = real("real_tour_qam", artLibrary()) { vm -> snes(vm); vm.startQamTour(); vm.qamTourGo(1) }
