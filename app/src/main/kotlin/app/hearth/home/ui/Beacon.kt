@@ -1,5 +1,8 @@
 package app.hearth.home.ui
 
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import app.hearth.home.ui.firelight.fireSideFade
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.tween
@@ -192,6 +195,9 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
     }
     val fadeStart by animateFloatAsState(if (state.canScrollBackward) 1f else 0f, tween(if (anim) 160 else 0), label = "tabsStart")
     val fadeEnd by animateFloatAsState(if (state.canScrollForward) 1f else 0f, tween(if (anim) 160 else 0), label = "tabsEnd")
+    // the D-pad goes from one platform to the next, also to one that is only half in view, and leaves the bar at its ends
+    val reqs = remember(tabs.size) { List(tabs.size) { FocusRequester() } }
+    fun next(i: Int): FocusRequester = if (state.layoutInfo.visibleItemsInfo.any { it.index == i }) reqs.getOrNull(i) ?: FocusRequester.Default else FocusRequester.Default
     // with the D-pad on the bar, the item with the focus stays clear of the fade as well
     val clear = remember(fadePx) {
         object : BringIntoViewSpec {
@@ -216,7 +222,7 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
                     if (i > 0 && !tab.first.startsWith("__") && tabs[i - 1].first.startsWith("__")) Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(20.dp).background(p.line))
                     FocusBox(
                         { vm.switchPlatform(tab.first) },
-                        Modifier.height(36.dp), RoundedCornerShape(50),
+                        Modifier.height(36.dp).focusRequester(reqs[i]).focusProperties { left = next(i - 1); right = next(i + 1) }, RoundedCornerShape(50),
                         background = if (on) p.fire.text.copy(alpha = 0.14f) else null, contentAlignment = Alignment.Center,
                         onLongClick = { if (!tab.first.startsWith("__")) vm.open(Screen.SystemEdit(tab.first)) },
                     ) {

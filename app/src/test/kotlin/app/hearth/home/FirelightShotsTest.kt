@@ -783,7 +783,9 @@ class FirelightShotsTest {
         repeat(2) { press(androidx.compose.ui.input.key.Key.DirectionUp); settle(300) }
         while (app.hearth.home.ui.LastFocus.bounds!!.left > 780f) { press(androidx.compose.ui.input.key.Key.DirectionLeft); settle(300) }
         // to the right along the bar: every next platform comes into view, clear of the fade, before the focus leaves the bar
-        repeat(3) { press(right); settle(300); val b = app.hearth.home.ui.LastFocus.bounds!!; org.junit.Assert.assertTrue("still in the bar: $b", b.right < 780f) }
+        val way = mutableListOf(app.hearth.home.ui.LastFocus.bounds!!)
+        repeat(3) { press(right); settle(300); way += app.hearth.home.ui.LastFocus.bounds!! }
+        org.junit.Assert.assertTrue("still in the bar: $way", way.all { it.right < 780f })
     })
 
     /** Removing the platform that is open: the first one opens, and L1 and R1 go on from there. */
