@@ -780,11 +780,13 @@ class FirelightShotsTest {
     @Test fun realTabsEnd() = real("real_tabs_end", many(quick)) { vm -> vm.open(Screen.Games("dc")) }
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneTabs() = real("real_phone_tabs", many { quick(it).copy(controllerMode = 2) }) { vm -> vm.open(Screen.Games("n64")) }
     @Test fun realTabsFocus() = real("real_tabs_focus", many(quick), open = snes, then = { _, settle ->
-        repeat(2) { press(androidx.compose.ui.input.key.Key.DirectionUp); settle(300) }
-        while (app.hearth.home.ui.LastFocus.bounds!!.left > 780f) { press(androidx.compose.ui.input.key.Key.DirectionLeft); settle(300) }
+        fun at() = app.hearth.home.ui.LastFocus.bounds!!
+        for (n in 1..8) { if (at().top < 80f) break; press(androidx.compose.ui.input.key.Key.DirectionUp); settle(300) }
+        for (n in 1..4) { if (at().left < 780f) break; press(androidx.compose.ui.input.key.Key.DirectionLeft); settle(300) }
+        org.junit.Assert.assertTrue("in the bar: ${at()}", at().top < 80f && at().left in 190f..780f)
         // to the right along the bar: every next platform comes into view, clear of the fade, before the focus leaves the bar
         val way = mutableListOf(app.hearth.home.ui.LastFocus.bounds!!)
-        repeat(3) { press(right); settle(300); way += app.hearth.home.ui.LastFocus.bounds!! }
+        repeat(5) { press(right); settle(300); way += app.hearth.home.ui.LastFocus.bounds!! }
         org.junit.Assert.assertTrue("still in the bar: $way", way.all { it.right < 780f })
     })
 
