@@ -166,7 +166,7 @@ fun DialogHost(vm: AppViewModel) {
         }
         Column(
             (if (popup) place.width(w) else Modifier.padding(horizontal = FireSpec.EDGE).widthIn(max = if (dlg is Dlg.Cover) 720.dp else if (dlg is Dlg.Licences) 640.dp else 520.dp).fillMaxWidth())
-                .heightIn(max = if (popup) screen.height - FireSpec.BAR - FireSpec.EDGE * 2 else screen.height - 16.dp)
+                .heightIn(max = if (popup) screen.height - FireSpec.BAR - FireSpec.EDGE * 2 else screen.height - 16.dp - LocalTopInset.current * 2)
                 .clip(shape).fireSolid(p.fire, shape).then(inside).padding(if (popup) 10.dp else 22.dp),
         ) {
             when (dlg) {

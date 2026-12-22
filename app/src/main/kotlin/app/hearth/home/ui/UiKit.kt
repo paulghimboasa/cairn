@@ -138,6 +138,9 @@ val LocalUpright = staticCompositionLocalOf { false }
 @Composable
 fun upright(): Boolean = LocalUpright.current
 
+/** Free space above the header on a screen held upright, so nothing sits behind the camera cutout. Zero in landscape. */
+val LocalTopInset = staticCompositionLocalOf { 0.dp }
+
 /** Screen shapes that Settings can simulate on any device: name and size in layout units. Index 0 is the real screen. */
 object SimScreens {
     val names = listOf("Real screen", "16:9 handheld, 830 x 467", "4:3 handheld, 623 x 467", "Retroid Classic, 536 x 467", "Phone upright, 467 x 1012")
@@ -529,6 +532,7 @@ fun Frame(
     val compact = LocalCompact.current
     val side = if (compact) 16.dp else 28.dp
     Column(Modifier.fillMaxSize()) {
+        Spacer(Modifier.height(LocalTopInset.current)) // the background goes on behind it
         Row(Modifier.fillMaxWidth().height(FireSpec.HEADER).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
                 HButton(back, icon = Icons.back, size = 44.dp)

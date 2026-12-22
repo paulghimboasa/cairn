@@ -1,5 +1,7 @@
 package app.hearth.home.ui
 
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.WindowInsets
 import app.hearth.home.ui.firelight.fireSolid
 import app.hearth.home.ui.firelight.FireStarting
 import app.hearth.home.ui.firelight.FireSpec
@@ -146,7 +148,11 @@ fun AppRoot(vm: AppViewModel) {
                     }
                 }
             }
+            // held upright, the camera sits in or beside the header: everything starts below it, with some air, and never closer than 32 to the edge
+            val cutout = if (sim != null) 0f else WindowInsets.displayCutout.getTop(base) / pxPerUnit
+            val topInset = if (upright) maxOf(cutout + 8f, 32f).dp else 0.dp
             CompositionLocalProvider(
+                LocalTopInset provides topInset,
                 LocalDensity provides scaled, LocalCompact provides compact, LocalQamOpen provides qamOpen,
                 LocalUpright provides upright,
                 LocalDarkenIcons provides d.settings.darkenIcons,
@@ -269,9 +275,9 @@ private fun Overlays(vm: AppViewModel) {
         val m = busy?.let { Regex("(\\d+) of (\\d+)").find(it) }
         val part = m?.let { (it.groupValues[1].toFloatOrNull() ?: 0f) / (it.groupValues[2].toFloatOrNull() ?: 1f).coerceAtLeast(1f) }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            FireLoadingLine(p.fire, Modifier.padding(top = FireSpec.HEADER), progress = part, animate = LocalAnim.current)
+            FireLoadingLine(p.fire, Modifier.padding(top = LocalTopInset.current + FireSpec.HEADER), progress = part, animate = LocalAnim.current)
             Row(
-                Modifier.padding(top = 6.dp).height(44.dp).fireSolid(p.fire, RoundedCornerShape(50)).padding(horizontal = 20.dp),
+                Modifier.padding(top = LocalTopInset.current + 6.dp).height(44.dp).fireSolid(p.fire, RoundedCornerShape(50)).padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Label(busy ?: "", size = 15)

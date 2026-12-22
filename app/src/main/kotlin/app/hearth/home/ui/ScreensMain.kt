@@ -500,7 +500,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                     if (shown != null) {
                         val r = ratioValue(ratioOf(shown))
                         // what is left between the header and the bar, without the line under the cover
-                        val room = LocalScreenSize.current.height - FireSpec.HEADER - FireSpec.BAR - 14.dp - 32.dp
+                        val room = LocalScreenSize.current.height - LocalTopInset.current - FireSpec.HEADER - FireSpec.BAR - 14.dp - 32.dp
                         val coverW = minOf(room * r, 240.dp)
                         Column(Modifier.width(coverW), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             CoverArt(remember(shown.id, d.meta[shown.id]?.cover) { vm.coverOf(shown) }, shown.title, ratioOf(shown), Modifier.width(coverW), radius = 18.dp)
@@ -1106,7 +1106,7 @@ fun FirstRunScreen(vm: AppViewModel) {
       Row(Modifier.weight(1f).fillMaxWidth()) {
         // the arch on the left: its flame grows with every step that is done
         if (!compactScreen) SetupSide(stepLabels, step)
-        Column(Modifier.weight(1f).fillMaxHeight().padding(start = if (compactScreen) 24.dp else 40.dp, end = if (compactScreen) 24.dp else 40.dp, top = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.Center) {
+        Column(Modifier.weight(1f).fillMaxHeight().padding(start = if (compactScreen) 24.dp else 40.dp, end = if (compactScreen) 24.dp else 40.dp, top = LocalTopInset.current + 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.Center) {
             BasicText(
                 if (step == 0) "WELCOME" else if (steps[step] == "done") "ALL SET" else (if (steps[step] == "display") "OPTIONAL STEP " else "STEP ") + (step + 1) + " OF " + steps.size,
                 style = fireCaps(pal.accent), maxLines = 1,
