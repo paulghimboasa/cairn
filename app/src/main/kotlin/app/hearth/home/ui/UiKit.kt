@@ -561,6 +561,8 @@ fun Frame(
     bar: (@Composable () -> Unit)? = null,
     /** A search button left of the clock, on wide screens. On a narrow screen search sits in the bottom bar. */
     onSearch: (() -> Unit)? = null,
+    /** The button of the Quick Access Menu. False only where Select does something else. */
+    quickMenu: Boolean = true,
     /** The content reaches the edges also beside the camera (a row that scrolls sideways) and keeps clear of it itself. */
     bleed: Boolean = false,
     content: @Composable () -> Unit,
@@ -584,10 +586,10 @@ fun Frame(
                 if (status) Spacer(Modifier.width(12.dp))
                 HButton(onSearch, LocalTourMark.current("search"), icon = Icons.search, size = 44.dp)
             }
-            // the Quick Access Menu, on the screens with a search: beside it, or alone at the end on a narrow screen, where the menu comes from below
+            // the Quick Access Menu, on every screen where Select opens it: beside the search, or alone at the end on a narrow screen, where the menu comes from below
             val quick = LocalQamOpen.current
-            if (quick != null && onSearch != null) {
-                Spacer(Modifier.width(if (compact) 8.dp else 10.dp))
+            if (quick != null && quickMenu) {
+                Spacer(Modifier.width(if (compact) 8.dp else if (onSearch != null) 10.dp else 12.dp))
                 HButton(quick, LocalTourMark.current("qam-button"), icon = if (compact) FireIcons.quickMenuUpright else FireIcons.quickMenu, size = 44.dp)
             }
             // held upright the time and the battery are in the strip beside the camera

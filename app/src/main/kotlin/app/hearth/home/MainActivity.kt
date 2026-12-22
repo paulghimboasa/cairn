@@ -139,6 +139,13 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_BUTTON_SELECT -> Pad.SELECT
             else -> null
         }
+        // the Quick Access Menu is sliding or held by a finger: Select (below) and B turn it around, everything else waits until it stands
+        if (vm.qamMoving && vm.dialog == null && pad != Pad.SELECT && (KeyEvent.isGamepadButton(code) || code in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) {
+            if (code == backKey && e.action == KeyEvent.ACTION_UP) vm.qam = !vm.qam
+            aDown = false
+            handler.removeCallbacks(longRun)
+            return true
+        }
         if (pad != null) {
             // Select opens and closes the Quick Access Menu (when it is on). The search screen keeps Select for clearing the text.
             if (pad == Pad.SELECT && BuildConfig.QAM && vm.data.value.settings.qam && vm.current !is Screen.Search && (vm.dialog == null || vm.qam)) {

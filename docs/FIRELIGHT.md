@@ -47,7 +47,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireHeader.kt` | `FireCameraStrip` and `FireCamera` (the strip beside the camera on a screen held upright), `fireCameraSides`, `Modifier.fireClearOfCamera` and `FIRE_CAMERA_GAP` (sideways), `FireHeader`, `FireBrand` (logo and serif title), `FireStatus` (clock and battery), `FireTabs`. |
 | `FireTiles.kt` | `FireTile`, `FireContinueTile`, `FireIconTile` (an icon or picture over a bar with the name) with `fireLightOutline`, `FireCover`, `FireMissingCover`. |
 | `FireCards.kt` | `FireCard`, `FireSettingsHome` (the first page of Settings), `FireSettingsBottomRow`. |
-| `FireQuick.kt` | `FireQuickPanel`, `FireQuickTabs`, `FireSliderCard`, `FireToggleTile`, `FireQuickRow`, `FireSwitch`, `FireStepper`, `FireBarTrack`. |
+| `FireQuick.kt` | `FireQuickPanel`, its movement (`FireQuickSlide`, `FireQuickMotion`, `fireQuickPlace`, `fireQuickPull`, `FireQuickGrip`), `FireQuickTabs`, `FireSliderCard`, `FireToggleTile`, `FireQuickRow`, `FireSwitch`, `FireStepper`, `FireBarTrack`. |
 | `FireField.kt` | `FireField` (search, address, find), `FireKeyGrid`, `FireSearchScreen`. |
 | `FireGamePage.kt` | `FireGamePage`, held upright `FireGameUpright`, `FireSidewaysVeil` and `FireUprightVeil` over the picture, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
 | `FireStarting.kt` | `FireStarting`: the Starting screen of the handover. |
@@ -210,7 +210,8 @@ Every screen, in every app:
 1. **Header**, 56 high: the logo (or tabs, or a back button) on the left; search, clock and battery on the right.
    An app with a quick menu has its round button there too (`FireIcons.quickMenu`): held sideways between search and the
    clock, held upright at the right end of the header, with the turned symbol (`quickMenuUpright`), because the menu comes
-   from below there. No swipe from the screen's edge opens it: that swipe is Android's back.
+   from below there. No swipe from the screen's edge opens it: that swipe is Android's back. The button is on every
+   screen where Select opens the menu.
 2. **Content** in the middle, 28 from the sides (16 on compact screens, as Hearth's `sidePad()`), at least `FireSpec.EDGE` (12) below the header and above the bar.
 3. **Hint bar**, 56 high: touch buttons on the left (Apps, view, Search settings), the controller hints on the right
    in a `FireHintRow`. Every hint is also a touch target, the key and the word beside it, but **the controller never
@@ -323,6 +324,13 @@ setup steps still to come are coals.
   the text (`fireLightOutline` tells it); coloured icons stay as they are.
 - **The quick menu's symbol** (`FireIcons.quickMenu`, a screen with the panel open) always means the quick menu, and
   nothing else uses it. The sliders are for settings.
+- **The quick menu moves** (`FireQuickSlide`, `FireQuickMotion`, `fireQuickPlace`): it slides in from the right, or from below
+  held upright, in about a quarter of a second, and out the same way; the dark behind it fades along. A finger can pull it
+  shut by its outer edge (`FireQuickGrip`: a faint handle 3 by 36, the text colour at 20 %, 45 % while held) and, held
+  upright, by the row of tabs (`fireQuickPull`). Let go past a third of the way, or with a quick flick, it closes, else it
+  slides back. Never by the inside: sliders go sideways and lists up and down there. **The focus goes in only when the
+  menu is fully open and back only when it is fully closed.** On the way buttons do nothing, but Select or B turns it
+  around. An entry that leads to another screen closes it at once. Hearth and Wildfire work the same.
 - **App icons:** each white logo on a dark warm tile with the warm light from below, plus a one-colour version for
   Android's themed icons.
 

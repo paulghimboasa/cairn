@@ -1,5 +1,27 @@
 package app.hearth.home.ui.firelight
 
+import kotlin.math.roundToInt
+import kotlin.math.abs
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animate
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +57,20 @@ import androidx.compose.ui.unit.dp
 
 object FireQuickSpec {
     val PANEL_WIDTH = 440.dp
+
+    // the movement: see FireQuickSlide
+    /** All the way in or out, in milliseconds; a part of the way takes less, but at least [SLIDE_MIN]. */
+    const val SLIDE = 260
+    const val SLIDE_MIN = 120
+    /** Let go past this share of the way, it closes. */
+    const val LET_GO = 1f / 3f
+    /** A flick, per second. */
+    val FLICK = 600.dp
+    /** How far the area to grab reaches past the panel's edge, and into it. */
+    val GRAB = 24.dp
+    val GRAB_IN = 18.dp
+    val HANDLE_LONG = 36.dp
+    val HANDLE_THIN = 3.dp
 }
 
 /**
@@ -75,6 +111,110 @@ fun FireQuickPanel(
         }
         content()
     }
+}
+
+/**
+ * How far a quick menu is pushed aside: 0 fully open, 1 fully closed. It slides in from its edge and out again, and a
+ * finger can pull it shut by its outer edge ([fireQuickPull], [FireQuickGrip]).
+ *
+ * **The focus waits for it.** It goes into the menu once [fullyOpen] is true and back to where it came from once
+ * [closed] is true, never on the way. While the menu moves, the controller does nothing, except that Select or B turns
+ * it around.
+ */
+@Stable
+class FireQuickSlide {
+    var away by mutableFloatStateOf(1f)
+        internal set
+    /** A finger holds it. */
+    var held by mutableStateOf(false)
+        internal set
+    /** The way from open to closed, in pixels. */
+    var reach = 1f
+        internal set
+    val closed: Boolean get() = away >= 1f && !held
+    val fullyOpen: Boolean get() = away <= 0f && !held
+
+    /** Closed or open at once, without the movement: for an entry that leads to another screen, and for a tour. */
+    fun shut() { held = false; away = 1f }
+    fun show() { held = false; away = 0f }
+}
+
+/** Moves [slide] to where [open] says, in about a quarter of a second, or at once without animations. Not while a finger holds it. */
+@Composable
+fun FireQuickMotion(slide: FireQuickSlide, open: Boolean, animate: Boolean, onOpened: () -> Unit = {}, onClosed: () -> Unit = {}) {
+    val opened by rememberUpdatedState(onOpened)
+    val shut by rememberUpdatedState(onClosed)
+    LaunchedEffect(open, slide.held) {
+        if (slide.held) return@LaunchedEffect
+        val to = if (open) 0f else 1f
+        if (animate && slide.away != to) {
+            val ms = maxOf(FireQuickSpec.SLIDE_MIN, (FireQuickSpec.SLIDE * abs(to - slide.away)).toInt())
+            animate(slide.away, to, animationSpec = tween(ms, easing = EaseOutCubic)) { v, _ -> slide.away = v }
+        }
+        slide.away = to
+        if (open) opened() else shut()
+    }
+}
+
+/** Puts the menu where [slide] says: to the right, or down with [upright]. Goes before the panel's own clip and background. */
+fun Modifier.fireQuickPlace(slide: FireQuickSlide, upright: Boolean): Modifier = this.layout { m, c ->
+    val p = m.measure(c)
+    slide.reach = (if (upright) p.height else p.width).coerceAtLeast(1).toFloat()
+    layout(p.width, p.height) {
+        val by = (slide.away * slide.reach).roundToInt()
+        if (upright) p.place(0, by) else p.place(by, 0)
+    }
+}
+
+/**
+ * A finger pulls the menu here: to the right, or down with [upright]. Taps go through. [onLetGo] says whether it should be
+ * open then: a third of the way, or a quick flick, closes it. Only for the outer edge (and the row of tabs of an upright
+ * menu), because sliders inside go sideways and lists up and down.
+ */
+fun Modifier.fireQuickPull(slide: FireQuickSlide, upright: Boolean, onLetGo: (open: Boolean) -> Unit): Modifier = this.pointerInput(slide, upright) {
+    val speed = VelocityTracker()
+    var way = 0f
+    val begin = { speed.resetTracking(); way = 0f; slide.held = true }
+    val end = {
+        val v = speed.calculateVelocity().x
+        val flick = FireQuickSpec.FLICK.toPx()
+        onLetGo(if (v > flick) false else if (v < -flick) true else slide.away <= FireQuickSpec.LET_GO)
+        slide.held = false
+    }
+    val move = { change: PointerInputChange, by: Float ->
+        change.consume()
+        way += by
+        // the way of the finger, not its place on the menu: the menu moves along under it
+        speed.addPosition(change.uptimeMillis, Offset(way, 0f))
+        slide.away = (slide.away + by / slide.reach).coerceIn(0f, 1f)
+    }
+    if (upright) detectVerticalDragGestures({ begin() }, { end() }, { end() }, { c, by -> move(c, by) })
+    else detectHorizontalDragGestures({ begin() }, { end() }, { end() }, { c, by -> move(c, by) })
+}
+
+/**
+ * The outer edge of a quick menu, to pull it shut: a faint handle, and an area to grab that reaches past the edge on both
+ * sides. Lies over the panel in a box that has [fireQuickPlace], so it moves along.
+ */
+@Composable
+fun BoxScope.FireQuickGrip(slide: FireQuickSlide, upright: Boolean, pal: FirePal, onLetGo: (open: Boolean) -> Unit) {
+    val out = FireQuickSpec.GRAB
+    val pull = Modifier.fireQuickPull(slide, upright, onLetGo)
+    // outside the panel a tap still closes the menu; inside, on the very edge, it does nothing
+    if (upright) {
+        Box(Modifier.align(Alignment.TopCenter).offset(y = -out).fillMaxWidth().height(out).then(pull))
+    } else {
+        Box(Modifier.align(Alignment.CenterStart).offset(x = -out).fillMaxHeight().width(out).then(pull))
+        Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(FireQuickSpec.GRAB_IN).then(pull).pointerInput(Unit) { detectTapGestures { } })
+    }
+    val long = FireQuickSpec.HANDLE_LONG
+    val thin = FireQuickSpec.HANDLE_THIN
+    Box(
+        Modifier.align(if (upright) Alignment.TopCenter else Alignment.CenterStart)
+            .padding(start = if (upright) 0.dp else 7.dp, top = if (upright) 8.dp else 0.dp)
+            .size(if (upright) long else thin, if (upright) thin else long)
+            .background(pal.text.copy(alpha = if (slide.held) 0.45f else 0.2f), RoundedCornerShape(50)),
+    )
 }
 
 /** The icon tabs at the top of a quick menu, with the quiet L1 and R1 badges at the ends. [labels] are read by TalkBack. */

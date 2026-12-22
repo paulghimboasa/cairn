@@ -958,6 +958,7 @@ fun SearchScreen(vm: AppViewModel) {
         "Search", if (touchSearch) listOf("A" to "Play", "B" to "Back") else listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "B" to "Back", "L1" to "Shift", "Select" to "Clear"),
         // the field stands in the title's place; with the phone's own keyboard it is a real text field, right below
         headerCenter = if (touchSearch) null else ({ FireField(vm.query, "Type a title", p.fire, false, Modifier.fillMaxWidth(), height = 42.dp) }),
+        quickMenu = false,
     ) {
         if (touchSearch) {
             // on a phone the system keyboard is the better tool

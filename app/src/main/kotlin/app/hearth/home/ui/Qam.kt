@@ -1,5 +1,9 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.fireQuickPull
+import app.hearth.home.ui.firelight.fireQuickPlace
+import app.hearth.home.ui.firelight.FireQuickGrip
+import app.hearth.home.ui.firelight.FireQuickMotion
 import app.hearth.home.ui.firelight.fireInk
 import app.hearth.home.ui.firelight.fireBarFade
 import app.hearth.home.RadioNames
@@ -175,7 +179,8 @@ private fun qamGame(vm: AppViewModel, d: AppData): GameEntry? = when (val cur = 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun QamPanel(vm: AppViewModel) {
-    if (!vm.qam) return
+    FireQuickMotion(vm.qamSlide, vm.qam, LocalAnim.current, onClosed = { vm.qamClosed() })
+    if (!vm.qamUp) return
     val d by vm.data.collectAsState()
     val p = LocalPal.current
     val compact = LocalCompact.current
@@ -192,19 +197,14 @@ fun QamPanel(vm: AppViewModel) {
     var nKey by remember { mutableStateOf<String?>(null) }
     val onItem: (String, String?) -> Unit = { kind, key -> nKind = kind; nKey = key }
     var nAccess by remember { mutableStateOf(Notifs.hasAccess(ctx)) }
-    // like a dialog: pull the controller into the panel, and keep it there
-    LaunchedEffect(Unit) {
-        for (w in longArrayOf(120, 250, 500)) {
-            delay(w)
-            if (!hasFocus && vm.dialog == null) runCatching { fr.requestFocus() }
-        }
-    }
+    // like a dialog: pull the controller into the panel, and keep it there. Only once it stands: on its way the focus stays where it was
+    LaunchedEffect(vm.qamFull) { if (vm.qamFull && !hasFocus && vm.dialog == null) runCatching { fr.requestFocus() } }
     // When the focused row disappears (an app closed, a notification or the activity log cleared) the focus must stay in the menu
     // and not fall through to the screen below, so it is taken back as soon as it is lost.
     LaunchedEffect(Unit) {
         while (true) {
             delay(60)
-            if (!hasFocus && vm.dialog == null) runCatching { fr.requestFocus() }
+            if (vm.qamFull && !hasFocus && vm.dialog == null) runCatching { fr.requestFocus() }
         }
     }
     LaunchedEffect(tab) { if (tab == "apps") vm.loadRunning() }
@@ -238,6 +238,8 @@ fun QamPanel(vm: AppViewModel) {
         onDispose { vm.qamToRail = null; vm.qamCancel = null }
     }
     val close = { vm.qam = false }
+    val leave = { vm.leaveQam() }
+    val letGo = { open: Boolean -> vm.qam = open }
     val cur = vm.current
     val from = when (cur) {
         is Screen.Platforms -> "Systems"
@@ -262,7 +264,7 @@ fun QamPanel(vm: AppViewModel) {
     }
     val dots = mapOf("activity" to (vm.busy != null), "notifications" to (nAccess && waiting > 0))
     Box(
-        Modifier.fillMaxSize().background(p.fire.scrim)
+        Modifier.fillMaxSize().drawBehind { drawRect(p.fire.scrim, alpha = 1f - vm.qamSlide.away) }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() },
     ) {
         val shape = if (compact) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(0.dp)
@@ -286,29 +288,31 @@ fun QamPanel(vm: AppViewModel) {
             }
             else -> listOf("A" to "Select", "B" to "Back")
         }
+        Box(place.fireQuickPlace(vm.qamSlide, compact)) {
         Column(
-            place.clip(shape).quickPanel(p.fire, compact)
+            Modifier.fillMaxSize().clip(shape).quickPanel(p.fire, compact)
                 .pointerInput(Unit) { detectTapGestures { } }
-                .focusProperties { exit = { FocusRequester.Cancel } }
+                .focusProperties { exit = { if (vm.qamLetsGo) FocusRequester.Default else FocusRequester.Cancel } }
                 .focusRequester(fr)
                 .onFocusChanged { hasFocus = it.hasFocus }
                 .focusGroup(),
         ) {
             if (compact) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).tourTarget(vm, "qam-rail").onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
+                    // the row of tabs counts as part of the edge: the menu can be pulled down by it
+                    Modifier.fillMaxWidth().fireQuickPull(vm.qamSlide, true, letGo).padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 10.dp).tourTarget(vm, "qam-rail").onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     tabs.forEach { (id, _) -> RailButton(vm, id, id == tab, reqs[id]!!, dots[id] == true) }
                 }
                 QamHeader(title, sub, Modifier.padding(horizontal = 18.dp))
-                QamContent(vm, d, tab, Modifier.weight(1f).tourTarget(vm, "qam-content"), close, nAccess, onItem)
+                QamContent(vm, d, tab, Modifier.weight(1f).tourTarget(vm, "qam-content"), leave, nAccess, onItem)
             } else {
                 Row(Modifier.fillMaxSize().padding(end = cameraEnd())) {
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp), horizontalArrangement = Arrangement.End) { StatusBar() }
                         QamHeader(title, sub, Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
-                        QamContent(vm, d, tab, Modifier.weight(1f).tourTarget(vm, "qam-content"), close, nAccess, onItem)
+                        QamContent(vm, d, tab, Modifier.weight(1f).tourTarget(vm, "qam-content"), leave, nAccess, onItem)
                         // a tap on the B hint closes the menu, or stops changing a slider
                         val tapBack = { app.hearth.home.Sounds.back(); val stop = vm.qamCancel; if (stop != null) stop() else close() }
                         androidx.compose.runtime.CompositionLocalProvider(LocalBackTap provides tapBack, LocalBack provides (if (LocalBack.current != null) tapBack else null)) { HintBar(hints) }
@@ -324,6 +328,8 @@ fun QamPanel(vm: AppViewModel) {
                     }
                 }
             }
+        }
+        FireQuickGrip(vm.qamSlide, compact, p.fire, letGo)
         }
     }
 }

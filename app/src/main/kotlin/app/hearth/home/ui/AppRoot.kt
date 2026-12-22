@@ -85,7 +85,7 @@ fun AppRoot(vm: AppViewModel) {
         onDispose { lifeOwner.lifecycle.removeObserver(obs) }
     }
     // the first-start tour waits until the setup splash is over, then opens once
-    val tourReady = vm.tourPending && !vm.setupSplash && !vm.splash && vm.dialog == null && vm.current !is Screen.FirstRun && !vm.qam
+    val tourReady = vm.tourPending && !vm.setupSplash && !vm.splash && vm.dialog == null && vm.current !is Screen.FirstRun && !vm.qamUp
     LaunchedEffect(tourReady) {
         if (tourReady) {
             kotlinx.coroutines.delay(700)
@@ -93,12 +93,12 @@ fun AppRoot(vm: AppViewModel) {
         }
     }
     // the tour of the Quick Access Menu: once, on the home screen, after the first tour
-    val qamTourReady = vm.qamTourDue() && !vm.setupSplash && !vm.splash && vm.dialog == null && !vm.qam && vm.busy == null &&
+    val qamTourReady = vm.qamTourDue() && !vm.setupSplash && !vm.splash && vm.dialog == null && !vm.qamUp && vm.busy == null &&
         (vm.current is Screen.Platforms || vm.current is Screen.Games)
     LaunchedEffect(qamTourReady) {
         if (qamTourReady) {
             kotlinx.coroutines.delay(700)
-            if (vm.qamTourDue() && vm.dialog == null && !vm.qam) vm.startQamTour()
+            if (vm.qamTourDue() && vm.dialog == null && !vm.qamUp) vm.startQamTour()
         }
     }
     // one-time tips: no artwork yet (after the covers had time to arrive), no emulator for a platform

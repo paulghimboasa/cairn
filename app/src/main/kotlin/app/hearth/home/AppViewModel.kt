@@ -157,7 +157,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var controller by mutableStateOf(false)
     /** The name of the device that switched the controller on, shown in Settings, About to trace a wrong detection. */
     var controllerDevice by mutableStateOf<String?>(null)
-    var qam by mutableStateOf(false)
+    private var qamWanted by mutableStateOf(false)
+    /** Whether the menu should be open. It slides there: [qamUp] until it is all gone, [qamFull] once it stands. */
+    var qam: Boolean
+        get() = qamWanted
+        set(v) {
+            // where the focus goes back to when the menu is closed again
+            if (v && !qamUp) qamFrom = if (dialog == null) app.hearth.home.ui.LastFocus.current to stack.lastOrNull() else null
+            qamWanted = v
+        }
+    val qamSlide = app.hearth.home.ui.firelight.FireQuickSlide()
+    /** Any part of the menu is to be seen. */
+    val qamUp: Boolean get() = qamWanted || !qamSlide.closed
+    /** Open and at rest: only then it has the focus. */
+    val qamFull: Boolean get() = qamWanted && qamSlide.fullyOpen
+    /** On its way, or held by a finger: the controller waits. */
+    val qamMoving: Boolean get() = qamUp && !qamFull
+    private var qamFrom: Pair<androidx.compose.ui.focus.FocusRequester?, Screen?>? = null
+    /** True for the moment the menu gives the focus away: otherwise it keeps it inside. */
+    var qamLetsGo = false
+
+    /** The menu is all gone: the focus goes back to the item it came from, if that screen is still there. */
+    fun qamClosed() {
+        val (back, on) = qamFrom ?: return
+        qamFrom = null
+        if (back == null || dialog != null || stack.lastOrNull() != on) return
+        qamLetsGo = true
+        runCatching { back.requestFocus() }
+        qamLetsGo = false
+    }
+
+    /** An entry of the menu leads somewhere else: it is gone at once, so the next screen can take the focus. */
+    fun leaveQam() { qam = false; qamSlide.shut(); qamClosed() }
     var qamTab by mutableStateOf("quick")
     /** Set while a Quick Access slider is being changed: B puts the old value back. */
     var qamCancel by mutableStateOf<(() -> Unit)?>(null)
@@ -339,7 +370,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         jumpToLast = false
         Sounds.back()
         if (stoppable) { stopFetch(); return true }
-        if (reorderMode) { reorderMode = false; return true }
+        if (reorderMode && !qamUp) { reorderMode = false; return true }
         val dlg = dialog
         if (dlg is Dlg.SetupSystem) { cancelSetup(dlg.systemId); return true }
         if (dlg is Dlg.Tour) { if (tourStep > 0) tourGo(tourStep - 1) else endTour(); return true }
@@ -352,6 +383,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (qamToRail?.invoke() == true) return true
             qam = false; return true
         }
+        if (qamUp) return true // still sliding out
         if (settingsDetail && current is Screen.Settings) { settingsDetail = false; return true }
         // in the first-run setup B goes one step back (the controller calls this directly, not Android's back handler)
         if (current is Screen.FirstRun && firstRunStep > 0) { firstRunStep -= 1; return true }
@@ -360,7 +392,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (current is Screen.Platforms) return openLauncher()
         return false
     }
-    fun canBack() = dialog != null || qam || reorderMode || (current is Screen.FirstRun && firstRunStep > 0) || stack.size > 1 || (settingsDetail && current is Screen.Settings) || (current is Screen.Platforms && launcherSystem() != null)
+    fun canBack() = dialog != null || qamUp || reorderMode || (current is Screen.FirstRun && firstRunStep > 0) || stack.size > 1 || (settingsDetail && current is Screen.Settings) || (current is Screen.Platforms && launcherSystem() != null)
 
     fun say(msg: String, ms: Long = 3000) {
         toast = msg
@@ -922,7 +954,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!BuildConfig.QAM || !data.value.settings.qam || current is Screen.FirstRun || setupSplash) return
         if (qam) { qam = false; return }
         if (dialog != null) return
-        qamTab = "quick"
+        if (!qamUp) qamTab = "quick" // turned around on its way out, it stays on its tab
         qam = true
         refreshApps()
     }
@@ -1748,6 +1780,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             1, 2 -> { qamTab = "quick"; qam = true }
             3 -> { qamTab = "game"; qam = true }
         }
+        // the cards point at places in the menu, so here it does not slide
+        if (qam) qamSlide.show() else qamSlide.shut()
     }
 
     fun endQamTour() {
@@ -1764,7 +1798,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun nextTip(artWaited: Boolean): Dlg.Tip? {
         val d = data.value
         val s = d.settings
-        val idle = s.firstRunDone && s.tourDone && !tourPending && !qamTourDue() && !setupSplash && !splash && dialog == null && !qam && busy == null && launching == null &&
+        val idle = s.firstRunDone && s.tourDone && !tourPending && !qamTourDue() && !setupSplash && !splash && dialog == null && !qamUp && busy == null && launching == null &&
             (current is Screen.Platforms || current is Screen.Games)
         if (!idle || libraryEmpty()) return null
         val noKey = s.steamGridKey.isBlank() && s.gamesDbKey.isBlank() && s.igdbId.isBlank() && s.ssUser.isBlank() && s.scraper != 3

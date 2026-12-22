@@ -768,6 +768,62 @@ class FirelightShotsTest {
     @Test fun realQuickButtonTour() = real("real_quick_button_tour", artLibrary(quick)) { vm -> snes(vm); vm.startQamTour() }
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneQuickButtonTour() = real("real_phone_quick_button_tour", artLibrary { quick(it).copy(controllerMode = 2) }) { vm -> snes(vm); vm.startQamTour() }
 
+    // ---- the menu moves
+    /** Lets [ms] pass in small steps, so a movement can be looked at half way. */
+    private fun step(ms: Long) { rule.mainClock.autoAdvance = false; repeat((ms / 16).toInt().coerceAtLeast(1)) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)); rule.mainClock.advanceTimeBy(16) } }
+
+    /** The focus goes into the menu only when it is fully open, and back to its item only when it is fully closed. */
+    @Test fun quickMenuFocusWaits() = real("real_qam_focus", artLibrary { quick(it).copy(animations = true) }, open = snes, then = { vm, _ ->
+        val focus = { app.hearth.home.ui.LastFocus.current }
+        val item = focus()
+        rule.runOnUiThread { vm.qam = true }; step(110)
+        org.junit.Assert.assertTrue("on its way in: ${vm.qamSlide.away}", vm.qamMoving && vm.qamSlide.away in 0.02f..0.98f)
+        org.junit.Assert.assertSame("the focus waits", item, focus())
+        step(500)
+        org.junit.Assert.assertTrue("open", vm.qamFull)
+        org.junit.Assert.assertNotSame("the focus is in the menu", item, focus())
+        val inside = focus()
+        rule.runOnUiThread { vm.qam = false }; step(110)
+        org.junit.Assert.assertTrue("on its way out: ${vm.qamSlide.away}", vm.qamMoving && vm.qamSlide.away in 0.02f..0.98f)
+        org.junit.Assert.assertSame("the focus is still in the menu", inside, focus())
+        step(500)
+        org.junit.Assert.assertFalse("closed", vm.qamUp)
+        org.junit.Assert.assertSame("the focus is back", item, focus())
+        rule.mainClock.autoAdvance = true
+    })
+
+    private fun pull(name: String, upright: Boolean) = real(name, artLibrary { quick(it).copy(controllerMode = if (upright) 2 else 1) }, then = { vm, settle ->
+        snes(vm); settle(600)
+        rule.runOnUiThread { vm.qam = true }; settle(600)
+        val reach = vm.qamSlide.reach
+        val node = rule.onRoot()
+        fun drag(share: Float, ms: Long, up: Boolean = true) = node.performTouchInput {
+            val a = if (upright) Offset(width / 2f, height - reach - 6f) else Offset(width - reach - 6f, height / 2f)
+            down(a)
+            val by = reach * share
+            for (i in 1..20) { advanceEventTime(ms / 20); moveTo(if (upright) a.copy(y = a.y + by * i / 20) else a.copy(x = a.x + by * i / 20)) }
+            if (up) { advanceEventTime(ms / 20); up() }
+        }
+        drag(0.22f, 900); settle(600)
+        org.junit.Assert.assertTrue("a little way: it slides back open", vm.qamFull)
+        drag(0.6f, 900); settle(600)
+        org.junit.Assert.assertFalse("past a third: closed", vm.qamUp)
+        rule.runOnUiThread { vm.qam = true }; settle(600)
+        drag(0.2f, 80); settle(600)
+        org.junit.Assert.assertFalse("a quick flick: closed", vm.qamUp)
+        rule.runOnUiThread { vm.qam = true }; settle(600)
+        // held half way, for the picture
+        drag(0.4f, 900, up = false)
+        org.junit.Assert.assertTrue("held: ${vm.qamSlide.away}", vm.qamSlide.held && vm.qamSlide.away in 0.3f..0.45f)
+    })
+    @Test fun quickMenuPull() = pull("real_qam_pull", false)
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun phoneQuickMenuPull() = pull("real_phone_qam_pull", true)
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneQam() = real("real_phone_qam", artLibrary { quick(it).copy(controllerMode = 2) }) { vm -> snes(vm); vm.qam = true }
+    @Test fun realQuickButtonSettings() = real("real_quick_button_settings", artLibrary(quick)) { vm -> vm.openSettingsPage(3) }
+    @Test fun realQuickButtonGame() = real("real_quick_button_game", artLibrary { quick(it).copy(gameStyle = 1) }) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneQuickButtonGame() = real("real_phone_quick_button_game", artLibrary { quick(it).copy(controllerMode = 2, gameStyle = 1) }.withLogo()) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneQuickButtonPlatform() = real("real_phone_quick_button_platform", artLibrary { quick(it).copy(controllerMode = 2) }) { vm -> snes(vm); vm.open(Screen.SystemEdit("snes")) }
+
     // ---- more platforms than the bar holds
     private fun many(settings: (Settings) -> Settings = { it }): AppData = artLibrary(settings).let { d ->
         d.copy(systems = d.systems + listOf("nes" to "NES", "gb" to "Game Boy", "dc" to "Dreamcast").map { (id, name) -> SystemCfg(id, name, "/roms/$id", listOf("zip"), "sample") })
