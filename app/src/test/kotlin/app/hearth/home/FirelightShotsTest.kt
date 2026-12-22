@@ -781,7 +781,9 @@ class FirelightShotsTest {
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneTabs() = real("real_phone_tabs", many { quick(it).copy(controllerMode = 2) }) { vm -> vm.open(Screen.Games("n64")) }
     @Test fun realTabsFocus() = real("real_tabs_focus", many(quick), open = snes, then = { _, settle ->
         repeat(2) { press(androidx.compose.ui.input.key.Key.DirectionUp); settle(300) }
-        repeat(4) { press(right); settle(300) }
+        while (app.hearth.home.ui.LastFocus.bounds!!.left > 780f) { press(androidx.compose.ui.input.key.Key.DirectionLeft); settle(300) }
+        // to the right along the bar: every next platform comes into view, clear of the fade, before the focus leaves the bar
+        repeat(3) { press(right); settle(300); val b = app.hearth.home.ui.LastFocus.bounds!!; org.junit.Assert.assertTrue("still in the bar: $b", b.right < 780f) }
     })
 
     /** Removing the platform that is open: the first one opens, and L1 and R1 go on from there. */
