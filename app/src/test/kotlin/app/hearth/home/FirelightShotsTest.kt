@@ -385,7 +385,8 @@ class FirelightShotsTest {
                 FireCameraStrip("16:48", 82, pal, camera = FireCamera(342.dp, 378.dp), height = 36.dp)
                 Box(Modifier.align(Alignment.Center).size(26.dp).background(Color.Black, androidx.compose.foundation.shape.CircleShape))
             }
-            FireHearthHome(pal, cont, tiles.take(6), 0, "16:48", 82, columns = 2, side = 16.dp, tileHeight = 120.dp, hints = listOf(FireHint("A", "Open"), FireHint("Y", "Search"), FireHint("Start", "Menu")))
+            // the time and battery are in the strip, so the header shows neither
+            FireHearthHome(pal, cont, tiles.take(6), 0, "", null, columns = 2, side = 16.dp, tileHeight = 120.dp, hints = listOf(FireHint("A", "Open"), FireHint("Y", "Search"), FireHint("Start", "Menu")))
         }
     }
 
@@ -395,7 +396,8 @@ class FirelightShotsTest {
                 FireCameraStrip("16:48", 82, pal, camera = FireCamera(14.dp, 50.dp), height = 36.dp)
                 Box(Modifier.align(Alignment.CenterStart).padding(start = 19.dp).size(26.dp).background(Color.Black, androidx.compose.foundation.shape.CircleShape))
             }
-            FireHearthHome(pal, cont, tiles.take(6), 0, "16:48", 82, columns = 2, side = 16.dp, tileHeight = 120.dp, hints = listOf(FireHint("A", "Open"), FireHint("Y", "Search"), FireHint("Start", "Menu")))
+            // the time and battery are in the strip, so the header shows neither
+            FireHearthHome(pal, cont, tiles.take(6), 0, "", null, columns = 2, side = 16.dp, tileHeight = 120.dp, hints = listOf(FireHint("A", "Open"), FireHint("Y", "Search"), FireHint("Start", "Menu")))
         }
     }
 
