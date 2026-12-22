@@ -462,12 +462,14 @@ class FirelightShotsTest {
      * about 837 by 471 of Hearth's own units, close to a Retroid Pocket, so everything is larger than on the boards.
      */
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
     private fun real(
-        name: String, data: AppData?, open: ((AppViewModel) -> Unit)? = null,
+        name: String, data: AppData?,
         /** The space a camera takes at the left and the right of a screen held sideways, in Hearth's units. */
         camera: Pair<Int, Int>? = null,
         /** Pressed on the D-pad before the picture is taken. */
         keys: List<androidx.compose.ui.input.key.Key> = emptyList(),
+        open: ((AppViewModel) -> Unit)? = null,
     ) {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         java.io.File(context.filesDir, "appdata.json").let { f ->
@@ -569,12 +571,12 @@ class FirelightShotsTest {
     @Test fun realStart() = real("real_start", null)
 
     private val snes: (AppViewModel) -> Unit = { vm -> vm.focusMemory["snes"] = "snes-2"; vm.open(Screen.Games("snes")) }
-    @Test fun realGames() = real("real_games", artLibrary(), snes)
-    @Test fun realGamesLight() = real("real_games_light", artLibrary { it.copy(theme = ThemeMode.LIGHT) }, snes)
-    @Test fun realGamesGrid() = real("real_games_grid", artLibrary { it.copy(gameGrid = true) }, snes)
-    @Test fun realGamesCards() = real("real_games_cards", artLibrary { it.copy(gameCards = true) }, snes)
-    @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realGames43() = real("real_games_43", artLibrary(), snes)
-    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realGamesUpright() = real("real_games_upright", artLibrary { it.copy(controllerMode = 2) }, snes)
+    @Test fun realGames() = real("real_games", artLibrary(), open = snes)
+    @Test fun realGamesLight() = real("real_games_light", artLibrary { it.copy(theme = ThemeMode.LIGHT) }, open = snes)
+    @Test fun realGamesGrid() = real("real_games_grid", artLibrary { it.copy(gameGrid = true) }, open = snes)
+    @Test fun realGamesCards() = real("real_games_cards", artLibrary { it.copy(gameCards = true) }, open = snes)
+    @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realGames43() = real("real_games_43", artLibrary(), open = snes)
+    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realGamesUpright() = real("real_games_upright", artLibrary { it.copy(controllerMode = 2) }, open = snes)
 
     @Test fun realHome() = real("real_home", library())
     @Test fun realHomeLight() = real("real_home_light", library { it.copy(theme = ThemeMode.LIGHT) })
@@ -591,21 +593,21 @@ class FirelightShotsTest {
     @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realHomeCamera() = real("real_home_camera", artLibrary(), camera = 50 to 0)
     @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realHomeArt43() = real("real_home_art_43", artLibrary())
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneHome() = real("real_phone_home", artLibrary { it.copy(controllerMode = 2) })
-    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcase() = real("real_phone_showcase", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }, snes)
-    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneCards() = real("real_phone_cards", artLibrary { it.copy(controllerMode = 2, gameCards = true) }, snes)
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcase() = real("real_phone_showcase", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }, open = snes)
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneCards() = real("real_phone_cards", artLibrary { it.copy(controllerMode = 2, gameCards = true) }, open = snes)
     // a camera in the display, held sideways: at the left, and turned the other way at the right
-    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realCardsCamera() = real("real_cards_camera", artLibrary { it.copy(gameCards = true) }, snes, camera = 50 to 0)
-    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realShowcaseCamera() = real("real_showcase_camera", artLibrary { it.copy(gameStyle = 1) }, snes, camera = 50 to 0)
-    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realQamCamera() = real("real_qam_camera", artLibrary(), { vm -> snes(vm); vm.qamTab = "quick"; vm.qam = true }, camera = 0 to 50)
-    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realSetCamera() = real("real_set_camera", library(), { vm -> vm.openSettingsPage(0) }, camera = 50 to 0)
-    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realMenuCamera() = real("real_menu_camera", library(), { vm -> vm.dialog = Dlg.Pick("Menu", listOf("Settings", "Change view", "Add platform"), -1, listOf(FireIcons.settings, FireIcons.apps, FireIcons.addPlatform), menu = true) {} }, camera = 0 to 50)
+    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realCardsCamera() = real("real_cards_camera", artLibrary { it.copy(gameCards = true) }, camera = 50 to 0, open = snes)
+    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realShowcaseCamera() = real("real_showcase_camera", artLibrary { it.copy(gameStyle = 1) }, camera = 50 to 0, open = snes)
+    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realQamCamera() = real("real_qam_camera", artLibrary(), camera = 0 to 50) { vm -> snes(vm); vm.qamTab = "quick"; vm.qam = true }
+    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realSetCamera() = real("real_set_camera", library(), camera = 50 to 0) { vm -> vm.openSettingsPage(0) }
+    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realMenuCamera() = real("real_menu_camera", library(), camera = 0 to 50) { vm -> vm.dialog = Dlg.Pick("Menu", listOf("Settings", "Change view", "Add platform"), -1, listOf(FireIcons.settings, FireIcons.apps, FireIcons.addPlatform), menu = true) {} }
 
     // ---- Showcase and the game page
     private val show: (Settings) -> Settings = { it.copy(gameStyle = 1) }
-    @Test fun realShowcase() = real("real_showcase", artLibrary(show), snes)
-    @Test fun realShowcaseLight() = real("real_showcase_light", artLibrary { show(it).copy(theme = ThemeMode.LIGHT) }, snes)
+    @Test fun realShowcase() = real("real_showcase", artLibrary(show), open = snes)
+    @Test fun realShowcaseLight() = real("real_showcase_light", artLibrary { show(it).copy(theme = ThemeMode.LIGHT) }, open = snes)
     @Test fun realShowcaseHome() = real("real_showcase_home", artLibrary(show))
-    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realShowcaseUpright() = real("real_showcase_upright", artLibrary { show(it).copy(controllerMode = 2) }, snes)
+    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realShowcaseUpright() = real("real_showcase_upright", artLibrary { show(it).copy(controllerMode = 2) }, open = snes)
     @Test fun realGamePage() = real("real_game_page", artLibrary(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
     @Test fun realGamePageNoArt() = real("real_game_page_no_art", library(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
 
