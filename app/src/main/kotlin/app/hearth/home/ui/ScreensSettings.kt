@@ -365,15 +365,22 @@ private fun LookPage(vm: AppViewModel) {
 private fun LibraryPage(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val s0 = d.settings
+    val folders = remember(s0.suiteFolder, vm.suiteMissing) { app.hearth.home.Suite.find() }
     Page {
         item { SectionTitle("Folders") }
         item {
             SettingRow("Main ROM folder", d.settings.romRoot.ifBlank { "Not set" }, "Choose") {
                 vm.pickFolder?.invoke { path ->
-                    vm.set { it.copy(romRoot = path) }
                     // platforms are added for the folders that hold games
-                    vm.rescan()
+                    vm.useRoms(path)
                 }
+            }
+        }
+        if (s0.suiteFolder.isNotBlank() || folders.size > 1) item {
+            SettingRow("Hearth folder", if (vm.suiteMissing) "Hearth folder not found" else s0.suiteFolder.ifBlank { "Two were found" }, if (vm.suiteMissing) "Not found" else if (folders.size > 1) "Choose" else null) {
+                vm.dialog = if (folders.size > 1) Dlg.TwoFolders
+                else if (vm.suiteMissing) Dlg.Info("Hearth folder not found", s0.suiteFolder + "\n\nIf it is on an SD card, put the card back in. Nothing was deleted, your games come back with it.")
+                else Dlg.Info("The Hearth folder", s0.suiteFolder + "\n\nAll Hearth apps use it: Roms for the games, Backups, Shared for favorites, and Saves for Cauldron.")
             }
         }
         item { SettingRow("Scan every platform again", "Finds new games and removes missing ones") { vm.rescan() } }
@@ -411,14 +418,15 @@ private fun LibraryPage(vm: AppViewModel) {
 private fun BackupPage(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val s = d.settings
-    val files = remember(s.lastBackup) { Backup.list() }
+    val place = if (vm.suiteDir() != null) "the Hearth folder, under Backups" else "Documents/Hearth"
+    val files = remember(s.lastBackup, s.suiteFolder) { Backup.list(vm.suiteDir()) }
     Page {
         item { SectionTitle("Back up") }
-        item { SettingRow("Back up now", "Saved in Documents/Hearth") { vm.backupNow() } }
+        item { SettingRow("Back up now", "Saved in $place") { vm.backupNow() } }
         item { ToggleRow("Weekly backup", "Keeps the newest ten", s.weeklyBackup) { v -> vm.set { x -> x.copy(weeklyBackup = v) } } }
         item { ToggleRow("Include API keys", "Off by default. Anyone with the file could use them", s.backupKeys) { v -> vm.set { x -> x.copy(backupKeys = v) } } }
         item { SectionTitle("Restore") }
-        if (files.isEmpty()) item { SubLabel("No backups found in Documents/Hearth.", Modifier.padding(horizontal = 14.dp), 15) }
+        if (files.isEmpty()) item { SubLabel("No backups found in $place.", Modifier.padding(horizontal = 14.dp), 15) }
         files.forEach { f ->
             item {
                 SettingRow(f.name.removePrefix("hearth-backup-").removeSuffix(".json"), null, "Restore") {

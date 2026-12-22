@@ -1,0 +1,193 @@
+package app.hearth.home
+
+import app.hearth.home.ui.firelight.HearthFolder
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+/** The one Hearth folder: finding it, making it, bringing old files along and merging two of them. With real files. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
+class SuiteTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private lateinit var inner: File
+    private lateinit var card: File
+    private val before = Suite.storages
+
+    @Before fun setUp() {
+        inner = tmp.newFolder("inner"); card = tmp.newFolder("card")
+        storages(true)
+    }
+    @After fun tearDown() { Suite.storages = before }
+
+    private fun storages(cardIn: Boolean) {
+        Suite.storages = { listOfNotNull(Suite.Storage("primary", "Internal storage", inner), if (cardIn) Suite.Storage("1234-5678", "SD card", card) else null) }
+    }
+    private fun file(root: File, path: String, text: String = path): File = File(root, path).apply { parentFile!!.mkdirs(); writeText(text) }
+    private fun all(root: File) = root.walkTopDown().filter { it.isFile }.map { it.relativeTo(root).path }.toSortedSet()
+
+    @Test fun markerKeepsUnknownFields() {
+        val text = HearthFolder.write(HearthFolder.Games("1234-5678", "/My Games/"), """{"format":1,"later":{"a":1}}""")
+        val m = HearthFolder.read(text)!!
+        assertEquals(HearthFolder.Games("1234-5678", "My Games"), m.games)
+        assertEquals("1234-5678:My Games", m.games!!.documentId)
+        assertTrue(text.contains("later"))
+        assertNull(HearthFolder.read(HearthFolder.write(null, text))!!.games)
+        assertNull(HearthFolder.read("{broken"))
+        assertNull(HearthFolder.read("[]"))
+    }
+
+    @Test fun findsFoldersWithMarkerOrRoms() {
+        assertTrue(Suite.find().isEmpty())
+        File(inner, "Hearth").mkdirs()
+        assertTrue("an empty folder of that name is not one", Suite.find().isEmpty())
+        file(card, "Hearth/suite.json", HearthFolder.write(null))
+        assertEquals(listOf(File(card, "Hearth")), Suite.find().map { it.dir })
+        File(inner, "Hearth/Roms").mkdirs()
+        assertEquals(2, Suite.find().size)
+        storages(false)
+        assertEquals(1, Suite.find().size)
+    }
+
+    @Test fun ensureAddsOnlyWhatIsMissing() {
+        val dir = File(inner, "Hearth"); file(dir, "Roms/snes/a.sfc"); file(dir, "Saves/x/y.sav")
+        Suite.ensure(dir, dir.path + "/Roms")
+        assertTrue(File(dir, "Backups").isDirectory && File(dir, "Shared").isDirectory)
+        assertNull(Suite.marker(dir)!!.games)
+        assertEquals(sortedSetOf("Roms/snes/a.sfc", "Saves/x/y.sav", "suite.json"), all(dir))
+        val time = File(dir, "suite.json").apply { setLastModified(1_000_000L) }.lastModified()
+        Suite.ensure(dir, dir.path + "/Roms")
+        assertEquals("nothing changed, nothing is written", time, File(dir, "suite.json").lastModified())
+    }
+
+    @Test fun ensureLeavesSavesToCauldron() { val dir = File(inner, "Hearth"); Suite.ensure(dir, dir.path + "/Roms"); assertFalse(File(dir, "Saves").exists()) }
+
+    @Test fun ownFolderIsNoted() {
+        file(card, "MyGames/snes/a.sfc")
+        val dir = File(card, "Hearth")
+        Suite.ensure(dir, card.path + "/MyGames")
+        assertEquals(HearthFolder.Games("1234-5678", "MyGames"), Suite.marker(dir)!!.games)
+        assertEquals(File(card, "MyGames"), Suite.gamesOf(dir))
+        assertFalse("no Roms beside it", File(dir, "Roms").exists())
+        Suite.ensure(dir, dir.path + "/Roms")
+        assertNull("back in Roms", Suite.marker(dir)!!.games)
+    }
+
+    @Test fun newerFormatIsNotRewritten() {
+        val dir = File(inner, "Hearth"); val text = """{"format":2,"games":{"volume":"primary","path":"X"}}"""
+        file(dir, "suite.json", text)
+        Suite.ensure(dir, dir.path + "/Roms")
+        assertEquals(text, File(dir, "suite.json").readText())
+    }
+
+    @Test fun oldFilesAreCopiedAndStay() {
+        val old = File(inner, "Documents/Hearth")
+        for (i in 10..22) file(old, "hearth-backup-202601$i-120000.json", "b$i")
+        file(old, "hearth-shared.json", "s"); file(old, "cauldron-shared.json", "c")
+        val dir = File(inner, "Hearth"); Suite.ensure(dir, dir.path + "/Roms")
+        file(dir, "Backups/hearth-backup-20260122-120000.json", "mine")
+        val was = all(old)
+        Suite.bringOwn(dir, old, old)
+        assertEquals("the old place is untouched", was, all(old))
+        assertEquals("the newest ten", 10, Backup.inDir(File(dir, "Backups")).size)
+        assertEquals("never overwritten", "mine", File(dir, "Backups/hearth-backup-20260122-120000.json").readText())
+        assertEquals("s", File(dir, "Shared/hearth-shared.json").readText())
+        assertFalse("Cauldron's file is Cauldron's", File(dir, "Shared/cauldron-shared.json").exists())
+        Suite.bringOwn(dir, old, old)
+        assertEquals(10, Backup.inDir(File(dir, "Backups")).size)
+    }
+
+    private fun two(): Pair<File, File> {
+        val a = File(inner, "Hearth/Roms"); val b = File(card, "Hearth/Roms")
+        file(a, "snes/one.sfc"); file(a, "snes/both.sfc", "inner"); file(a, "psx/disc/two.cue"); file(a, "psx/disc/two.bin"); file(a, "bios/x.bin"); file(a, ".hidden/z")
+        file(b, "snes/both.sfc", "card")
+        return a to b
+    }
+
+    @Test fun copyBringsWhatIsMissing() {
+        val (a, b) = two(); val was = all(a)
+        val p = Suite.plan(a, b)
+        assertEquals(4, p.steps.size); assertEquals(1, p.there)
+        val r = Suite.run(p, move = false)
+        assertEquals(4, r.copied); assertEquals(0, r.failed)
+        assertEquals(was, all(a))
+        assertEquals(sortedSetOf("bios/x.bin", "psx/disc/two.bin", "psx/disc/two.cue", "snes/both.sfc", "snes/one.sfc"), all(b))
+        assertEquals("card", File(b, "snes/both.sfc").readText())
+        assertEquals("snes/one.sfc", File(b, "snes/one.sfc").readText())
+        assertTrue("a second time there is nothing left", Suite.plan(a, b).steps.isEmpty())
+    }
+
+    @Test fun moveKeepsWhatIsInBothAndAllFolders() {
+        val (a, b) = two()
+        Suite.run(Suite.plan(a, b), move = true)
+        assertEquals(sortedSetOf(".hidden/z", "snes/both.sfc"), all(a))
+        assertTrue(File(a, "psx/disc").isDirectory)
+        assertEquals(5, all(b).size)
+    }
+
+    @Test fun stoppingLeavesNoHalfFile() {
+        val (a, b) = two(); var n = 0; val was = all(a)
+        val r = Suite.run(Suite.plan(a, b), move = false, active = { n < 2 }) { i, _ -> n = i }
+        assertTrue(r.copied < 4)
+        assertTrue(all(b).none { it.endsWith(".part") })
+        assertEquals(was, all(a))
+    }
+
+    @Test fun platformUnderAnotherName() {
+        val def = Catalog.systems.first { it.folders.size > 1 }
+        val a = File(inner, "Hearth/Roms"); val b = File(card, "Hearth/Roms")
+        file(a, def.folders[0] + "/g.x"); File(b, def.folders[1]).mkdirs()
+        assertEquals(File(b, def.folders[1] + "/g.x"), Suite.plan(a, b).steps.single().to)
+    }
+
+    @Test fun libraryFollowsAndKeepsWhatItKnows() {
+        val (a, b) = two()
+        val ga = File(a, "snes/one.sfc").path; val id = Scanner.gameId(ga)
+        val d = AppData(
+            settings = Settings(romRoot = a.path, lastGameId = id),
+            systems = listOf(SystemCfg("snes", "SNES", a.path + "/snes", listOf("sfc"), "x"), SystemCfg("gb", "GB", "/elsewhere/gb", listOf("gb"), "x")),
+            games = mapOf("snes" to listOf(GameEntry(id, "snes", "one", ga))),
+            meta = mapOf(id to GameMeta(favorite = true, plays = 7)),
+        )
+        Suite.run(Suite.plan(a, b), move = false)
+        val n = Suite.follow(d, listOf(a), b)
+        val gb = File(b, "snes/one.sfc").path
+        assertEquals(gb, n.games["snes"]!!.single().path)
+        assertEquals(Scanner.gameId(gb), n.games["snes"]!!.single().id)
+        assertEquals(7, n.meta[Scanner.gameId(gb)]!!.plays)
+        assertNotNull("the old entry stays", n.meta[id])
+        assertEquals(b.path + "/snes", n.systems[0].folder); assertEquals("/elsewhere/gb", n.systems[1].folder)
+        assertEquals(Scanner.gameId(gb), n.settings.lastGameId)
+    }
+
+    @Test fun cardOutIsNoticed() {
+        val path = file(card, "Hearth/Roms/snes/a.sfc").parent!!
+        assertTrue(Suite.storageThere(path))
+        storages(false); card.renameTo(File(tmp.root, "gone"))
+        assertFalse(Suite.storageThere(path))
+    }
+
+    @Test fun sharedFilesInBothPlaces() {
+        val new = File(inner, "Hearth/Shared"); val old = File(inner, "Documents/Hearth")
+        file(old, "cauldron-shared.json", """{"format":1,"games":{"snes/a.sfc":{"fav":true,"favAt":50}}}""")
+        file(new, "cauldron-shared.json", """{"format":1,"games":{"snes/a.sfc":{"fav":false,"favAt":90},"snes/b.sfc":{"fav":true,"favAt":10}}}""")
+        val was = File(old, "cauldron-shared.json").readText()
+        val g = { n: String -> GameEntry("id$n", "snes", n, "/x/Hearth/Roms/snes/$n.sfc") }
+        val d = AppData(systems = listOf(SystemCfg("snes", "SNES", "/x/Hearth/Roms/snes", listOf("sfc"), "x")), games = mapOf("snes" to listOf(g("a"), g("b"))), meta = mapOf("ida" to GameMeta(favorite = true, favoriteAt = 60)))
+        val c = SharedGames.sync(listOf(new, old), d, 100)
+        assertFalse("the newer setting counts", c["ida"]!!.favorite); assertTrue(c["idb"]!!.favorite)
+        assertTrue(File(new, "hearth-shared.json").isFile && File(old, "hearth-shared.json").isFile)
+        assertEquals(was, File(old, "cauldron-shared.json").readText())
+    }
+}

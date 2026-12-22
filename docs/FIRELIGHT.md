@@ -21,7 +21,7 @@ smoked glass, a cream glow on the focused item, lit and unlit embers for on and 
 
 ## The Firelight kit
 
-25 files in `ui/firelight` (Ember and Wildfire: `firelight` beside their UI code), the same in all four apps apart
+25 drawing files and `HearthFolder.kt` in `ui/firelight` (Ember and Wildfire: `firelight` beside their UI code), the same in all four apps apart
 from the package line. Use them; do not rebuild their parts by hand. They only draw: none of them is focusable or
 decides where focus goes. Each app passes `focused` and puts its own focus handling in the modifiers, as today.
 
@@ -51,6 +51,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireField.kt` | `FireField` (search, address, find), `FireKeyGrid`, `FireSearchScreen`. |
 | `FireGamePage.kt` | `FireGamePage`, held upright `FireGameUpright`, `FireSidewaysVeil` and `FireUprightVeil` over the picture, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
 | `FireStarting.kt` | `FireStarting`: the Starting screen of the handover. |
+| `HearthFolder.kt` | Not a drawing part: the names of the one Hearth folder and the format of `suite.json`. See "The Hearth folder". |
 | `FireSettings.kt` | `FireSettingsPage` (the pages behind the cards), `FireSettingRow`, `FireSettingGroup`, `FireSettingValue`, `FireSwatches`, `FireSettingBar`, `FireAboutPanel`, `fireSettingsTabs`; `FireLicences`. |
 
 ### Each app's own kit
@@ -408,6 +409,52 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
 - **Update:** a dialog with the new and the current version, three short lines of what changed, Later and Update.
 - **Licences:** a settings page under System, list rows, one per licence.
 - **Crash:** the error layout with Restart and Copy details. Nothing is sent anywhere.
+
+## The Hearth folder
+
+One folder for the whole suite, on internal storage or on an SD card:
+
+```
+<internal storage or SD card>/Hearth/
+  Roms/<platform>/   the games
+  Roms/bios/         BIOS files
+  Saves/             Cauldron's save backups (Cauldron creates and writes it)
+  Backups/           each app's own backups: hearth-backup-*.json, cauldron-backup-*.json
+  Shared/            each app's own shared file: hearth-shared.json, cauldron-shared.json
+  suite.json         the marker
+```
+
+The names and the format are in `HearthFolder.kt`, the same in all four apps and checked by the build like the kit. Never
+spell them by hand.
+
+**suite.json**, format 1. `games` is only there when the games are not in `Roms`: a volume as in Android's document links
+(`primary` for internal storage, else the SD card's id) and the path on it.
+
+```json
+{ "format": 1, "games": { "volume": "primary", "path": "MyGames" } }
+```
+
+- **Recognising it:** a folder called `Hearth` with `suite.json`, or, from before there was one, with `Roms`. The first
+  app that finds one without `suite.json` adds it.
+- **Before creating anything,** look on internal storage and every SD card. One found: offer it, and create only what is
+  missing. Two found: ask which one to keep and what happens to the games in the other one (copy what is missing, move
+  them, leave them); nothing is marked at first, an app never chooses. None: ask internal storage or SD card.
+- **A game folder of one's own** (`/sdcard/MyGames`) stays where it is. The Hearth folder is made on the same storage and
+  its marker names the games' folder.
+- **Changing suite.json:** keep the fields you do not know, write a new file first and rename it. Never rewrite one with a
+  higher format, but do use the folder.
+- **Each app writes only its own files.** No app moves, renames or deletes another app's files, and no app deletes a
+  folder, not even an empty one.
+- **Copying and moving games** (only when the player asked for it): nothing is overwritten, there is a check for room
+  first, a copy is compared with the original before it counts, and only then may a moved file go. It can be stopped.
+- **The SD card is out:** "Hearth folder not found". Nothing is deleted, nothing is made elsewhere instead, and games on
+  that card stay in the library.
+- **Where it is:** Hearth answers on `content://<Hearth's package>.theme/current`, the same row that gives the theme:
+  `folder` is the Hearth folder and `romRoot` the folder of the games, full paths, empty when there is none. A change is
+  announced on that address. An app without Hearth finds or makes the folder by the rules above.
+- **The old place,** `Documents/Hearth`: Hearth copied its files from there and left them. For a few versions it still
+  writes its backups and `hearth-shared.json` there too, and reads both places. When a file is in both, the newer
+  setting of each game counts.
 
 ## Behaviour stays each app's own
 

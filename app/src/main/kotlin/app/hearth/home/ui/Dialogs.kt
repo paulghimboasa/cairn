@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireEmberDot
 import java.io.File
 import app.hearth.home.ui.firelight.FirePictureTile
 import androidx.compose.ui.layout.positionInRoot
@@ -145,7 +146,7 @@ fun DialogHost(vm: AppViewModel) {
       // the dimmed layer behind the card, not around it: around it, it would merge the card's TalkBack titles into its own, which crashes
       val close = Modifier
             .focusProperties { canFocus = false }
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (dlg is Dlg.SetupSystem) vm.cancelSetup(dlg.systemId) else if (dlg is Dlg.Tip) vm.closeTip(dlg) else vm.dialog = null }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (dlg is Dlg.SetupSystem) vm.cancelSetup(dlg.systemId) else if (dlg is Dlg.TwoFolders) vm.laterSuite() else if (dlg is Dlg.Tip) vm.closeTip(dlg) else vm.dialog = null }
       if (menu) {
           var at by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
           val opener = vm.tourTargets[if (byButton) "menu" else "hint-Start"]?.translate(-at)
@@ -183,7 +184,7 @@ fun DialogHost(vm: AppViewModel) {
             }
         }
         Column(
-            (if (popup) place.width(w) else Modifier.padding(horizontal = FireSpec.EDGE).widthIn(max = if (dlg is Dlg.Cover) 720.dp else if (dlg is Dlg.Licences) 640.dp else 520.dp).fillMaxWidth())
+            (if (popup) place.width(w) else Modifier.padding(horizontal = FireSpec.EDGE).widthIn(max = if (dlg is Dlg.Cover) 720.dp else if (dlg is Dlg.Licences || dlg is Dlg.TwoFolders) 640.dp else 520.dp).fillMaxWidth())
                 .heightIn(max = if (popup) screen.height - FireSpec.BAR - FireSpec.EDGE * 2 else screen.height - 16.dp - LocalTopInset.current * 2)
                 .clip(shape).fireSolid(p.fire, shape).then(inside).padding(if (popup) 10.dp else 22.dp),
         ) {
@@ -195,6 +196,7 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.Emulator -> EmulatorDialog(vm, dlg)
                 is Dlg.AddSystem -> AddSystemDialog(vm)
                 is Dlg.CreateFolder -> CreateFolderDialog(vm)
+                is Dlg.TwoFolders -> TwoFoldersDialog(vm)
                 is Dlg.ReplaceOptions -> ReplaceOptionsDialog(vm)
                 is Dlg.ReplacePlatforms -> ReplacePlatformsDialog(vm, dlg)
                 is Dlg.Slider -> SliderDialog(vm, dlg)
@@ -613,6 +615,57 @@ private fun CreateFolderDialog(vm: AppViewModel) {
                 .onSuccess { n -> vm.say(if (n > 0) "Created $n folders. Copy your games in, then rescan." else "The folders already exist") }
                 .onFailure { vm.say(it.message ?: "Could not create the folders") }
         }, primary = true)
+    }
+}
+
+/** Hearth found more than one Hearth folder. It asks which one to keep and what happens to the games in the other one; it never chooses by itself. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.TwoFoldersDialog(vm: AppViewModel) {
+    val p = LocalPal.current
+    val fr = rememberAutoFocus()
+    val places = remember { app.hearth.home.Suite.find() }
+    var infos by remember { mutableStateOf<Map<String, app.hearth.home.Suite.Info>>(emptyMap()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        for (pl in places) { val i = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.hearth.home.Suite.info(pl) }; infos = infos + (pl.dir.path to i) }
+    }
+    var keep by remember { mutableStateOf<String?>(null) }
+    var how by remember { mutableStateOf(AppViewModel.Merge.COPY) }
+    fun words(pl: app.hearth.home.Suite.Place): String {
+        val i = infos[pl.dir.path] ?: return "Counting the games…"
+        if (i.count == 0) return "No games yet"
+        val names = i.platforms.take(2).joinToString(", ") + if (i.platforms.size > 2) " and " + (i.platforms.size - 2) + " more" else ""
+        return names + "\n" + app.hearth.home.counted(i.count, "game") + " · " + vm.sizeText(i.bytes)
+    }
+    DTitle(if (places.size == 2) "Two Hearth folders found" else places.size.toString() + " Hearth folders found")
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        SubLabel("Which one do you want to keep using? All your Hearth apps will use it.", size = 14, maxLines = 2)
+        Spacer(Modifier.height(12.dp))
+        @Composable
+        fun Card(i: Int, m: Modifier) {
+            val pl = places[i]
+            FocusBox({ keep = pl.dir.path }, (if (i == 0) m.focusRequester(fr) else m).heightIn(min = 84.dp), RoundedCornerShape(FireSpec.ROW_RADIUS), background = p.btn, contentAlignment = Alignment.CenterStart) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.padding(top = 7.dp)) { FireEmberDot(keep == pl.dir.path, LocalPal.current.fire) }
+                    Column { Label(pl.label, size = 17, weight = FontWeight.SemiBold); SubLabel(words(pl), size = 14, maxLines = 2) }
+                }
+            }
+        }
+        if (LocalCompact.current) places.indices.forEach { i -> if (i > 0) Spacer(Modifier.height(12.dp)); Card(i, Modifier.fillMaxWidth()) }
+        else places.indices.chunked(2).forEach { r -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { r.forEach { i -> Card(i, Modifier.weight(1f)) } } }
+        val others = places.filter { it.dir.path != keep }
+        val kept = places.find { it.dir.path == keep }
+        if (kept != null) {
+            val n = others.mapNotNull { infos[it.dir.path]?.count }.sum()
+            SectionTitle("And the " + (if (n > 0) counted(n, "game") else "games") + " on " + (if (others.size == 1) others[0].label else "the others") + "?")
+            SettingRow("Copy what is missing", "Nothing is overwritten. The other folder stays as it is", if (how == AppViewModel.Merge.COPY) "✓" else "☐") { how = AppViewModel.Merge.COPY }
+            SettingRow("Move them", "The same, but each file is removed there once its copy is checked", if (how == AppViewModel.Merge.MOVE) "✓" else "☐") { how = AppViewModel.Merge.MOVE }
+            SettingRow("Leave them there", "Hearth then shows only the games on " + kept.label, if (how == AppViewModel.Merge.LEAVE) "✓" else "☐") { how = AppViewModel.Merge.LEAVE }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    DButtons {
+        CButton("Not now", { vm.laterSuite() })
+        HButton({ keep?.let { k -> vm.keepSuite(File(k), places.filter { it.dir.path != k }.map { it.dir }, how) } }, label = "Continue", size = 44.dp, kind = BtnKind.Primary, enabled = keep != null)
     }
 }
 

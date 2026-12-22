@@ -303,15 +303,15 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
                 }
             }
             Spacer(Modifier.height(4.dp))
-            val made = remember(step) { vm.hearthFolder() }
+            val made = remember(step) { app.hearth.home.Suite.find() }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                val later = last && empty && (made == null || d.settings.romRoot.isBlank())
+                val later = last && empty && (made.isEmpty() || d.settings.romRoot.isBlank())
                 if (step == 0) CButton("Skip", { vm.endTour() }) else CButton(if (later) "Later" else "Back", { if (later) vm.endTour() else vm.tourGo(step - 1) })
                 when {
                     step == 0 -> CButton("Start the tour", { vm.tourGo(1) }, Modifier.focusRequester(fr), page = true)
                     // the folder is there already: use it when none was chosen, else there is nothing left to do
-                    last && empty && made != null && d.settings.romRoot.isBlank() -> CButton("Use the Hearth folder", { vm.endTour(); vm.set { it.copy(romRoot = made) }; vm.rescan() }, Modifier.focusRequester(fr), page = true)
-                    last && empty && made != null -> CButton("Done", { vm.endTour() }, Modifier.focusRequester(fr), page = true)
+                    last && empty && made.isNotEmpty() && d.settings.romRoot.isBlank() -> CButton("Use the Hearth folder", { vm.endTour(); if (made.size == 1) vm.useSuite(made[0].dir) else vm.dialog = Dlg.TwoFolders }, Modifier.focusRequester(fr), page = true)
+                    last && empty && made.isNotEmpty() -> CButton("Done", { vm.endTour() }, Modifier.focusRequester(fr), page = true)
                     last && empty -> CButton("Create folders", { vm.endTour(); vm.dialog = Dlg.CreateFolder }, Modifier.focusRequester(fr), page = true)
                     last -> CButton("Start playing", { vm.endTour() }, Modifier.focusRequester(fr), page = true)
                     else -> CButton("Next", { vm.tourGo(step + 1) }, Modifier.focusRequester(fr), page = true)

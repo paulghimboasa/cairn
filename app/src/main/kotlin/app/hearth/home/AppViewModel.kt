@@ -1,5 +1,6 @@
 package app.hearth.home
 
+import app.hearth.home.ui.firelight.HearthFolder
 import app.hearth.home.ui.firelight.FireQuickSlide
 import android.app.Application
 import android.content.ClipData
@@ -56,6 +57,8 @@ sealed class Dlg {
     object AddSystem : Dlg()
     /** First-run setup: make the Hearth ROM folder with one empty subfolder per platform. */
     object CreateFolder : Dlg()
+    /** More than one Hearth folder was found: which one to keep, and what happens to the games in the other one. */
+    object TwoFolders : Dlg()
     /** Replace artwork and/or details: first what and how, then which platforms. what: 0 artwork, 1 details, 2 both. */
     object ReplaceOptions : Dlg()
     data class ReplacePlatforms(val what: Int, val includeMine: Boolean) : Dlg()
@@ -273,7 +276,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // Waits until this view model is complete: it is built on the main thread, so the main thread is free again only then. Without
             // this, refreshApps could set a value further down in this class before it exists, and Hearth crashed at start.
             withContext(Dispatchers.Main) { }
-            runCatching { Backup.maybeWeekly(store) }
+            ensureSuite()
+            runCatching { Backup.maybeWeekly(store, suiteDir()) }
             refreshApps()
             if (hasStorageAccess() && (data.value.systems.isNotEmpty() || data.value.settings.romRoot.isNotBlank())) scanAll(silent = true)
             // an artwork search that was cut off by closing the app carries on
@@ -374,6 +378,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (reorderMode && !qamUp) { reorderMode = false; return true }
         val dlg = dialog
         if (dlg is Dlg.SetupSystem) { cancelSetup(dlg.systemId); return true }
+        if (dlg is Dlg.TwoFolders) { laterSuite(); return true }
         if (dlg is Dlg.Tour) { if (tourStep > 0) tourGo(tourStep - 1) else endTour(); return true }
         if (dlg is Dlg.QamTour) { if (qamTourStep > 0) qamTourGo(qamTourStep - 1) else endQamTour(); return true }
         if (dlg is Dlg.Tip) { closeTip(dlg); return true }
@@ -475,6 +480,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun scanSystem(id: String) {
         val sys = systemCfg(id) ?: return
+        // an SD card that is out is no reason to forget its games
+        if (sys.folder.isNotBlank() && !withContext(Dispatchers.IO) { Suite.storageThere(sys.folder) }) return
         val clean = data.value.settings.cleanNames
         val found = withContext(Dispatchers.IO) { Scanner.scan(sys, clean) }
         store.update { d ->
@@ -504,19 +511,163 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return added
     }
 
-    /** Where Hearth makes its ROM folders: on the SD card (path of the volume) or on internal storage. */
-    fun storageChoices(): List<Pair<String, String>> {
-        val out = ArrayList<Pair<String, String>>()
-        out.add("Internal storage" to "/storage/emulated/0/Hearth/Roms")
-        runCatching {
-            File("/storage").listFiles { f -> f.isDirectory && f.name != "emulated" && f.name != "self" && f.canRead() }.orEmpty()
-                .forEach { out.add(0, "SD card" to it.path + "/Hearth/Roms") }
-        }
-        return out
+    /** Where Hearth makes its folder: on the SD card or on internal storage. The path is the one of the games. */
+    fun storageChoices(): List<Pair<String, String>> =
+        Suite.storages().sortedBy { it.volume == HearthFolder.PRIMARY }.map { it.label to it.root.path + "/" + HearthFolder.NAME + "/" + HearthFolder.ROMS }
+
+    // ---------- the one Hearth folder (see Suite) ----------
+
+    /** The Hearth folder is set, but its storage is not there. Nothing is deleted or created then. */
+    var suiteMissing by mutableStateOf(false)
+        private set
+    /** More than one Hearth folder was found and the player has to choose: AppRoot opens the question when nothing else is open. */
+    var suiteQuestion by mutableStateOf(false)
+    private val suiteLock = kotlinx.coroutines.sync.Mutex()
+    private var suiteDone = ""
+
+    /** The Hearth folder, or null when there is none or its storage is not there. */
+    fun suiteDir(): File? = data.value.settings.suiteFolder.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.isDirectory }
+
+    /**
+     * Finds or makes the Hearth folder that belongs to the games and brings Hearth's own files there. With games in .../Hearth/Roms it is the folder
+     * above. With a folder of one's own the games stay there, and an existing Hearth folder is used, or a new one is made on the same storage. When there
+     * are two, Hearth asks instead of choosing. Called often, so it returns at once when nothing changed.
+     */
+    suspend fun ensureSuite() {
+        if (!hasStorageAccess()) return
+        suiteLock.lock()
+        try {
+            withContext(Dispatchers.IO) {
+                val s = data.value.settings
+                val root = s.romRoot
+                val above = Suite.ofGames(root)
+                val key = root + "|" + s.suiteFolder
+                val set = s.suiteFolder.takeIf { it.isNotBlank() }?.let { File(it) }
+                if (key == suiteDone && set?.isDirectory == true && File(set, HearthFolder.MARKER).isFile) { suiteMissing = false; return@withContext }
+                val found = Suite.find()
+                // its SD card is out: wait for it, never make or take another one instead
+                if (above == null && set != null && !Suite.storageThere(set.path)) { suiteMissing = true; return@withContext }
+                val target = above ?: set ?: when {
+                    root.isBlank() -> null
+                    found.size == 1 -> found[0].dir
+                    found.size > 1 -> { if (!s.suiteAsked) suiteQuestion = true; null }
+                    else -> Suite.storageOf(root)?.let { File(it.root, HearthFolder.NAME) }
+                }
+                // two folders and the games in one of them: that one is in use, and the player is asked once about the other
+                if (above != null && found.size > 1 && !s.suiteAsked) suiteQuestion = true
+                if (target == null) { suiteMissing = set != null; return@withContext }
+                if (!Suite.storageThere(target.path) || (above != null && !target.isDirectory)) { suiteMissing = true; return@withContext }
+                runCatching {
+                    Suite.ensure(target, root)
+                    Suite.bringOwn(target, Backup.oldDir(), Backup.oldDir())
+                    if (s.suiteFolder != target.path) set { it.copy(suiteFolder = target.path) }
+                    suiteMissing = false
+                    suiteDone = root + "|" + target.path
+                }
+            }
+        } finally { suiteLock.unlock() }
     }
 
-    /** The Hearth ROM folder when it is there already, on any storage. Hearth then no longer offers to create it. */
-    fun hearthFolder(): String? = storageChoices().map { it.second }.firstOrNull { File(it).isDirectory }
+    /** The folder of the games, chosen by the player. Choosing the Hearth folder itself means the games in it. */
+    fun useRoms(path: String) {
+        viewModelScope.launch {
+            val p = withContext(Dispatchers.IO) { File(path).let { f -> if (HearthFolder.isHearthFolder(f.name) { File(f, it).exists() }) Suite.gamesOf(f).path else path } }
+            set { it.copy(romRoot = p) }
+            ensureSuite()
+            scanAll()
+        }
+    }
+
+    /** Uses the Hearth folder [dir] that is there already, perhaps made by another app: only what is missing is created. */
+    fun useSuite(dir: File) {
+        viewModelScope.launch {
+            val roms = withContext(Dispatchers.IO) { Suite.gamesOf(dir) }
+            val none = withContext(Dispatchers.IO) { Suite.storageThere(roms.path) && Catalog.systems.none { Scanner.findFolder(roms.path, it) != null } }
+            set { it.copy(suiteFolder = dir.path) }
+            if (none) createHearthFolders(roms.path).onFailure { say(it.message ?: "Could not create the folders") } else set { it.copy(romRoot = roms.path) }
+            ensureSuite()
+            scanAll()
+        }
+    }
+
+    /** What to do with the games of the folder that is not kept. */
+    enum class Merge { COPY, MOVE, LEAVE }
+
+    /**
+     * Keeps the Hearth folder [keep]. The games of [others] are copied there, moved there, or left alone; nothing is overwritten and no folder is deleted.
+     * Hearth's own backups and favorites of the others come along. Everything is checked for room first.
+     */
+    fun keepSuite(keep: File, others: List<File>, how: Merge) {
+        dialog = null
+        suiteQuestion = false
+        fetchJob?.cancel()
+        fetchJob = viewModelScope.launch {
+            busy = "Looking at the folders"
+            val before = data.value.settings.romRoot
+            // with a folder of one's own for the games, that is where they go
+            val own = before.isNotBlank() && Suite.ofGames(before) == null && withContext(Dispatchers.IO) { (others + keep).none { Suite.gamesOf(it).path == before } }
+            val now = withContext(Dispatchers.IO) { if (own) File(before) else Suite.gamesOf(keep) }
+            val from = withContext(Dispatchers.IO) { others.map { Suite.gamesOf(it) } }
+            val plans = if (how == Merge.LEAVE) emptyList() else withContext(Dispatchers.IO) { from.map { Suite.plan(it, now) } }
+            val need = plans.sumOf { it.bytes }
+            val free = withContext(Dispatchers.IO) { Suite.storageOf(now.path)?.root?.usableSpace ?: Long.MAX_VALUE }
+            // a little stays free, and a game that is moved needs its room twice until its copy is checked: it is on another storage, so that is the same sum
+            if (need > 0 && need + 50_000_000L > free) {
+                busy = null
+                dialog = Dlg.Info("Not enough room", "The folder you want to keep has " + sizeText(free) + " left, and the games need " + sizeText(need) + ". Nothing was changed.")
+                return@launch
+            }
+            var copied = 0
+            var failed = 0
+            var stopped = false
+            val total = plans.sumOf { it.steps.size }
+            stoppable = total > 0
+            try {
+                val job = coroutineContext[kotlinx.coroutines.Job]
+                var base = 0
+                for (p in plans) {
+                    val r = withContext(Dispatchers.IO) {
+                        Suite.run(p, how == Merge.MOVE, { job?.isActive != false }) { i, _ -> busy = (if (how == Merge.MOVE) "Moving" else "Copying") + " files " + (base + i) + " of " + total }
+                    }
+                    copied += r.copied; failed += r.failed; base += p.steps.size
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { stopped = true; throw e } finally {
+                stoppable = false
+                // also after Stop: the folder is chosen, and what was copied is there
+                withContext(kotlinx.coroutines.NonCancellable) {
+                    withContext(Dispatchers.IO) {
+                        val mine = !own
+                        if (mine) store.update { d -> Suite.follow(d, from, now).let { it.copy(settings = it.settings.copy(romRoot = now.path)) } }
+                        set { it.copy(suiteFolder = keep.path, suiteAsked = true) }
+                        if (mine && !now.isDirectory && Suite.storageThere(now.path)) now.mkdirs()
+                    }
+                    ensureSuite()
+                    val changed = withContext(Dispatchers.IO) {
+                        others.forEach { o -> runCatching { Suite.bringOwn(keep, Suite.backups(o), Suite.shared(o)) } }
+                        runCatching { SharedGames.sync(sharedDirs(), data.value, alsoRead = others.map { Suite.shared(it) }) }.getOrDefault(emptyMap())
+                    }
+                    takeShared(changed)
+                    busy = null
+                    val there = plans.sumOf { it.there }
+                    say(
+                        if (stopped || copied + failed < total) "Stopped. " + counted(copied, "file") + if (how == Merge.MOVE) " moved" else " copied"
+                        else if (total == 0) "The Hearth folder is set"
+                        else counted(copied, "file") + (if (how == Merge.MOVE) " moved" else " copied") + (if (there > 0) ", $there were there already" else "") + (if (failed > 0) ", $failed failed and stay where they are" else ""),
+                        6000,
+                    )
+                    scanAll(silent = true)
+                }
+            }
+        }
+    }
+
+    /** "Not now" in the question: nothing changes. Settings, Library can ask again. */
+    fun laterSuite() { suiteQuestion = false; dialog = null; set { it.copy(suiteAsked = true) } }
+
+    fun sizeText(b: Long): String = if (b >= 1_000_000_000L) String.format(java.util.Locale.US, "%.1f GB", b / 1e9) else (b / 1_000_000L).coerceAtLeast(if (b > 0) 1 else 0).toString() + " MB"
+
+    /** Where the shared files are: in the Hearth folder, and for a few versions in the old place too. */
+    private fun sharedDirs(): List<File> = listOfNotNull(suiteDir()?.let { Suite.shared(it) }, Backup.oldDir())
 
     /**
      * Makes the Hearth ROM folder with one empty subfolder per catalog platform. Existing folders stay as they are, nothing is copied or deleted.
@@ -532,8 +683,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (!f.exists()) { if (f.mkdirs()) made++ }
         }
         // BIOS files for the emulators that need them (Cauldron looks here); the scanner skips this folder
-        File(base, "bios").mkdirs()
+        File(base, HearthFolder.BIOS).mkdirs()
         set { it.copy(romRoot = root) }
+        viewModelScope.launch { ensureSuite() }
         made
     }
 
@@ -628,16 +780,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setHidden(g: GameEntry, hidden: Boolean) { editMeta(g.id) { it.copy(hidden = hidden, hiddenAt = System.currentTimeMillis()) }; syncShared() }
 
     /**
-     * Shares favorites and hidden games with Cauldron through two small files in Documents/Hearth (see [SharedGames]): takes over what the
+     * Shares favorites and hidden games with Cauldron through two small files in the Hearth folder (see [SharedGames]): takes over what the
      * other app changed more recently and writes Hearth's own file. Runs when Hearth opens or comes back, after a scan and after each change.
      */
     fun syncShared() {
         viewModelScope.launch {
-            val changed = withContext(Dispatchers.IO) { runCatching { SharedGames.sync(Backup.dir(), data.value) }.getOrDefault(emptyMap()) }
-            if (changed.isNotEmpty()) store.update { d ->
-                // only the shared settings are taken over, so nothing else that changed meanwhile is overwritten
-                d.copy(meta = d.meta + changed.mapValues { (id, n) -> (d.meta[id] ?: GameMeta()).copy(favorite = n.favorite, favoriteAt = n.favoriteAt, hidden = n.hidden, hiddenAt = n.hiddenAt) })
-            }
+            ensureSuite()
+            takeShared(withContext(Dispatchers.IO) { runCatching { SharedGames.sync(sharedDirs(), data.value) }.getOrDefault(emptyMap()) })
+        }
+    }
+    private fun takeShared(changed: Map<String, GameMeta>) {
+        if (changed.isNotEmpty()) store.update { d ->
+            // only the shared settings are taken over, so nothing else that changed meanwhile is overwritten
+            d.copy(meta = d.meta + changed.mapValues { (id, n) -> (d.meta[id] ?: GameMeta()).copy(favorite = n.favorite, favoriteAt = n.favoriteAt, hidden = n.hidden, hiddenAt = n.hiddenAt) })
         }
     }
     fun setGameEmulator(g: GameEntry, emuId: String?) = editMeta(g.id) { it.copy(emulatorId = emuId) }
@@ -1634,9 +1789,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun backupNow() {
         viewModelScope.launch(Dispatchers.IO) {
             val s = data.value.settings
-            val r = runCatching { Backup.write(store, s.backupKeys) }
+            ensureSuite()
+            val r = runCatching { Backup.write(store, s.backupKeys, suiteDir()) }
             withContext(Dispatchers.Main) {
-                r.onSuccess { set { x -> x.copy(lastBackup = System.currentTimeMillis()) }; say("Saved " + it.name) }
+                r.onSuccess { set { x -> x.copy(lastBackup = System.currentTimeMillis()) }; say(if (suiteMissing) "Hearth folder not found. Saved in Documents/Hearth instead" else "Saved " + it.name) }
                     .onFailure { say("Backup failed: " + (it.message ?: "")) }
             }
         }

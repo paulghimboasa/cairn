@@ -203,6 +203,10 @@ data class Settings(
     /** The artwork search that a new SteamGridDB key starts is not finished yet: it carries on at the next start. */
     val artPending: Boolean = false,
     val romRoot: String = "",
+    /** The one Hearth folder of the suite (see Suite), as a full path. Empty until there is one. */
+    val suiteFolder: String = "",
+    /** The player was asked which of two Hearth folders to keep, so Hearth does not ask at every start. */
+    val suiteAsked: Boolean = false,
     val lastGameId: String? = null,
     val lastSystemId: String? = null,
     val repo: String = "",

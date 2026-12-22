@@ -58,7 +58,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- "Match Hearth" in Cauldron and Ember: any app may read the theme, the accent colour and the confirm button. Read-only, nothing personal. -->
+        <!-- "Match Hearth" in Cauldron and Ember: any app may read the theme, the accent colour, the confirm button and where the Hearth folder is. Read-only, nothing personal. -->
         <provider
             android:name=".ThemeProvider"
             android:authorities="${applicationId}.theme"

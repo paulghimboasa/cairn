@@ -101,6 +101,15 @@ fun AppRoot(vm: AppViewModel) {
             if (vm.qamTourDue() && vm.dialog == null && !vm.qamUp) vm.startQamTour()
         }
     }
+    // two Hearth folders: asked during the setup right away, else when nothing else is going on
+    LaunchedEffect(vm.suiteQuestion, vm.dialog == null, vm.busy == null, vm.splash, vm.setupSplash, vm.tourPending, vm.current) {
+        val home = vm.current is Screen.Platforms || vm.current is Screen.Games
+        if (vm.suiteQuestion && vm.dialog == null && !vm.splash && !vm.setupSplash && (vm.current is Screen.FirstRun || (home && !vm.tourPending && vm.busy == null && vm.launching == null && !vm.qamUp))) {
+            kotlinx.coroutines.delay(600)
+            if (vm.suiteQuestion && vm.dialog == null) vm.dialog = app.hearth.home.Dlg.TwoFolders
+        }
+    }
+    LaunchedEffect(vm.suiteMissing, vm.splash) { if (vm.suiteMissing && !vm.splash) vm.say("Hearth folder not found. Nothing was deleted", 5000) }
     // one-time tips: no artwork yet (after the covers had time to arrive), no emulator for a platform
     val tipIdle = vm.dialog == null && vm.busy == null && vm.launching == null && !vm.tourPending && !vm.setupSplash && !vm.splash
     LaunchedEffect(tipIdle, vm.emuChecked, vm.current, d.settings.tourDone, d.settings.tipArtDone, d.settings.tipEmuDone, vm.libraryEmpty()) {

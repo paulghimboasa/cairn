@@ -87,7 +87,7 @@ jobs:
       - name: Draw the Firelight pictures
         if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
         continue-on-error: true
-        run: gradle -Pfirelight=true testStandardDebugUnitTest --tests "app.hearth.home.FirelightShotsTest" --stacktrace
+        run: gradle -Pfirelight=true testStandardDebugUnitTest --tests "app.hearth.home.*" --stacktrace
 
       # The same pictures in the log, one line each, for checking from where the artifact zip cannot be opened.
       - name: Firelight pictures in the log

@@ -264,7 +264,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
                 }
                 Spacer(Modifier.height(4.dp))
                 CButton("Choose another folder", {
-                    vm.pickFolder?.invoke { path -> vm.set { it.copy(romRoot = path) }; vm.rescan() }
+                    vm.pickFolder?.invoke { path -> vm.useRoms(path) }
                 })
             }
         } else if (tiles.isEmpty()) {
@@ -1255,19 +1255,20 @@ fun FirstRunScreen(vm: AppViewModel) {
                         )
                     }
                     // a Hearth folder from an earlier install or an earlier try is offered, so it is not created twice
-                    val made = remember(d.settings.romRoot, access) { vm.hearthFolder() != null }
-                    val found = remember(d.settings.romRoot, access) { vm.storageChoices().filter { java.io.File(it.second).isDirectory && it.second != d.settings.romRoot } }
+                    val there = remember(d.settings.romRoot, d.settings.suiteFolder, access) { app.hearth.home.Suite.find() }
+                    val found = there.filter { it.dir.path != d.settings.suiteFolder }
                     // the choices as cards, two to a row, in the same order as before; Next stands under them
                     class Choice(val title: String, val sub: String, val act: () -> Unit)
                     val choices = buildList {
-                        found.forEach { (label, path) -> add(Choice("Use the folder on $label", path) { vm.set { it.copy(romRoot = path) }; vm.rescan() }) }
+                        // two of them: Hearth asks which one to keep, it never chooses by itself
+                        if (there.size > 1) add(Choice("Two Hearth folders found", "Choose which one to keep") { vm.dialog = Dlg.TwoFolders })
+                        else found.forEach { pl -> add(Choice("Use the Hearth folder", "It is on: " + pl.label + ". Only what is missing is added") { vm.useSuite(pl.dir) }) }
                         add(Choice(if (d.settings.romRoot.isBlank()) "Choose a folder" else "Choose another", "Open the folder picker") {
                             vm.pickFolder?.invoke { path ->
-                                vm.set { it.copy(romRoot = path) }
-                                vm.rescan()
+                                vm.useRoms(path)
                             }
                         })
-                        if (!made) add(Choice("Create a Hearth folder", "One empty folder for every platform") { vm.dialog = Dlg.CreateFolder })
+                        if (there.isEmpty()) add(Choice("Create a Hearth folder", "One empty folder for every platform") { vm.dialog = Dlg.CreateFolder })
                     }
                     Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                         choices.chunked(2).forEachIndexed { r, row ->
@@ -1291,7 +1292,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                         SettingRow("ES-DE", "Pick the ES-DE folder. Favorites and covers come over", null, Modifier.focusRequester(fr)) { vm.pickFolder?.invoke { vm.importedInSetup = true; vm.importFrom("esde", it) } }
                         SettingRow("Pegasus", "Pick the folder with metadata.pegasus.txt. Launch commands come over") { vm.pickFolder?.invoke { vm.importedInSetup = true; vm.importFrom("pegasus", it) } }
                         SettingRow("Folder of images", "Pictures named like the games become covers") { vm.pickFolder?.invoke { vm.importedInSetup = true; vm.importFrom("media", it) } }
-                        val backups = remember { app.hearth.home.Backup.list() }
+                        val backups = remember { app.hearth.home.Backup.list(vm.suiteDir()) }
                         backups.take(3).forEach { f ->
                             SettingRow("Restore " + f.name.removePrefix("hearth-backup-").removeSuffix(".json"), "Your current platforms, favorites and settings are replaced", "Restore") {
                                 vm.dialog = Dlg.Confirm("Restore this backup?", "Your current platforms, favorites and settings are replaced.", danger = true) { vm.importedInSetup = true; vm.restore(f) }

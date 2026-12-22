@@ -12,15 +12,15 @@ Hearth starts your emulators and keeps your collection tidy. It contains no game
 
 ## What it does
 
-- **One library for every platform.** Point Hearth at your ROM folder and it adds each platform folder it recognises (`snes`, `psx`, `switch` and so on). "Create a Hearth folder" makes the whole tree, including `Roms/bios`.
+- **One library for every platform.** Point Hearth at your ROM folder and it adds each platform folder it recognises (`snes`, `psx`, `switch` and so on). "Create a Hearth folder" makes the whole tree, including `Roms/bios`. It is the one folder for every Hearth app: games, backups and shared favorites.
 - **Built for a handheld.** Everything works with a controller, on 16:9 first and any other aspect ratio too. Home, Showcase and list views, favorites, hidden games and collections.
 - **Artwork.** Covers, heroes and logos from SteamGridDB, TheGamesDB and other sources, with your own pictures as an override.
 - **Starts your emulators.** Launch commands become an Android intent, never a shell command. You can edit the command of every platform.
-- **Cauldron.** The companion emulator (a Lemuroid fork) starts with a seamless handover in Hearth's colours, and favorites and hidden games are shared between the two apps through small files in `Documents/Hearth`.
+- **Cauldron.** The companion emulator (a Lemuroid fork) starts with a seamless handover in Hearth's colours, and favorites and hidden games are shared between the two apps through small files in the Hearth folder (`Hearth/Shared`).
 - **One look.** Cauldron and Ember, the companion keyboard, can follow Hearth's theme, accent colour and confirm button with their "Match Hearth" switch (from version 0.2.0 on).
 - **PC and Android games.** GameNative, Winlator, DroidDeck, Peanuts Native and installed apps can sit beside your ROMs.
 - **Two editions.** *Standard*, and *QAM* with the Quick Access Menu for handhelds that need it (extra permissions: write settings, notification policy, Wi-Fi state).
-- **Backups.** One JSON file in `Documents/Hearth`; API keys are left out unless you turn that on.
+- **Backups.** One JSON file in `Hearth/Backups`; API keys are left out unless you turn that on.
 
 ## Install
 

@@ -857,6 +857,26 @@ class FirelightShotsTest {
         org.junit.Assert.assertEquals(Screen.Games("gba"), vm.current)
     }
 
+    // ---- the one Hearth folder
+    private fun folders(name: String, marked: Boolean, phone: Boolean = false) {
+        val base = java.io.File(org.robolectric.RuntimeEnvironment.getApplication().cacheDir, "folders").apply { deleteRecursively() }
+        val a = java.io.File(base, "a"); val b = java.io.File(base, "b")
+        for (i in 1..4) java.io.File(a, "Hearth/Roms/snes/g$i.sfc").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(600_000)) }
+        for (s in listOf("gba" to "gba", "snes" to "sfc", "nes" to "nes", "gb" to "gb")) for (i in 1..3) java.io.File(b, "Hearth/Roms/${s.first}/h$i.${s.second}").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(500_000)) }
+        val old = Suite.storages
+        Suite.storages = { listOf(Suite.Storage("primary", "Internal storage", a), Suite.Storage("1234-5678", "SD card", b)) }
+        try {
+            real(name, library { it.copy(controllerMode = if (phone) 2 else 1) }, then = { vm, settle ->
+                rule.runOnUiThread { vm.dialog = Dlg.TwoFolders }; settle(700)
+                repeat(20) { Thread.sleep(30); settle(30) }
+                if (marked) { press(right); settle(300); press(enter); settle(500) }
+            })
+        } finally { Suite.storages = old }
+    }
+    @Test fun realTwoFolders() = folders("real_two_folders", false)
+    @Test fun realTwoFoldersChosen() = folders("real_two_folders_chosen", true)
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneTwoFolders() = folders("real_phone_two_folders", true, true)
+
     // ---- the window of pictures
     private fun pictures(name: String, data: AppData = artLibrary { it.copy(controllerMode = 2) }, then: (AppViewModel, (Long) -> Unit) -> Unit = { _, _ -> }) = real(name, data, then = { vm, settle ->
         // no network here: the list of the source is a set of drawn pictures
