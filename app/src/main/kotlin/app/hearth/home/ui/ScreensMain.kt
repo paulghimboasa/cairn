@@ -36,6 +36,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.text.style.TextOverflow
+import app.hearth.home.ui.firelight.FireApp
+import app.hearth.home.ui.firelight.FireBrand
+import app.hearth.home.ui.firelight.FireContinueTile
+import app.hearth.home.ui.firelight.FireEmberDot
+import app.hearth.home.ui.firelight.FireSpec
+import app.hearth.home.ui.firelight.FireTile
+import app.hearth.home.ui.firelight.FireType
+import app.hearth.home.ui.firelight.fireText
+import app.hearth.home.ui.firelight.fireTitle
+import app.hearth.home.ui.firelight.hearth.LocalItemFocused
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -133,16 +146,19 @@ private fun PlatformsNormal(vm: AppViewModel) {
     val fav = remember(d.games, d.meta) { vm.favorites() }
     val rec = remember(d.games, d.meta) { vm.recent() }
 
-    data class Tile(val id: String, val name: String, val sub: String, val ok: Boolean?, val game: GameEntry? = null)
+    /** [short] is the line on a tile, [sub] the longer one in the list. */
+    data class Tile(val id: String, val name: String, val sub: String, val short: String, val ok: Boolean?, val game: GameEntry? = null)
     val last = d.settings.lastGameId?.let { id -> vm.allVisible().find { it.id == id } }
     val tiles = buildList {
-        if (last != null) add(Tile("__continue", "Continue", last.title + "  ·  " + (d.systems.find { it.id == last.systemId }?.name ?: ""), null, last))
-        if (rec.isNotEmpty() && d.settings.showRecent) add(Tile("__recent", "Recent", counted(rec.size, "game"), null))
-        if (fav.isNotEmpty() && d.settings.showFavorites) add(Tile("__fav", "Favorites", counted(fav.size, "game"), null))
+        if (last != null) add(Tile("__continue", "Continue", last.title + "  ·  " + (d.systems.find { it.id == last.systemId }?.name ?: ""), "", null, last))
+        if (rec.isNotEmpty() && d.settings.showRecent) add(Tile("__recent", "Recent", counted(rec.size, "game"), counted(rec.size, "game"), null))
+        if (fav.isNotEmpty() && d.settings.showFavorites) add(Tile("__fav", "Favorites", counted(fav.size, "game"), counted(fav.size, "game"), null))
         d.systems.forEach { s ->
             val emu = Catalog.all(d).find { it.id == s.emulatorId }
             val n = d.games[s.id].orEmpty().count { d.meta[it.id]?.hidden != true }
-            add(Tile(s.id, s.name, counted(n, "game") + "  ·  " + (emu?.name ?: "No emulator"), emu?.let { vm.isInstalled(it) }))
+            val ok = emu != null && vm.isInstalled(emu)
+            val which = if (emu == null) "No emulator yet" else if (ok) emu.name else emu.name + " is not installed"
+            add(Tile(s.id, s.name, counted(n, "game") + "  ·  " + which, if (ok) counted(n, "game") else "No emulator yet", ok))
         }
     }
 
@@ -180,15 +196,12 @@ private fun PlatformsNormal(vm: AppViewModel) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-    if (showcase) Backdrop(hero, d.settings.bgBlur)
+    if (showcase) { Backdrop(hero, d.settings.bgBlur); FireWarmth() }
     Frame(
         "Hearth",
         hints,
         headerCenter = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Mark(30.dp)
-                Label("Hearth", size = 26, weight = FontWeight.SemiBold)
-            }
+            FireBrand(FireApp.Hearth, "Hearth", p.fire)
         },
         status = true,
         hasTrailing = false,
@@ -223,35 +236,44 @@ private fun PlatformsNormal(vm: AppViewModel) {
         } else Column(Modifier.fillMaxSize()) {
           Box(Modifier.weight(1f)) {
            if (grid) {
+            // the canvas's tiles at Hearth's own size: four to a row on a handheld, the Continue tile two wide
+            val wide = LocalScreenSize.current.width
+            val columns = if (wide < 600.dp) (if (upright()) 2 else 3) else if (wide < 1000.dp) 4 else 5
+            val tileH = if (columns == 5) 150.dp else 122.dp
             LazyVerticalGrid(
-                GridCells.Adaptive(190.dp), Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+                GridCells.Fixed(columns), Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
+                horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
             ) {
-                itemsIndexed(tiles) { i, t ->
-                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr).tourTarget(vm, "tile") else Modifier).fillMaxWidth().height(118.dp), RoundedCornerShape(16.dp), background = p.surface, onFocus = { focusedTile = t.id }, onLongClick = tileSettings(t)) {
-                        Column(Modifier.padding(16.dp)) {
-                            Label(t.name, size = 20, weight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(4.dp))
-                            SubLabel(t.sub, maxLines = 1)
-                            if (t.ok != null) {
-                                Spacer(Modifier.height(8.dp))
-                                Pill(if (t.ok == true) "Ready" else "Emulator missing", t.ok)
-                            }
-                        }
+                itemsIndexed(tiles, span = { _, t -> GridItemSpan(if (t.game != null) 2 else 1) }) { i, t ->
+                    FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr).tourTarget(vm, "tile") else Modifier).fillMaxWidth().height(tileH), plain = true, onFocus = { focusedTile = t.id }, onLongClick = tileSettings(t)) {
+                        val on = LocalItemFocused.current
+                        if (t.game != null) {
+                            val m = d.meta[t.game.id]
+                            val sys = d.systems.find { it.id == t.game.systemId }
+                            FireContinueTile(
+                                if (sys != null) "Continue · " + Catalog.shortName(sys) else "Continue", t.game.title,
+                                listOfNotNull(
+                                    m?.lastPlayed?.takeIf { it > 0 }?.let { "Played " + agoText(it) },
+                                    m?.plays?.takeIf { it > 1 }?.let { "$it times" },
+                                ).joinToString("  ·  "),
+                                p.fire, on, Modifier.fillMaxSize(), titleSize = if (columns == 5) 36f else 30f, animate = LocalAnim.current,
+                            )
+                        } else FireTile(t.name, t.short, p.fire, on, Modifier.fillMaxSize(), t.ok, LocalAnim.current)
                     }
                 }
             }
            } else {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(tiles) { i, t ->
                     FocusBox({ openTile(t) }, (if (i == 0) Modifier.focusRequester(fr).tourTarget(vm, "tile") else Modifier).fillMaxWidth(), background = p.surface, onFocus = { focusedTile = t.id }, onLongClick = tileSettings(t)) {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Label(t.name, size = 19, weight = FontWeight.Medium)
-                                SubLabel(t.sub, maxLines = 1)
+                        val q = LocalPal.current
+                        Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                BasicText(t.name, style = fireTitle(20.sp, q.text, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                BasicText(t.sub, style = fireText(FireType.SMALL, q.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            if (t.ok == false) { Spacer(Modifier.width(10.dp)); Pill("Emulator missing", false) }
+                            if (t.ok != null) { Spacer(Modifier.width(12.dp)); FireEmberDot(t.ok, p.fire) }
                         }
                     }
                 }
@@ -259,7 +281,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
            }
           }
           // always the same place: centred, just above the bottom bar
-          Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+          Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
               HButton({ vm.dialog = Dlg.AddSystem }, Modifier.tourTarget(vm, "add"), icon = Icons.addPlatform, label = "Add platform")
               if (d.systems.size > 1) HButton({ vm.reorderMode = true }, label = "Reorder")
           }

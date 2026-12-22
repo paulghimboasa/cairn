@@ -53,6 +53,7 @@ import app.hearth.home.AppViewModel
 import app.hearth.home.Catalog
 import app.hearth.home.Screen
 import app.hearth.home.SystemCfg
+import app.hearth.home.ui.firelight.FireStatus
 import kotlinx.coroutines.delay
 import java.util.Date
 
@@ -111,29 +112,9 @@ fun StatusBar() {
         }
     }
     // display only: Select and the swipe from the right edge open the Quick Access Menu
-    Row(
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Label(time, size = 15)
-        if (level >= 0) {
-            BatteryIcon(level, p.text)
-            Label("$level%", Modifier.padding(start = 0.dp), 15)
-        }
-    }
+    FireStatus(time, level.takeIf { it >= 0 }, p.fire)
 }
 
-/** A battery drawn as an outline that fills up with the charge. It turns red when nearly empty. */
-@Composable
-private fun BatteryIcon(level: Int, color: androidx.compose.ui.graphics.Color) {
-    val frac = (level / 100f).coerceIn(0f, 1f)
-    val fill = if (level <= 15) androidx.compose.ui.graphics.Color(0xFFFF6B6B) else color
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 26.dp, height = 13.dp).border(1.5.dp, color, RoundedCornerShape(3.dp)).padding(2.dp)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(fill, RoundedCornerShape(1.dp)))
-        }
-        Box(Modifier.size(width = 2.dp, height = 6.dp).background(color, RoundedCornerShape(topEnd = 1.dp, bottomEnd = 1.dp)))
-    }
-}
 
 private fun batteryLevel(ctx: Context): Int {
     val i: Intent = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return -1
@@ -232,8 +213,8 @@ fun MainBar(
         // a handheld with a small, almost square screen: icon buttons for Apps and Search, then the controller hints that fit
         // (the menu and the view button sit behind Start)
         Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").fireBar().height(56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (showApps) HButton(apps.onClick, icon = apps.icon)
-            HButton(search.onClick, Modifier.tourTarget(vm, "search"), icon = search.icon)
+            if (showApps) HButton(apps.onClick, icon = apps.icon, size = 42.dp)
+            HButton(search.onClick, Modifier.tourTarget(vm, "search"), icon = search.icon, size = 42.dp)
             Spacer(Modifier.weight(1f))
             BarHints(vm, hints, inert)
         }
@@ -245,8 +226,8 @@ fun MainBar(
         }
     } else {
         Row(Modifier.fillMaxWidth().tourTarget(vm, "bar").fireBar().height(56.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (showApps) HButton(apps.onClick, Modifier.tourTarget(vm, "apps"), icon = apps.icon, label = apps.label)
-            if (view != null) HButton(view.onClick, icon = view.icon)
+            if (showApps) HButton(apps.onClick, Modifier.tourTarget(vm, "apps"), icon = apps.icon, label = apps.label, size = 42.dp)
+            if (view != null) HButton(view.onClick, icon = view.icon, size = 42.dp)
             Spacer(Modifier.weight(1f))
             BarHints(vm, hints, inert)
         }

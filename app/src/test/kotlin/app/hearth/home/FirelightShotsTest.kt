@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import app.hearth.home.ui.AppRoot
 import app.hearth.home.ui.firelight.*
 import app.hearth.home.ui.firelight.hearth.*
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -423,16 +424,16 @@ class FirelightShotsTest {
      */
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     private fun real(name: String, data: AppData?, open: ((AppViewModel) -> Unit)? = null) {
-        val app = org.robolectric.RuntimeEnvironment.getApplication()
-        java.io.File(app.filesDir, "appdata.json").let { f ->
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        java.io.File(context.filesDir, "appdata.json").let { f ->
             if (data == null) f.delete() else f.writeText(kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(AppData.serializer(), data))
         }
-        val vm = AppViewModel(app)
+        val vm = AppViewModel(context)
         vm.controller = true
         rule.setContent {
             val input = androidx.compose.ui.platform.LocalInputModeManager.current
             androidx.compose.runtime.LaunchedEffect(Unit) { input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
-            app.hearth.home.ui.AppRoot(vm)
+            AppRoot(vm)
         }
         // the app's own short waits (the splash, the first focus) run on the main looper and on the test's clock
         fun settle(ms: Long) {
@@ -481,4 +482,11 @@ class FirelightShotsTest {
     private fun sampleEmulator() = EmulatorDef(id = "sample", name = "Cauldron", packages = listOf(org.robolectric.RuntimeEnvironment.getApplication().packageName))
 
     @Test fun realStart() = real("real_start", null)
+
+    @Test fun realHome() = real("real_home", library())
+    @Test fun realHomeLight() = real("real_home_light", library { it.copy(theme = ThemeMode.LIGHT) })
+    @Test fun realHomeAmoled() = real("real_home_amoled", library { it.copy(theme = ThemeMode.AMOLED) })
+    @Test fun realHomeList() = real("real_home_list", library { it.copy(platformGrid = false) })
+    @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realHome43() = real("real_home_43", library())
+    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realHomeUpright() = real("real_home_upright", library { it.copy(controllerMode = 2) })
 }
