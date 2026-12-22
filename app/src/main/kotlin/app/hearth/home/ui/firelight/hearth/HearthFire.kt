@@ -159,7 +159,8 @@ fun FireHearthHome(
                             }
                         }
                         val left = columns - row.sumOf { items[it] }
-                        if (left > 0) Spacer(Modifier.weight(left.toFloat()))
+                        // one empty place per missing column, so the gaps add up as in a full row
+                        repeat(left) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
