@@ -197,8 +197,6 @@ fun QamPanel(vm: AppViewModel) {
     var nKey by remember { mutableStateOf<String?>(null) }
     val onItem: (String, String?) -> Unit = { kind, key -> nKind = kind; nKey = key }
     var nAccess by remember { mutableStateOf(Notifs.hasAccess(ctx)) }
-    // like a dialog: pull the controller into the panel, and keep it there. Only once it stands: on its way the focus stays where it was
-    LaunchedEffect(vm.qamFull) { if (vm.qamFull && !hasFocus && vm.dialog == null) runCatching { fr.requestFocus() } }
     // When the focused row disappears (an app closed, a notification or the activity log cleared) the focus must stay in the menu
     // and not fall through to the screen below, so it is taken back as soon as it is lost.
     LaunchedEffect(Unit) {
@@ -217,6 +215,9 @@ fun QamPanel(vm: AppViewModel) {
     }
     // what was selected in another tab does not count
     LaunchedEffect(tab) { nKind = ""; nKey = null }
+    // like a dialog: pull the controller into the panel, and keep it there. Only once it stands: on its way the focus stays where it was.
+    // After the line above, so what gets the focus here still counts
+    LaunchedEffect(vm.qamFull) { if (vm.qamFull && !hasFocus && vm.dialog == null) runCatching { fr.requestFocus() } }
     // X dismisses the focused notification, finished job or launch (the controller's X button comes through the input bus)
     val curTab by rememberUpdatedState(tab)
     val curKind by rememberUpdatedState(nKind)

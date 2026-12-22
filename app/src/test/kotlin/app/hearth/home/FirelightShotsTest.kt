@@ -801,7 +801,7 @@ class FirelightShotsTest {
             val a = if (upright) Offset(width / 2f, height - reach - 6f) else Offset(width - reach - 6f, height / 2f)
             down(a)
             val by = reach * share
-            for (i in 1..20) { advanceEventTime(ms / 20); moveTo(if (upright) a.copy(y = a.y + by * i / 20) else a.copy(x = a.x + by * i / 20)) }
+            for (i in 1..20) { advanceEventTime(ms / 20); moveTo(if (upright) a.copy(y = a.y + by * i / 20) else a.copy(x = a.x + by * i / 20), delayMillis = 0) }
             if (up) { advanceEventTime(ms / 20); up() }
         }
         drag(0.22f, 900); settle(600)
