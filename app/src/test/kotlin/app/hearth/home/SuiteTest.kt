@@ -190,4 +190,117 @@ class SuiteTest {
         assertTrue(File(new, "hearth-shared.json").isFile && File(old, "hearth-shared.json").isFile)
         assertEquals(was, File(old, "cauldron-shared.json").readText())
     }
+
+    // ---------- the whole way through Hearth ----------
+
+    /** Hearth with [data], allowed to read files, after its start. */
+    private fun hearth(data: AppData): AppViewModel {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        File(context.filesDir, "appdata.json").writeText(kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(AppData.serializer(), data))
+        org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.AppOpsManager::class.java))
+            .setMode("android:manage_external_storage", android.os.Process.myUid(), context.packageName, android.app.AppOpsManager.MODE_ALLOWED)
+        val vm = AppViewModel(context)
+        wait("the start") { vm.appsReadForTest() }
+        return vm
+    }
+    private fun AppViewModel.appsReadForTest() = hasStorageAccess() && (data.value.settings.suiteFolder.isNotBlank() || suiteMissing || suiteQuestion || data.value.settings.romRoot.isBlank())
+    private fun wait(what: String, done: () -> Boolean) {
+        repeat(400) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20)); if (done()) return; Thread.sleep(10) }
+        throw AssertionError("still waiting for $what")
+    }
+    private fun library(roms: File): AppData {
+        val g = File(roms, "snes/one.sfc").path
+        return AppData(
+            settings = Settings(romRoot = roms.path, firstRunDone = true, tourDone = true, ratioMigrated = true, animations = false, uiSounds = false, autoUpdate = false, autoCover = false, weeklyBackup = false),
+            systems = listOf(SystemCfg("snes", "SNES", roms.path + "/snes", listOf("sfc"), "x", catalogId = "snes")),
+            games = mapOf("snes" to listOf(GameEntry(Scanner.gameId(g), "snes", "one", g))),
+            meta = mapOf(Scanner.gameId(g) to GameMeta(favorite = true, favoriteAt = 5, plays = 7)),
+        )
+    }
+
+    @Test fun startMakesTheFolder() {
+        val roms = File(inner, "Hearth/Roms"); file(roms, "snes/one.sfc")
+        val vm = hearth(library(roms))
+        assertEquals(File(inner, "Hearth").path, vm.data.value.settings.suiteFolder)
+        assertTrue(File(inner, "Hearth/suite.json").isFile && File(inner, "Hearth/Backups").isDirectory)
+        assertFalse(vm.suiteQuestion); assertFalse(vm.suiteMissing)
+        wait("the shared file") { File(inner, "Hearth/Shared").isDirectory }
+        vm.backupNow()
+        wait("the backup") { Backup.inDir(File(inner, "Hearth/Backups")).isNotEmpty() }
+        assertEquals("the old place gets it too", 1, Backup.inDir(Backup.oldDir()).size)
+    }
+
+    @Test fun movingThroughHearth() {
+        val (a, b) = two()
+        val vm = hearth(library(a))
+        assertTrue("two folders: Hearth asks", vm.suiteQuestion)
+        assertEquals("until then nothing changes", a.path, vm.data.value.settings.romRoot)
+        assertEquals(6, all(a).size)
+        vm.keepSuite(File(card, "Hearth"), listOf(File(inner, "Hearth")), AppViewModel.Merge.MOVE)
+        wait("moving") { vm.busy == null && vm.data.value.settings.suiteFolder == File(card, "Hearth").path }
+        assertEquals(b.path, vm.data.value.settings.romRoot)
+        assertFalse(File(a, "snes/one.sfc").exists()); assertTrue(File(b, "snes/one.sfc").isFile)
+        assertEquals("in both: the old one stays", "inner", File(a, "snes/both.sfc").readText())
+        assertTrue(File(inner, "Hearth/Roms/psx/disc").isDirectory)
+        wait("the scan") { vm.data.value.games["snes"].orEmpty().size == 2 }
+        val g = vm.data.value.games["snes"]!!.first { it.title == "one" }
+        assertEquals(File(b, "snes/one.sfc").path, g.path)
+        assertEquals("times played and favorite come along", 7, vm.data.value.meta[g.id]!!.plays)
+        assertTrue(vm.data.value.meta[g.id]!!.favorite)
+        assertFalse("not asked again", vm.suiteQuestion)
+    }
+
+    @Test fun leavingTouchesNothing() {
+        val (a, b) = two(); val was = all(a); val card0 = all(b)
+        val vm = hearth(library(a))
+        vm.keepSuite(File(card, "Hearth"), listOf(File(inner, "Hearth")), AppViewModel.Merge.LEAVE)
+        wait("the choice") { vm.busy == null && vm.data.value.settings.romRoot == b.path }
+        assertEquals(was, all(a)); assertEquals(card0, all(b))
+    }
+
+    @Test fun notNowKeepsTheFolderInUse() {
+        val (a, _) = two()
+        val vm = hearth(library(a))
+        vm.laterSuite()
+        assertEquals(a.path, vm.data.value.settings.romRoot)
+        assertEquals(File(inner, "Hearth").path, vm.data.value.settings.suiteFolder)
+        assertFalse(vm.suiteQuestion)
+    }
+
+    @Test fun ownFolderThroughHearth() {
+        val roms = File(card, "MyGames"); file(roms, "snes/one.sfc")
+        val vm = hearth(library(roms))
+        assertEquals("on the same storage", File(card, "Hearth").path, vm.data.value.settings.suiteFolder)
+        assertEquals(HearthFolder.Games("1234-5678", "MyGames"), Suite.marker(File(card, "Hearth"))!!.games)
+        assertEquals(roms.path, vm.data.value.settings.romRoot)
+        assertFalse(File(inner, "Hearth").exists())
+    }
+
+    @Test fun cardOutThroughHearth() {
+        // Android takes the whole folder of the card away; the paths of the library stay as they were
+        val roms = File(tmp.root, "out/Hearth/Roms")
+        storages(false)
+        val d = library(roms)
+        val vm = hearth(d.copy(settings = d.settings.copy(suiteFolder = File(tmp.root, "out/Hearth").path)))
+        assertTrue(vm.suiteMissing)
+        vm.rescan()
+        wait("the scan") { vm.busy == null }
+        repeat(20) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20)); Thread.sleep(10) }
+        assertEquals("its games stay in the library", 1, vm.data.value.games["snes"]!!.size)
+        assertFalse("nothing is made instead", File(inner, "Hearth").exists() || File(tmp.root, "out").exists())
+    }
+
+    @Test fun otherAppsReadTheFolder() {
+        val roms = File(inner, "Hearth/Roms"); file(roms, "snes/one.sfc")
+        val vm = hearth(library(roms))
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        wait("the answer") { ThemeShare.read(context).folder.isNotBlank() }
+        val provider = org.robolectric.Robolectric.setupContentProvider(ThemeProvider::class.java)
+        provider.query(ThemeShare.uri(context), null, null, null, null)!!.use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(File(inner, "Hearth").path, c.getString(c.getColumnIndexOrThrow("folder")))
+            assertEquals(vm.data.value.settings.romRoot, c.getString(c.getColumnIndexOrThrow("romRoot")))
+            assertEquals(1, c.getInt(c.getColumnIndexOrThrow("format")))
+        }
+    }
 }

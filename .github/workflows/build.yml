@@ -95,6 +95,7 @@ jobs:
         continue-on-error: true
         run: |
           for f in app/build/screens/*.png; do echo "FIREPIC $(basename "$f") $(base64 -w0 "$f")"; done
+          grep -h "<testsuite " app/build/test-results/*/*.xml 2>/dev/null | grep -o 'name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' | sed 's/^/TESTSUITE /' || true
           # why a picture failed: the whole failure, and what caused it
           grep -h -A25 "<failure" app/build/test-results/*/*.xml 2>/dev/null | cut -c1-400 | head -120 || true
           grep -h -A14 "Suppressed: \|Caused by: " app/build/test-results/*/*.xml 2>/dev/null | cut -c1-300 | head -160 || true
