@@ -1,5 +1,9 @@
 package app.hearth.home.ui.firelight
 
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
@@ -101,6 +105,8 @@ fun Modifier.fireFocus(
     corner: Dp,
     pal: FirePal,
     animate: Boolean,
+    /** The item stays see-through while focused (a tile whose picture keeps its background): the glow is drawn only outside it, so it does not tint the inside. */
+    seeThrough: Boolean = false,
 ): Modifier = composed {
     val t = fireFocusShare(focused, animate)
     // the outline of the item that lost focus is faint at once and gone before its fill, so no bare outline is left behind
@@ -132,7 +138,11 @@ fun Modifier.fireFocus(
                     // the glow: a blurred rounded shape the size of the item; the item's own fill covers its inner part
                     glowPaint.color = pal.glow.copy(alpha = pal.glow.alpha * k).toArgb()
                     glowPaint.maskFilter = BlurMaskFilter(glowPx, BlurMaskFilter.Blur.NORMAL)
-                    drawIntoCanvas { it.nativeCanvas.drawRoundRect(0f, 0f, w, h, cornerPx, cornerPx, glowPaint) }
+                    val glow = { drawIntoCanvas { it.nativeCanvas.drawRoundRect(0f, 0f, w, h, cornerPx, cornerPx, glowPaint) } }
+                    if (seeThrough) {
+                        val inside = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, CornerRadius(cornerPx))) }
+                        clipPath(inside, ClipOp.Difference) { glow() }
+                    } else glow()
                     // the thin ring just outside the edge
                     val half = ringPx / 2f
                     drawRoundRect(

@@ -187,7 +187,7 @@ fun FireSidewaysVeil(pal: FirePal, wide: Boolean, modifier: Modifier = Modifier)
         val w = size.width * if (wide) 0.85f else 0.62f
         val corner = Offset(0f, size.height)
         withTransform({ scale(w / r, 1f, corner) }) {
-            drawRect(Brush.radialGradient(0f to veil(k + 0.06f), 0.5f to veil(k - 0.08f), 1f to veil(0f), center = corner, radius = r), size = size)
+            drawRect(Brush.radialGradient(0f to veil(k + 0.06f), (if (wide) 0.62f else 0.5f) to veil(k - 0.08f), 1f to veil(0f), center = corner, radius = r), size = size)
         }
     }
 }

@@ -141,7 +141,7 @@ fun FireIconTile(
     val shape = RoundedCornerShape(radius)
     Column(
         modifier
-            .fireFocus(focused, FireFocusKind.Grow, radius, pal, animate)
+            .fireFocus(focused, FireFocusKind.Grow, radius, pal, animate, seeThrough = true)
             .clip(shape)
             .fireGlass(pal, shape)
             .fireTap(label, onTap),
