@@ -45,7 +45,9 @@ jobs:
             echo "No release key: signing with the debug key"
           fi
 
+      # The firelight-kit branch builds only the Firelight alpha, further down.
       - name: Build debug APK
+        if: github.head_ref != 'firelight-kit' && github.ref_name != 'firelight-kit'
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -53,6 +55,7 @@ jobs:
         run: gradle assembleStandardDebug assembleStandardRelease assembleQamRelease --stacktrace
 
       - uses: actions/upload-artifact@v6
+        if: github.head_ref != 'firelight-kit' && github.ref_name != 'firelight-kit'
         with:
           name: hearth-debug-apk
           path: |
@@ -90,7 +93,11 @@ jobs:
       - name: Firelight pictures in the log
         if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
         continue-on-error: true
-        run: for f in app/build/screens/*.png; do echo "FIREPIC $(basename "$f") $(base64 -w0 "$f")"; done; ls app/build/test-results/*/*.xml 2>/dev/null | head -3; grep -h -A3 "<failure" app/build/test-results/*/*.xml 2>/dev/null | head -60 || true
+        run: |
+          for f in app/build/screens/*.png; do echo "FIREPIC $(basename "$f") $(base64 -w0 "$f")"; done
+          # why a picture failed: the whole failure, and what caused it
+          grep -h -A25 "<failure" app/build/test-results/*/*.xml 2>/dev/null | cut -c1-400 | head -120 || true
+          grep -h -A14 "Suppressed: \|Caused by: " app/build/test-results/*/*.xml 2>/dev/null | cut -c1-300 | head -160 || true
 
       # Every picture compared with its saved reference in docs/firelight-pictures: what changed, what is new, what is gone.
       # A changed picture that was not meant to change means something else moved along. See docs/FIRELIGHT.md.
@@ -110,7 +117,7 @@ jobs:
 
       # A permanent release for every version number. An existing one is never touched, so older versions stay available.
       - name: Create the release for this version
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref_name != 'firelight-kit'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -139,7 +146,7 @@ jobs:
 
       # A normal download link, so the APK does not have to be fetched from the Actions page.
       - name: Put the debug APK on a release
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref_name != 'firelight-kit'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

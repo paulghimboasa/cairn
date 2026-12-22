@@ -417,15 +417,68 @@ class FirelightShotsTest {
     @Test fun qamShortcuts() = qam("hearth_qam_shortcuts", 5) { pal -> HearthQamShortcuts(pal, 0) }
 
     /**
-     * The real app, started as on a device with no data of its own yet, and drawn as it is. As screens move to Firelight,
-     * these pictures show the real thing next to the boards. A screen that needs saved data or a device feature may draw
-     * its first-run or empty state, or fail here: the picture step never stops the build.
+     * The real app: Hearth's own AppRoot with its own view model, on [data] as if it had been saved on the device. It opens
+     * [open] (the start screen when null) and is drawn as it is, in controller mode, so the focused item shows. The 1280 by 720 picture is
+     * about 837 by 471 of Hearth's own units, close to a Retroid Pocket, so everything is larger than on the boards.
      */
-    private fun real(name: String, activity: Class<out android.app.Activity>) {
-        val a = org.robolectric.Robolectric.buildActivity(activity).setup().get()
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6))
-        a.window.decorView.captureRoboImage("build/screens/$name.png")
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    private fun real(name: String, data: AppData?, open: ((AppViewModel) -> Unit)? = null) {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        java.io.File(app.filesDir, "appdata.json").let { f ->
+            if (data == null) f.delete() else f.writeText(kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(AppData.serializer(), data))
+        }
+        val vm = AppViewModel(app)
+        vm.controller = true
+        rule.setContent {
+            val input = androidx.compose.ui.platform.LocalInputModeManager.current
+            androidx.compose.runtime.LaunchedEffect(Unit) { input.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+            app.hearth.home.ui.AppRoot(vm)
+        }
+        // the app's own short waits (the splash, the first focus) run on the main looper and on the test's clock
+        fun settle(ms: Long) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms))
+            rule.mainClock.advanceTimeBy(ms)
+            rule.waitForIdle()
+        }
+        settle(1500)
+        if (open != null) { rule.runOnUiThread { open(vm) }; settle(1000) }
+        settle(500)
+        rule.onRoot().captureRoboImage("build/screens/$name.png")
     }
 
-    @Test fun realStart() = real("real_start", app.hearth.home.MainActivity::class.java)
+    /** A library like the canvas's: eight entries, one platform without an emulator, a game played two hours ago. */
+    private fun library(settings: (Settings) -> Settings = { it }): AppData {
+        val counts = listOf(
+            Triple("gba", "Game Boy Advance", 48), Triple("snes", "SNES", 112), Triple("ps1", "PlayStation", 36),
+            Triple("n64", "Nintendo 64", 22), Triple("psp", "PSP", 14), Triple("switch", "Switch", 9),
+        )
+        val titles = listOf("Chrono Trigger", "Donkey Kong Country 2", "EarthBound", "F-Zero", "Final Fantasy VI", "Kirby Super Star", "Mega Man X", "Secret of Mana", "Super Metroid")
+        val games = counts.associate { (id, _, n) ->
+            id to List(n) { i -> GameEntry("$id-$i", id, if (id == "snes" && i < titles.size) titles[i] else "Game " + (i + 1).toString().padStart(3, '0'), "/roms/$id/$i.zip") }
+        }
+        val now = System.currentTimeMillis()
+        val hour = 3_600_000L
+        return AppData(
+            settings = settings(
+                Settings(
+                    accent = 6, platformGrid = true, animations = false, uiSounds = false, autoCover = false, autoDetails = false, autoUpdate = false, weeklyBackup = false,
+                    ratioMigrated = true, firstRunDone = true, tourDone = true, qamTourDone = true, tipArtDone = true, tipEmuDone = true,
+                    controllerMode = 1, romRoot = "/roms", lastGameId = "snes-8", lastSystemId = "snes",
+                ),
+            ),
+            systems = counts.map { (id, name, _) -> SystemCfg(id, name, "/roms/$id", listOf("zip"), if (id == "psp") "" else "sample") },
+            games = games,
+            meta = buildMap {
+                put("snes-8", GameMeta(lastPlayed = now - 2 * hour - 60_000, plays = 14, released = "1994", genre = "Action"))
+                put("snes-2", GameMeta(lastPlayed = now - 14 * 24 * hour, plays = 3, released = "1995", genre = "RPG", developer = "Ape · HAL", publisher = "Nintendo"))
+                put("snes-0", GameMeta(favorite = true)); put("snes-6", GameMeta(favorite = true))
+            },
+            // an emulator that is always there: this app itself
+            customEmulators = listOf(sampleEmulator()),
+        )
+    }
+
+    private fun sampleEmulator() = EmulatorDef(id = "sample", name = "Cauldron", packages = listOf(org.robolectric.RuntimeEnvironment.getApplication().packageName))
+
+    @Test fun realStart() = real("real_start", null)
 }
