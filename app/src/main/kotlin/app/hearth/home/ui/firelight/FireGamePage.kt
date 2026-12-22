@@ -1,5 +1,6 @@
 package app.hearth.home.ui.firelight
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.verticalScroll
@@ -72,8 +73,11 @@ fun FireLogoBox(
     center: Boolean = false,
     logo: (@Composable BoxScope.() -> Unit)? = null,
 ) {
-    Box(modifier.size(width, height), contentAlignment = if (center) Alignment.BottomCenter else Alignment.BottomStart) {
-        if (logo != null && logoAspect != null && logoAspect >= minAspect) logo()
+    val shown = logo != null && logoAspect != null && logoAspect >= minAspect
+    // held upright nothing sits below that could move up, so a title is only as high as its lines
+    val size = if (center && !shown) Modifier.width(width).heightIn(max = height) else Modifier.size(width, height)
+    Box(modifier.then(size), contentAlignment = if (center) Alignment.BottomCenter else Alignment.BottomStart) {
+        if (shown) logo?.invoke(this)
         else BasicText(
             title,
             style = fireTitle(titleSize.sp, pal.text).copy(lineHeight = (titleSize * 0.95f).sp, letterSpacing = (-0.03).em, textAlign = if (center) TextAlign.Center else TextAlign.Start),
