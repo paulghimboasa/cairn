@@ -291,11 +291,8 @@ fun QamPanel(vm: AppViewModel) {
             } else {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f).fillMaxHeight()) {
-                        // the title and the clock share one line, as on the canvas
-                        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
-                            QamHeader(title, sub, Modifier.weight(1f))
-                            Box(Modifier.padding(start = 12.dp, top = 6.dp)) { StatusBar() }
-                        }
+                        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp), horizontalArrangement = Arrangement.End) { StatusBar() }
+                        QamHeader(title, sub, Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
                         QamContent(vm, d, tab, Modifier.weight(1f).tourTarget(vm, "qam-content"), close, nAccess, onItem)
                         HintBar(hints)
                     }
