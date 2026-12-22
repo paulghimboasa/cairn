@@ -656,7 +656,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.TwoFoldersDialog(vm: 
         val kept = places.find { it.dir.path == keep }
         if (kept != null) {
             val n = others.mapNotNull { infos[it.dir.path]?.count }.sum()
-            SectionTitle("And the " + (if (n > 0) counted(n, "game") else "games") + " on " + (if (others.size == 1) others[0].label else "the others") + "?")
+            SectionTitle("And the " + (if (n > 0) app.hearth.home.counted(n, "game") else "games") + " on " + (if (others.size == 1) others[0].label else "the others") + "?")
             SettingRow("Copy what is missing", "Nothing is overwritten. The other folder stays as it is", if (how == AppViewModel.Merge.COPY) "✓" else "☐") { how = AppViewModel.Merge.COPY }
             SettingRow("Move them", "The same, but each file is removed there once its copy is checked", if (how == AppViewModel.Merge.MOVE) "✓" else "☐") { how = AppViewModel.Merge.MOVE }
             SettingRow("Leave them there", "Hearth then shows only the games on " + kept.label, if (how == AppViewModel.Merge.LEAVE) "✓" else "☐") { how = AppViewModel.Merge.LEAVE }
