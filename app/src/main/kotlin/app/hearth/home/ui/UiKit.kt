@@ -448,13 +448,14 @@ internal fun HintKey(key: String, inert: Boolean, /** The quiet badge beside tab
         else -> null
     }
     val size = Modifier.heightIn(min = 40.dp).widthIn(min = 40.dp)
+    val badge = if (dim) FireSpec.HINT_KEY_COMPACT else FireSpec.HINT_KEY
     if (act != null) {
         // focusable, so the ring shows when the D-pad reaches it
         FocusBox(act, size, RoundedCornerShape(50), plain = true, contentAlignment = Alignment.Center) {
-            FireHintKey(key, p.fire, Modifier.fireFocus(LocalItemFocused.current, FireFocusKind.Dense, FireSpec.PILL_RADIUS, p.fire, LocalAnim.current), dim)
+            FireHintKey(key, p.fire, Modifier.fireFocus(LocalItemFocused.current, FireFocusKind.Dense, FireSpec.PILL_RADIUS, p.fire, LocalAnim.current), dim, size = badge)
         }
     } else {
-        Box(size, contentAlignment = Alignment.Center) { FireHintKey(key, p.fire, dim = dim) }
+        Box(size, contentAlignment = Alignment.Center) { FireHintKey(key, p.fire, dim = dim, size = badge) }
     }
 }
 
@@ -471,7 +472,7 @@ fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) 
 /** The hints, measured: when they do not fit, the least needed go first (Select, L1, R1, B, Y, X); A and Start stay. */
 @Composable
 fun HintItems(hints: List<Pair<String, String>>, inert: Set<String> = emptySet(), modifier: Modifier = Modifier) {
-    FireHintRow(hints.map { (k, v) -> FireHint(k, v) }, modifier, spacing = 10.dp) { HintItem(it.key, it.label, inert) }
+    FireHintRow(hints.map { (k, v) -> FireHint(k, v) }, modifier, spacing = 12.dp) { HintItem(it.key, it.label, inert) }
 }
 
 @Composable
@@ -479,10 +480,13 @@ private fun HintItem(k: String, v: String, inert: Set<String>) {
     val f = LocalPal.current.fire
     // centred, so the badge and its word share one centre line. The space to the next hint is outside the tour's ring
     Row(LocalTourMark.current("hint-$k"), verticalAlignment = Alignment.CenterVertically) {
-        k.split("/").forEach { part -> HintKey(part, part in inert) }
+        k.split("/").forEachIndexed { n, part ->
+            if (n > 0) Spacer(Modifier.width(4.dp))
+            HintKey(part, part in inert)
+        }
         // a label starting with ~ is shown struck through
         if (v.isNotEmpty()) BasicText(
-            v.removePrefix("~"), Modifier.padding(start = 1.dp), maxLines = 1,
+            v.removePrefix("~"), Modifier.padding(start = 6.dp), maxLines = 1,
             style = fireText(FireType.HINT, if (f.isDark) f.hintKey else f.text)
                 .copy(textDecoration = if (v.startsWith("~")) androidx.compose.ui.text.style.TextDecoration.LineThrough else null),
         )
