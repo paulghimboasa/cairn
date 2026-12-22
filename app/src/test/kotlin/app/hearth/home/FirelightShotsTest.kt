@@ -401,6 +401,14 @@ class FirelightShotsTest {
         }
     }
 
+    // Held sideways with the camera at the left: header, tiles and bar move in together; the background stays whole
+    @Test fun cameraSideways() = board("camera_sideways", art = true) { pal ->
+        Box(Modifier.fillMaxSize()) {
+            FireHearthHome(pal, cont, tiles, 0, "16:48", 82, modifier = Modifier.fireClearOfCamera(androidx.compose.foundation.layout.PaddingValues(start = 36.dp + FIRE_CAMERA_GAP)))
+            Box(Modifier.align(Alignment.CenterStart).padding(start = 5.dp).size(26.dp).background(Color.Black, androidx.compose.foundation.shape.CircleShape))
+        }
+    }
+
     @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun homeUpright() = board("home_upright", art = true) { pal ->
         FireHearthHome(pal, cont, tiles.take(6), 0, "16:48", 82, columns = 2, side = 16.dp, tileHeight = 120.dp, hints = listOf(FireHint("A", "Open"), FireHint("Y", "Search"), FireHint("Start", "Menu")))
     }
