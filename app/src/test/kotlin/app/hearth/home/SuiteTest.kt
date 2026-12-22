@@ -263,6 +263,7 @@ class SuiteTest {
     @Test fun notNowKeepsTheFolderInUse() {
         val (a, _) = two()
         val vm = hearth(library(a))
+        wait("the folder in use") { vm.data.value.settings.suiteFolder.isNotBlank() }
         vm.laterSuite()
         assertEquals(a.path, vm.data.value.settings.romRoot)
         assertEquals(File(inner, "Hearth").path, vm.data.value.settings.suiteFolder)
@@ -284,7 +285,7 @@ class SuiteTest {
         storages(false)
         val d = library(roms)
         val vm = hearth(d.copy(settings = d.settings.copy(suiteFolder = File(tmp.root, "out/Hearth").path)))
-        assertTrue(vm.suiteMissing)
+        wait("noticing it") { vm.suiteMissing }
         vm.rescan()
         wait("the scan") { vm.busy == null }
         repeat(20) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20)); Thread.sleep(10) }
