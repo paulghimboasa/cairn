@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -33,6 +34,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.hearth.home.R
+import app.hearth.home.ui.firelight.*
+import androidx.compose.foundation.horizontalScroll
 import app.hearth.home.ui.firelight.FireApp
 import app.hearth.home.ui.firelight.FireBottomBar
 import app.hearth.home.ui.firelight.FireBrand
@@ -93,8 +96,10 @@ val HearthSettingsCards = listOf(
 val HearthSetupSteps = listOf("Welcome", "Files", "Games", "Import", "Artwork", "Look", "Done")
 
 /** The icons and names of the tabs of Hearth's quick menu. */
-val HearthQuickTabs = listOf(FireIcons.bolt, FireIcons.pad, FireIcons.appsWindow, FireIcons.bell, FireIcons.grid)
-val HearthQuickTabNames = listOf("Quick", "Game", "Apps", "Notifications", "Shortcuts")
+val HearthQuickTabs = listOf(FireIcons.bolt, FireIcons.pad, FireIcons.appsWindow, FireIcons.activity, FireIcons.bell, FireIcons.grid)
+val HearthQuickTabNames = listOf("Quick", "Game", "Apps", "Activity", "Notifications", "Shortcuts")
+/** The title of each tab of the quick menu. */
+val HearthQuickTitles = listOf("Quick settings", "This game", "Running apps", "Activity", "Notifications", "Shortcuts")
 
 /** One platform or collection tile of the home screen. [ember]: true has an emulator, false "No emulator yet", null none. */
 data class HearthTile(val name: String, val sub: String, val ember: Boolean? = null)
@@ -203,7 +208,7 @@ fun FireHearthGames(
     Column(modifier.fillMaxSize()) {
         FireHeader(right = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus(time, battery, pal) }) {
             FireMark(FireApp.Hearth, pal, 30.dp, label = null)
-            FireTabs(tabs, activeTab, pal, animate = animate, tabModifier = tabModifier)
+            FireTabs(tabs, activeTab, pal, focused = false, animate = animate, tabModifier = tabModifier)
         }
         Row(Modifier.weight(1f).padding(start = 28.dp, end = 28.dp, top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(
@@ -267,11 +272,11 @@ fun FireHearthQuick(
 ) {
     Box(modifier.fillMaxSize()) {
         FireScrim(pal)
-        FireQuickPanel("Quick settings", pal, Modifier.align(Alignment.CenterEnd), status = status) {
+        FireQuickPanel(HearthQuickTitles.getOrElse(activeTab) { "" }, pal, Modifier.align(Alignment.CenterEnd), status = status) {
             FireQuickTabs(HearthQuickTabs, HearthQuickTabNames, activeTab, pal)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (activeTab == 0) 14.dp else 10.dp), content = content)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                FireHints(listOf(FireHint("A", "Select"), FireHint("B", "Close")), pal)
+                FireHints(listOf(FireHint("A", "Select"), FireHint("L1/R1", "Tab"), FireHint("B", "Close")), pal)
             }
         }
     }
@@ -324,7 +329,7 @@ fun FireHearthShowcase(
     Column(modifier.fillMaxSize()) {
         FireHeader(right = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus(time, battery, pal) }) {
             FireMark(FireApp.Hearth, pal, 30.dp, label = null)
-            FireTabs(tabs, activeTab, pal, animate = animate, tabModifier = tabModifier)
+            FireTabs(tabs, activeTab, pal, focused = false, animate = animate, tabModifier = tabModifier)
         }
         Column(Modifier.weight(1f).padding(horizontal = 40.dp), verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Bottom)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -350,4 +355,219 @@ fun FireHearthShowcase(
         }
         FireBottomBar(pal, hints, left = barLeft)
     }
+}
+
+/**
+ * The apps: "Apps" with search, clock and battery; the apps as tiles, seven to a row (an icon over the name); the bar
+ * with the view button and the hints. [icon] draws an app's icon (Hearth's AppIcon) by index.
+ */
+@Composable
+fun FireHearthApps(
+    pal: FirePal,
+    labels: List<String>,
+    focused: Int,
+    time: String,
+    battery: Int?,
+    modifier: Modifier = Modifier,
+    columns: Int = 7,
+    side: androidx.compose.ui.unit.Dp = 28.dp,
+    animate: Boolean = true,
+    itemModifier: (Int) -> Modifier = { Modifier },
+    icon: @Composable BoxScope.(Int) -> Unit,
+    barLeft: @Composable RowScope.() -> Unit = { FireIconButton(FireIcons.list, "View", pal, false) },
+    hints: List<FireHint> = listOf(FireHint("A", "Open"), FireHint("X", "Options"), FireHint("Y", "Search"), FireHint("B", "Back"), FireHint("Start", "Menu")),
+) {
+    Column(modifier.fillMaxSize()) {
+        FireHeader(side = side, right = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus(time, battery, pal) }) { FireBrand(FireApp.Hearth, "Apps", pal) }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = side, vertical = FireSpec.EDGE), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+            labels.chunked(columns).forEachIndexed { r, row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                    row.forEachIndexed { c, label ->
+                        val i = r * columns + c
+                        val on = i == focused
+                        val shape = RoundedCornerShape(18.dp)
+                        Column(
+                            itemModifier(i).weight(1f).height(118.dp)
+                                .fireFocus(on, FireFocusKind.Grow, 18.dp, pal, animate)
+                                .clip(shape)
+                                .then(if (on) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp))) { icon(i) }
+                            BasicText(label, style = fireText(FireType.SMALL, if (on) pal.onFocus else pal.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        FireBottomBar(pal, hints, side = side, left = barLeft)
+    }
+}
+
+/** A running app: its name and how much memory it takes and since when. */
+data class HearthRunning(val label: String, val sub: String)
+
+/**
+ * Running apps: a row of cards (the app's last picture, its icon, name and line) with Close under each, the bar with
+ * "Close all". [focused] is the focused card; [closeFocused] the focused Close button, or -1.
+ */
+@Composable
+fun FireHearthSwitcher(
+    pal: FirePal,
+    apps: List<HearthRunning>,
+    focused: Int,
+    count: String,
+    modifier: Modifier = Modifier,
+    closeFocused: Int = -1,
+    animate: Boolean = true,
+    cardModifier: (Int) -> Modifier = { Modifier },
+    closeModifier: (Int) -> Modifier = { Modifier },
+    picture: @Composable BoxScope.(Int) -> Unit = {},
+    icon: @Composable BoxScope.(Int) -> Unit = {},
+    hints: List<FireHint> = listOf(FireHint("A", "Open"), FireHint("X", "Close"), FireHint("B", "Back")),
+) {
+    Column(modifier.fillMaxSize()) {
+        FireHeader { FireBrand(FireApp.Hearth, "Running apps", pal, sub = count) }
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            apps.forEachIndexed { i, a ->
+                val on = i == focused
+                val shape = RoundedCornerShape(20.dp)
+                Column(Modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(
+                        cardModifier(i).fillMaxWidth()
+                            .fireFocus(on, FireFocusKind.Grow, 20.dp, pal, animate)
+                            .clip(shape)
+                            .then(if (on) Modifier.background(pal.focusFill, shape) else Modifier.fireGlass(pal, shape))
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(12.dp))) { picture(i) }
+                        Row(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))) { icon(i) }
+                            Column {
+                                BasicText(a.label, style = fireText(FireType.BODY, if (on) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1)
+                                BasicText(a.sub, style = fireText(FireType.CAPS, if (on) pal.onFocusSub else pal.sub), maxLines = 1)
+                            }
+                        }
+                    }
+                    FireButton("Close", pal, closeFocused == i, closeModifier(i).fillMaxWidth(), height = 40.dp, animate = animate)
+                }
+            }
+        }
+        FireBottomBar(pal, hints, left = { FireButton("Close all", pal, false, height = 42.dp) })
+    }
+}
+
+/** "This game" in Hearth's quick menu: the game, then Favorite, Emulator, Launch variant, Resync, Hide, Platform settings. */
+@Composable
+fun HearthQamGame(
+    pal: FirePal,
+    title: String,
+    sub: String,
+    favorite: Boolean,
+    emulator: String,
+    variant: String,
+    platform: String,
+    focused: Int,
+    rowModifier: (Int) -> Modifier = { Modifier },
+    animate: Boolean = true,
+    cover: @Composable BoxScope.() -> Unit,
+) {
+    FireGameCard(title, sub, pal, art = cover)
+    FireQuickRow("Favorite", pal, focused == 0, rowModifier(0), animate = animate, trailing = { FireSwitch(favorite, pal, onFocusFill = focused == 0) })
+    FireQuickRow("Emulator", pal, focused == 1, rowModifier(1), icon = FireIcons.pad, value = "$emulator \u203A", animate = animate)
+    FireQuickRow("Launch variant", pal, focused == 2, rowModifier(2), value = "$variant \u203A", animate = animate)
+    FireQuickRow("Resync", pal, focused == 3, rowModifier(3), value = "Cover & details \u203A", animate = animate)
+    FireQuickRow("Hide game", pal, focused == 4, rowModifier(4), icon = FireIcons.hide, value = "", animate = animate)
+    FireQuickRow("Platform settings", pal, focused == 5, rowModifier(5), icon = FireIcons.grid, value = "$platform \u203A", animate = animate)
+}
+
+/** "Running apps" in Hearth's quick menu: how many, a row per app with Close, and Close all at the bottom. */
+@Composable
+fun ColumnScope.HearthQamApps(
+    pal: FirePal,
+    count: String,
+    apps: List<HearthRunning>,
+    focused: Int,
+    rowModifier: (Int) -> Modifier = { Modifier },
+    animate: Boolean = true,
+    icon: @Composable BoxScope.(Int) -> Unit = {},
+) {
+    BasicText(count, style = fireText(FireType.CAPS, pal.sub))
+    apps.forEachIndexed { i, a ->
+        val on = i == focused
+        FireQuickRow(a.label, pal, on, rowModifier(i), sub = a.sub, animate = animate,
+            leading = { Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))) { icon(i) } },
+            trailing = { BasicText("Close", style = fireText(FireType.CAPS, if (on) pal.onFocusSub else pal.sub, FontWeight.SemiBold)) })
+    }
+    Spacer(Modifier.weight(1f))
+    FireButton("Close all", pal, focused == apps.size, rowModifier(apps.size).fillMaxWidth(), height = 40.dp, animate = animate)
+}
+
+/** One launch in Activity: the game, the emulator and variant, and OK or why it failed. */
+data class HearthLaunch(val title: String, val sub: String, val result: String)
+
+/** "Activity" in Hearth's quick menu: what is going on (with Stop), then the recent launches. */
+@Composable
+fun HearthQamActivity(
+    pal: FirePal,
+    task: String?,
+    taskSub: String?,
+    taskCount: String?,
+    taskFraction: Float?,
+    launches: List<HearthLaunch>,
+    focused: Int,
+    rowModifier: (Int) -> Modifier = { Modifier },
+    animate: Boolean = true,
+) {
+    if (task != null) {
+        FireInfoCard(task, taskCount, pal, sub = taskSub, fraction = taskFraction)
+        FireQuickRow("Stop", pal, focused == 0, rowModifier(0), icon = FireIcons.close, sub = "Stops the artwork search", value = "", animate = animate)
+    }
+    BasicText("RECENT LAUNCHES", Modifier.padding(top = 4.dp), style = fireCaps(pal.sub))
+    val first = if (task != null) 1 else 0
+    launches.forEachIndexed { i, l ->
+        val n = first + i
+        FireQuickRow(l.title, pal, focused == n, rowModifier(n), sub = l.sub, value = l.result, animate = animate)
+    }
+}
+
+/** A notification for Hearth's quick menu. */
+data class HearthNotice(val from: String, val title: String, val text: String, val ago: String)
+
+/** "Notifications" in Hearth's quick menu: what is playing, the notifications, and the line on what Hearth keeps. */
+@Composable
+fun HearthQamNotifications(
+    pal: FirePal,
+    media: Pair<String, String>?,
+    playing: Boolean,
+    notices: List<HearthNotice>,
+    focused: Int,
+    rowModifier: (Int) -> Modifier = { Modifier },
+    animate: Boolean = true,
+    mediaArt: @Composable BoxScope.() -> Unit = {},
+) {
+    if (media != null) FireMediaCard(media.first, media.second, playing, pal, focused = if (focused in 0..2) focused else -1, buttonModifier = rowModifier, art = mediaArt)
+    val first = if (media != null) 3 else 0
+    notices.forEachIndexed { i, n -> FireNoticeRow(n.from, n.title, n.text, n.ago, pal, focused == first + i, rowModifier(first + i), animate) }
+    BasicText("Hearth only reads them to show them here. Nothing is stored or sent anywhere.", style = fireText(FireType.CAPS, pal.sub))
+}
+
+/** "Shortcuts" in Hearth's quick menu: six tiles, three to a row, then Copy launch log. */
+@Composable
+fun HearthQamShortcuts(pal: FirePal, focused: Int, rowModifier: (Int) -> Modifier = { Modifier }, animate: Boolean = true) {
+    val tiles = listOf("Screenshot" to FireIcons.camera, "Rescan" to FireIcons.restart, "Reorder" to FireIcons.list, "Add platform" to FireIcons.plus, "Settings" to FireIcons.sliders, "Sleep" to FireIcons.moon)
+    tiles.chunked(3).forEachIndexed { r, row ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEachIndexed { c, (l, ic) -> val i = r * 3 + c; FireShortcutTile(l, ic, pal, focused == i, rowModifier(i).weight(1f), animate) }
+        }
+    }
+    FireQuickRow("Copy launch log", pal, focused == 6, rowModifier(6), icon = FireIcons.page, sub = "For when a game does not start", value = "", animate = animate)
 }

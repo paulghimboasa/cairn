@@ -375,4 +375,44 @@ class FirelightShotsTest {
         FireHearthHome(pal, cont, tiles.take(6), 0, "16:48", 82, columns = 2, side = 16.dp, tileHeight = 120.dp, hints = listOf(FireHint("A", "Open"), FireHint("Y", "Search"), FireHint("Start", "Menu")))
     }
 
+
+    private val appColors = listOf(0xFF6A3A26, 0xFF2F5A3E, 0xFF6A3048, 0xFF2E4670, 0xFF8A2E2E, 0xFF2E6A40, 0xFF2E4A7A, 0xFF3A3A6A, 0xFF5A5A2E, 0xFF3A3A3A, 0xFF5A3A7A, 0xFF2E5A5A, 0xFF4A2E6A, 0xFF6A5A2E).map { Color(it) }
+
+    @Test fun hearthApps() = board("hearth_apps", art = true) { pal ->
+        val names = listOf("Cauldron", "Wildfire", "Ember", "Discord", "YouTube", "Spotify", "Steam Link", "Moonlight", "Files", "Settings", "Camera", "Chrome", "Play Store", "Clock")
+        FireHearthApps(pal, names, 0, "16:48", 82, icon = { i -> Box(Modifier.fillMaxSize().background(appColors[i])) })
+    }
+
+    private val running = listOf(HearthRunning("Cauldron", "212 MB · 2 min ago"), HearthRunning("Wildfire", "340 MB · 1 h ago"), HearthRunning("Discord", "180 MB · 3 h ago"), HearthRunning("Spotify", "120 MB · 5 h ago"))
+
+    @Test fun hearthSwitcher() = board("hearth_switcher", art = true) { pal ->
+        val pics = listOf(Color(0xFF1A1636), Color(0xFFF4EEE6), Color(0xFF36393F), Color(0xFF141414))
+        FireHearthSwitcher(pal, running, 0, "4 open", picture = { i -> Box(Modifier.fillMaxSize().background(pics[i])) }, icon = { i -> Box(Modifier.fillMaxSize().background(appColors[listOf(0, 1, 3, 5)[i]])) })
+    }
+
+    private fun qam(name: String, tab: Int, content: @Composable androidx.compose.foundation.layout.ColumnScope.(FirePal) -> Unit) = board(name, art = true) { pal ->
+        Home(pal, -1)
+        FireHearthQuick(pal, tab, "16:48 · 82%") { content(pal) }
+    }
+
+    @Test fun qamGame() = qam("hearth_qam_game", 1) { pal ->
+        HearthQamGame(pal, "Super Metroid", "SNES · played 2 h ago · 14 h", true, "Cauldron", "Standard", "SNES", 0) { Box(Modifier.fillMaxSize().background(Color(0xFF2E4670))) }
+    }
+
+    @Test fun qamApps() = qam("hearth_qam_apps", 2) { pal ->
+        HearthQamApps(pal, "Root · 3 apps open", running.take(3), 0, icon = { i -> Box(Modifier.fillMaxSize().background(appColors[listOf(0, 1, 3)[i]])) })
+    }
+
+    @Test fun qamActivity() = qam("hearth_qam_activity", 3) { pal ->
+        HearthQamActivity(pal, "Finding artwork", "SNES · SteamGridDB", "48 / 112", 48f / 112f,
+            listOf(HearthLaunch("Super Metroid", "Cauldron · Standard", "OK"), HearthLaunch("Spyro 2", "Cauldron · Standard", "OK"), HearthLaunch("Zelda: BotW", "Yuzu · not installed", "Failed")), 0)
+    }
+
+    @Test fun qamNotifications() = qam("hearth_qam_notifications", 4) { pal ->
+        HearthQamNotifications(pal, "Lo-fi beats to rest to" to "Spotify · Chill Hop", true,
+            listOf(HearthNotice("Max", "Max · Discord", "Up for co-op tonight?", "5 min"), HearthNotice("Wildfire", "Wildfire", "Cauldron-0.4.0.apk downloaded", "12 min")), 1,
+            mediaArt = { Box(Modifier.fillMaxSize().background(Color(0xFF6A3048))) })
+    }
+
+    @Test fun qamShortcuts() = qam("hearth_qam_shortcuts", 5) { pal -> HearthQamShortcuts(pal, 0) }
 }
