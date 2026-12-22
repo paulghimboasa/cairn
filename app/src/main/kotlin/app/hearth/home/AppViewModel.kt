@@ -1,5 +1,6 @@
 package app.hearth.home
 
+import app.hearth.home.ui.firelight.FireQuickSlide
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -166,7 +167,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (v && !qamUp) qamFrom = if (dialog == null) app.hearth.home.ui.LastFocus.current to stack.lastOrNull() else null
             qamWanted = v
         }
-    val qamSlide = app.hearth.home.ui.firelight.FireQuickSlide()
+    val qamSlide = FireQuickSlide()
     /** Any part of the menu is to be seen. */
     val qamUp: Boolean get() = qamWanted || !qamSlide.closed
     /** Open and at rest: only then it has the focus. */
