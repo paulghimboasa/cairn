@@ -233,7 +233,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CButton("Rescan", { vm.rescan() }, Modifier.focusRequester(fr), page = true)
-                    HButton({ vm.dialog = Dlg.AddSystem }, Modifier.tourTarget(vm, "add"), icon = Icons.addPlatform, label = "Add platform")
+                    HButton({ vm.dialog = Dlg.AddSystem }, Modifier.tourTarget(vm, "add"), icon = Icons.addPlatform, label = "Add platform", size = 44.dp)
                 }
                 Spacer(Modifier.height(4.dp))
                 CButton("Choose another folder", {
@@ -1105,7 +1105,7 @@ fun FirstRunScreen(vm: AppViewModel) {
       Row(Modifier.weight(1f).fillMaxWidth()) {
         // the arch on the left: its flame grows with every step that is done
         if (!compactScreen) SetupSide(stepLabels, step)
-        Column(Modifier.weight(1f).fillMaxHeight().padding(start = if (compactScreen) 24.dp else 40.dp, end = if (compactScreen) 24.dp else 40.dp), verticalArrangement = Arrangement.Center) {
+        Column(Modifier.weight(1f).fillMaxHeight().padding(start = if (compactScreen) 24.dp else 40.dp, end = if (compactScreen) 24.dp else 40.dp, top = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.Center) {
             BasicText(
                 if (step == 0) "WELCOME" else if (steps[step] == "done") "ALL SET" else (if (steps[step] == "display") "OPTIONAL STEP " else "STEP ") + (step + 1) + " OF " + steps.size,
                 style = fireCaps(pal.accent), maxLines = 1,
@@ -1119,7 +1119,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                     CButton("Next", { next() }, Modifier.focusRequester(fr), page = true)
                 }
                 "files" -> {
-                    Label("Allow access to your files", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    Label("Allow access to your files", size = 28, weight = FontWeight.SemiBold, maxLines = 2)
                     SubLabel("Hearth needs the \"All files\" permission to read your ROM folders. Nothing is uploaded.", Modifier.padding(vertical = 10.dp), 16, 3)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (!access) CButton("Open the permission screen", { vm.requestStorageAccess() }, Modifier.focusRequester(fr), page = true)
@@ -1128,7 +1128,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                     }
                 }
                 "games" -> {
-                    Label("Where are your games?", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    Label("Where are your games?", size = 28, weight = FontWeight.SemiBold, maxLines = 2)
                     SubLabel("Pick the folder that holds one folder per platform, for example Roms/snes. Hearth adds a platform when its folder holds games.", Modifier.padding(vertical = 10.dp), 16, 4)
                     if (d.settings.romRoot.isNotBlank()) {
                         SubLabel(
@@ -1166,7 +1166,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                     CButton("Next", { next() }, page = d.settings.romRoot.isNotBlank())
                 }
                 "import" -> {
-                    Label("Bring something over? (optional)", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    Label("Bring something over? (optional)", size = 28, weight = FontWeight.SemiBold, maxLines = 2)
                     SubLabel("Favorites, covers and launch commands can come from another frontend, or you can restore a Hearth backup. Platforms are scanned first, so Hearth knows your games. You can do this later under Settings, Backup.", Modifier.padding(vertical = 10.dp), 16, 4)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         SettingRow("ES-DE", "Pick the ES-DE folder. Favorites and covers come over", null, Modifier.focusRequester(fr)) { vm.pickFolder?.invoke { vm.importedInSetup = true; vm.importFrom("esde", it) } }
@@ -1184,7 +1184,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                 }
                 "art" -> {
                     val names = app.hearth.home.Scrapers.all.map { it.name }
-                    Label("Where should artwork come from?", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    Label("Where should artwork come from?", size = 28, weight = FontWeight.SemiBold, maxLines = 2)
                     SubLabel("Libretro works without an account. The others need a free key. If the preferred source finds nothing, Hearth tries the next one. You can change this later under Settings, Artwork.", Modifier.padding(vertical = 10.dp), 16, 4)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         DropRow(vm, "Preferred scraper", null, names, d.settings.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } }
@@ -1194,7 +1194,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                     CButton("Next", { next() }, Modifier.focusRequester(fr), page = true)
                 }
                 "root" -> {
-                    Label("Root access (optional)", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    Label("Root access (optional)", size = 28, weight = FontWeight.SemiBold, maxLines = 2)
                     SubLabel("Hearth can list your running apps and close them from a Switch button, which helps with a controller. This needs root. Hearth asks only when you press the button below, and uses root for nothing else.", Modifier.padding(vertical = 10.dp), 16, 5)
                     if (d.settings.rootGranted) Pill("Granted. The Switch button is on.", true)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1206,7 +1206,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                     val ctxD = androidx.compose.ui.platform.LocalContext.current
                     var canWrite by remember { mutableStateOf(android.provider.Settings.System.canWrite(ctxD)) }
                     LaunchedEffect(step) { while (true) { canWrite = android.provider.Settings.System.canWrite(ctxD); delay(800) } }
-                    Label("Allow brightness control", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    Label("Allow brightness control", size = 28, weight = FontWeight.SemiBold, maxLines = 2)
                     SubLabel("The Quick Access Menu has a brightness slider. Android asks once for the \"Modify system settings\" permission. You can skip this and add it later in Settings.", Modifier.padding(vertical = 10.dp), 16, 4)
                     ToggleRow("Quick Access Menu", "Select opens it. You can change this in Settings, Controls", d.settings.qam) { v -> vm.set { x -> x.copy(qam = v) } }
                     SettingRow("Modify system settings", "Needed for the brightness slider", if (canWrite) "Allowed" else "Not allowed") {
@@ -1222,7 +1222,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                     }
                 }
                 "look" -> {
-                    Label("Make it yours", size = 32, weight = FontWeight.SemiBold, maxLines = 2)
+                    Label("Make it yours", size = 28, weight = FontWeight.SemiBold, maxLines = 2)
                     SubLabel("Pick a look. Everything else is in Settings, whenever you want it.", Modifier.padding(vertical = 10.dp), 16, 2)
                     Segmented(listOf("Light", "Dark", "AMOLED", "System"), d.settings.theme.ordinal, { i -> vm.set { it.copy(theme = app.hearth.home.ThemeMode.values()[i]) } }, focus = fr)
                     Spacer(Modifier.height(14.dp))
@@ -1235,7 +1235,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                     // the closing summary: what is done, and what is left for Settings. A row jumps back to its step.
                     val keyed = app.hearth.home.ui.keyRows(vm, d.settings).any { it.state == "Set" }
                     val gamesDone = d.settings.romRoot.isNotBlank() && d.systems.isNotEmpty()
-                    Label("The fire is lit.", size = 32, weight = FontWeight.SemiBold)
+                    Label("The fire is lit.", size = 28, weight = FontWeight.SemiBold)
                     SubLabel("Anything marked Later is in Settings whenever you want it.", Modifier.padding(vertical = 10.dp), 16, 2)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         SettingRow("Files", if (vm.hasStorageAccess()) "All files access is allowed" else "Not allowed yet. Settings, System", if (vm.hasStorageAccess()) "Done" else "Later") { setStep(steps.indexOf("files")) }

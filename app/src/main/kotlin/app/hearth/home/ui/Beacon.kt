@@ -146,7 +146,7 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
     LaunchedEffect(at) { if (at >= 0) state.animateScrollToItem((at - 1).coerceAtLeast(0)) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         val showKeys = !compact || LocalController.current
-        if (showKeys) HintKey("L1", false, dim = true)
+        if (showKeys) { HintKey("L1", false, dim = true); Spacer(Modifier.width(2.dp)) }
         // the kit's tab row as a list of its own, so any number of platforms scrolls; the active tab is quiet unless it has focus
         LazyRow(
             Modifier.weight(1f, fill = false).height(46.dp).fireGlass(p.fire, RoundedCornerShape(50)).clip(RoundedCornerShape(50)), state = state,
@@ -168,7 +168,7 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
                 }
             }
         }
-        if (showKeys) HintKey("R1", false, dim = true)
+        if (showKeys) { Spacer(Modifier.width(2.dp)); HintKey("R1", false, dim = true) }
     }
 }
 

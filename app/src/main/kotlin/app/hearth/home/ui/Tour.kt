@@ -211,8 +211,9 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
         val hPx = with(dens) { maxHeight.toPx() }
         val marks = keys.mapNotNull { k ->
             val r = at(k)?.translate(-origin) ?: return@mapNotNull null
-            // the last hint keeps 12 units of space after it
-            k to if (k == "hints") Rect(r.left, r.top, r.right - with(dens) { 12.dp.toPx() }, r.bottom) else r
+            // a hint has no edge of its own: its ring gets some room around the word
+            val room = with(dens) { 7.dp.toPx() }
+            k to if (k.startsWith("hint")) Rect(r.left, r.top, r.right + room, r.bottom) else r
         }
         val rects = marks.map { it.second }
         val rings = tourRings(rects, with(dens) { FireSpec.EDGE.toPx() }, 0f, wPx, hPx)
@@ -251,7 +252,7 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
                     DTitle("Your platforms")
                     SubLabel(
                         if (empty || marks.isEmpty()) "Each platform you add is listed on this screen with its game count. Open one to see its games."
-                        else "Each row is a platform with its game count. " + (if (compact) "Tap one" else "Press A on one") + " to open its games.",
+                        else "Each entry is a platform with its game count. " + (if (compact) "Tap one" else "Press A on one") + " to open its games.",
                         size = 15, maxLines = 6,
                     )
                 }

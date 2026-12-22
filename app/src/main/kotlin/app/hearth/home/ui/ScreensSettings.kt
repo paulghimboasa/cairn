@@ -192,7 +192,7 @@ private fun SettingsDetail(vm: AppViewModel, page: Int) {
                         .onFocusChanged { if (it.hasFocus) row[0] = LastFocus.current; inside = it.hasFocus }
                         .focusRequester(fr).focusGroup(),
                 ) {
-                    CompositionLocalProvider(LocalAbout provides { t, s -> row[0] = LastFocus.current; about = t to s }) {
+                    CompositionLocalProvider(LocalAbout provides if (wide) ({ t, s -> about = t to s }) else null) {
                         key(page) {
                             when (page) {
                                 SettingsPages.LIBRARY -> LibraryPage(vm)
@@ -228,7 +228,7 @@ private fun Note(text: String) {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    // the list fades out at its top and bottom edge, so rows do not end in a hard cut. A focused row is scrolled in past the fade.
+    // a focused row is scrolled in with some air above and below it
     val fade = with(androidx.compose.ui.platform.LocalDensity.current) { 26.dp.toPx() }
     val spec = remember(fade) {
         object : androidx.compose.foundation.gestures.BringIntoViewSpec {
@@ -245,14 +245,7 @@ private fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> U
     }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
     LazyColumn(
-        Modifier.fillMaxSize()
-            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                val f = 18.dp.toPx().coerceAtMost(size.height / 4)
-                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, f), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-                drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - f, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-            },
+        Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), content = content,
     )
     }
@@ -550,7 +543,7 @@ private fun ControlsPage(vm: AppViewModel) {
         item {
             ChoiceRow(
                 "Button layout", "Which button confirms. If the wrong one does, switch this or use Learn the confirm button.",
-                listOf("Standard: the button labeled A confirms", "Swapped: the button labeled B confirms"),
+                listOf("A confirms", "B confirms"),
                 if (s.nintendoLayout) 1 else 0,
             ) { i -> vm.set { x -> x.copy(nintendoLayout = i == 1) } }
         }

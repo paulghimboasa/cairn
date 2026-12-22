@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireIcons
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.widthIn
@@ -308,7 +309,7 @@ fun QamPanel(vm: AppViewModel) {
 
 /** The dark glass of the quick menu, as the kit's FireQuickPanel draws it: opaque enough that nothing behind it shows through its text. */
 private fun Modifier.quickPanel(f: FirePal, sheet: Boolean): Modifier = this
-    .background(when (f.mode) { FireMode.Amoled -> f.solid; FireMode.Light -> Color(0xF2FBF4EC); FireMode.Dark -> Color(0xEB1E0F09) })
+    .background(when (f.mode) { FireMode.Amoled -> f.solid; FireMode.Light -> Color(0xF7FBF4EC); FireMode.Dark -> Color(0xF71E0F09) })
     .drawBehind { if (sheet) drawRect(f.line, size = Size(size.width, 1.dp.toPx())) else drawRect(f.line, size = Size(1.dp.toPx(), size.height)) }
 
 @Composable
@@ -800,7 +801,7 @@ private fun LazyListScope.activityTab(vm: AppViewModel, d: AppData) {
     if (vm.finished.isNotEmpty()) item(key = "finclear") {
         HButton({ vm.finished = emptyList() }, Modifier.fillMaxWidth(), icon = Icons.close, label = "Clear all", size = 44.dp)
     }
-    item { QRow("Copy launch log", "For when a game does not start", icon = QIcons.note) { vm.copyLog() } }
+    item { QRow("Copy launch log", "For when a game does not start", icon = FireIcons.page) { vm.copyLog() } }
     if (d.log.isNotEmpty()) item { SectionTitle("Recent launches") }
     d.log.takeLast(6).reversed().forEach { e ->
         item { InfoCard(e.game, if (e.ok) "OK" else "Failed", e.emulator + if (e.method.isNotBlank()) "  ·  " + e.method else "") }

@@ -228,7 +228,7 @@ private fun Backdrop(d: AppData) {
                 model = if (d.settings.bgBlur <= 0) req.build() else req.transformations(BlurTransformation(d.settings.bgBlur)).build(),
                 contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
             )
-            Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.42f else 0.55f)))
+            Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.42f else 0.72f)))
         }),
     )
 }
@@ -268,7 +268,7 @@ private fun Overlays(vm: AppViewModel) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             FireLoadingLine(p.fire, Modifier.padding(top = FireSpec.HEADER), progress = part, animate = LocalAnim.current)
             Row(
-                Modifier.padding(top = FireSpec.HEADER + 11.dp).height(44.dp).fireSolid(p.fire, RoundedCornerShape(50)).padding(horizontal = 20.dp),
+                Modifier.padding(top = 6.dp).height(44.dp).fireSolid(p.fire, RoundedCornerShape(50)).padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Label(busy ?: "", size = 15)

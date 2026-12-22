@@ -357,7 +357,7 @@ fun SettingRow(
                 if (icon != null) SvgIcon(icon, size = 20.dp, color = if (on) f.onFocusAccent else f.text)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Label(title, size = 16, weight = FontWeight.SemiBold)
-                    if (!sub.isNullOrBlank()) SubLabel(sub, size = 13)
+                    if (!sub.isNullOrBlank()) SubLabel(sub, size = 13, maxLines = if (about != null) 1 else 2) // the panel beside the page shows all of it
                     if (stack) Label(shown!!, size = 14, color = if (on) f.onFocusAccent else f.accent, maxLines = 2)
                 }
                 if (shown != null && !stack) Label(shown, Modifier.widthIn(max = 260.dp), 15, LocalPal.current.sub, FontWeight.Medium)
@@ -373,7 +373,7 @@ fun ToggleRow(title: String, sub: String? = null, checked: Boolean, onChange: (B
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Label(title, size = 16, weight = FontWeight.SemiBold)
-                if (!sub.isNullOrBlank()) SubLabel(sub, size = 13)
+                if (!sub.isNullOrBlank()) SubLabel(sub, size = 13, maxLines = if (about != null) 1 else 2) // the panel beside the page shows all of it
             }
             FireSwitch(checked, LocalPal.current.fire, onFocusFill = LocalItemFocused.current)
         }

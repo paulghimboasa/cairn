@@ -94,7 +94,7 @@ internal fun Backdrop(hero: File?, blur: Int) {
                 modifier = Modifier.fillMaxSize(),
             )
             // one even veil over the whole picture, so text reads on any artwork
-            Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.42f else 0.55f)))
+            Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.42f else 0.72f)))
         }),
     )
 }

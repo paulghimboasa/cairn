@@ -135,10 +135,13 @@ fun DialogHost(vm: AppViewModel) {
         .onFocusChanged { hasFocus = it.hasFocus }
         .focusGroup()
     Box(
-        Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }.background(if (menu || popup) p.fire.scrim.copy(alpha = p.fire.scrim.alpha * 0.55f) else p.fire.scrim)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (dlg is Dlg.SetupSystem) vm.cancelSetup(dlg.systemId) else if (dlg is Dlg.Tip) vm.closeTip(dlg) else vm.dialog = null },
+        Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() },
         contentAlignment = Alignment.Center,
     ) {
+      // the dimmed layer behind the card, not around it: around it, it would merge the card's TalkBack titles into its own, which crashes
+      Box(Modifier.matchParentSize().background(if (menu || popup) p.fire.scrim.copy(alpha = p.fire.scrim.alpha * 0.55f) else p.fire.scrim)
+            .focusProperties { canFocus = false }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { if (dlg is Dlg.SetupSystem) vm.cancelSetup(dlg.systemId) else if (dlg is Dlg.Tip) vm.closeTip(dlg) else vm.dialog = null })
       androidx.compose.runtime.CompositionLocalProvider(LocalOnSolid provides true) {
         if (menu) {
             // over the bars' heights, so the header and the hints stay in view
@@ -151,7 +154,7 @@ fun DialogHost(vm: AppViewModel) {
             val gap = with(dens) { FireSpec.EDGE.toPx() }
             val wPx = with(dens) { w.toPx() }
             val sw = with(dens) { screen.width.toPx() }
-            val sh = with(dens) { screen.height.toPx() }
+            val sh = with(dens) { (screen.height - FireSpec.BAR).toPx() } // the hints stay in view
             val r = item.translate(-origin)
             // right of the item, else left of it, else at the right edge over a wide row; as high as the item, but never off the screen
             val x = if (r.right + gap + wPx + gap <= sw) r.right + gap else if (r.left - gap - wPx >= gap) r.left - gap - wPx else sw - wPx - gap
@@ -162,8 +165,8 @@ fun DialogHost(vm: AppViewModel) {
             }
         }
         Column(
-            (if (popup) place.width(w) else Modifier.fillMaxWidth(0.94f).widthIn(max = if (dlg is Dlg.Cover) 720.dp else if (dlg is Dlg.Licences) 640.dp else 500.dp))
-                .heightIn(max = screen.height - 16.dp)
+            (if (popup) place.width(w) else Modifier.padding(horizontal = FireSpec.EDGE).widthIn(max = if (dlg is Dlg.Cover) 720.dp else if (dlg is Dlg.Licences) 640.dp else 520.dp).fillMaxWidth())
+                .heightIn(max = if (popup) screen.height - FireSpec.BAR - FireSpec.EDGE * 2 else screen.height - 16.dp)
                 .clip(shape).fireSolid(p.fire, shape).then(inside).padding(if (popup) 10.dp else 22.dp),
         ) {
             when (dlg) {
