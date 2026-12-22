@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import kotlinx.coroutines.launch
 import app.hearth.home.ui.firelight.fireFocus
 import app.hearth.home.ui.firelight.FireSpec
 import app.hearth.home.ui.firelight.FireLogoBox
@@ -331,8 +332,8 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
                 }
             } else if (g != null) {
                 val ratio = if (special) d.settings.favCoverShape else (sys?.artRatio ?: "2:3")
-                if (upright()) ShowcasePortrait(vm, games, at, { idx = it }, ratio, lastGame?.id, fr)
-                else ShowcaseLandscape(vm, games, at, { idx = it }, ratio, lastGame?.id, special, fr)
+                if (upright()) ShowcasePortrait(vm, s.systemId, games, at, { idx = it }, ratio, lastGame?.id, fr)
+                else ShowcaseLandscape(vm, s.systemId, games, at, { idx = it }, ratio, lastGame?.id, special, fr)
             }
         }
     }
@@ -365,7 +366,7 @@ private fun LastPlayedChip(modifier: Modifier = Modifier) {
 /** One row that scrolls sideways. The focused game sits at the left edge; the ones before it have scrolled out. */
 @Composable
 private fun ShowcaseLandscape(
-    vm: AppViewModel, games: List<GameEntry>, at: Int, onAt: (Int) -> Unit, ratio: String, lastId: String?, special: Boolean,
+    vm: AppViewModel, /** The list on screen, for remembering the selected game. */ place: String, games: List<GameEntry>, at: Int, onAt: (Int) -> Unit, ratio: String, lastId: String?, special: Boolean,
     fr: androidx.compose.ui.focus.FocusRequester,
 ) {
     val d by vm.data.collectAsState()
@@ -375,6 +376,7 @@ private fun ShowcaseLandscape(
     val rowState = rememberLazyListState()
     var rowFocused by remember { mutableStateOf(false) }
     LaunchedEffect(at) { runCatching { rowState.animateScrollToItem(at) } }
+    val input = androidx.compose.ui.platform.LocalInputModeManager.current
     val info = listOfNotNull(
         (at + 1).toString() + " / " + games.size,
         vm.emulatorFor(g)?.name ?: (if (g.systemId == "android") "Android app" else "No emulator"),
@@ -417,7 +419,13 @@ private fun ShowcaseLandscape(
                         val xm = d.meta[x.id]
                         val shape = RoundedCornerShape(14.dp)
                         val ring = Modifier.fireFocus(on && rowFocused, FireFocusKind.Grow, 14.dp, p.fire, LocalAnim.current)
-                        val tap = Modifier.clickable { if (on) vm.openGame(x) else onAt(i) }
+                        // a finger selects and opens in one tap; the game is remembered right away, so coming back lands on it
+                        val tap = Modifier.clickable {
+                            val touch = input.inputMode == androidx.compose.ui.input.InputMode.Touch
+                            if (!on) onAt(i)
+                            if (!on && touch) vm.focusMemory[place] = x.id
+                            if (on || touch) vm.openGame(x)
+                        }
                         if (isLast) {
                             // the wide capsule of the game played last; without a wide picture the cover is shown blurred behind itself
                             val wide = fileOf(xm?.wide) ?: fileOf(xm?.hero)
@@ -452,7 +460,7 @@ private fun ShowcaseLandscape(
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ShowcasePortrait(
-    vm: AppViewModel, games: List<GameEntry>, at: Int, onAt: (Int) -> Unit, ratio: String, lastId: String?,
+    vm: AppViewModel, /** The list on screen, for remembering the selected game. */ place: String, games: List<GameEntry>, at: Int, onAt: (Int) -> Unit, ratio: String, lastId: String?,
     fr: androidx.compose.ui.focus.FocusRequester,
 ) {
     val d by vm.data.collectAsState()
@@ -463,6 +471,11 @@ private fun ShowcasePortrait(
     val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = at) { games.size }
     LaunchedEffect(pager.currentPage) { if (pager.currentPage != at) onAt(pager.currentPage) }
     LaunchedEffect(at) { if (pager.currentPage != at) runCatching { pager.animateScrollToPage(at) } }
+    val input = androidx.compose.ui.platform.LocalInputModeManager.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val anim = LocalAnim.current
+    // a side cover that was tapped is on its way to the middle: further taps wait, so a game is never opened twice
+    val sliding = remember { mutableStateOf(false) }
     val meta = listOfNotNull(
         vm.emulatorFor(g)?.name, regionOfPath(g.path), if (g.discs > 1) g.discs.toString() + " discs" else null, fileLine(g.path)?.takeIf { !isPcGame(vm, g) },
     )
@@ -497,7 +510,23 @@ private fun ShowcasePortrait(
                     val off = ((pager.currentPage - page) + pager.currentPageOffsetFraction).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
                     Box(
                         (if (page == at) Modifier.tourTarget(vm, "game") else Modifier).graphicsLayer { val sc = 1f - 0.14f * off; scaleX = sc; scaleY = sc; alpha = 1f - 0.45f * off }
-                            .clickable { if (page == at) vm.openGame(x) else onAt(page) },
+                            .clickable {
+                                if (sliding.value) return@clickable
+                                if (page == at) vm.openGame(x)
+                                else if (input.inputMode != androidx.compose.ui.input.InputMode.Touch) onAt(page)
+                                else {
+                                    // a finger: the cover slides to the middle, then the game opens. Swiping meanwhile stops both
+                                    sliding.value = true
+                                    scope.launch {
+                                        try {
+                                            if (anim) pager.animateScrollToPage(page) else pager.scrollToPage(page)
+                                            onAt(page)
+                                            vm.focusMemory[place] = x.id
+                                            vm.openGame(x)
+                                        } finally { sliding.value = false }
+                                    }
+                                }
+                            },
                     ) {
                         CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(coverH), radius = 14.dp)
                         if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(8.dp))
