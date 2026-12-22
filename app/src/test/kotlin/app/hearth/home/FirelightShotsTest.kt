@@ -461,8 +461,7 @@ class FirelightShotsTest {
      * [open] (the start screen when null) and is drawn as it is, in controller mode, so the focused item shows. The 1280 by 720 picture is
      * about 837 by 471 of Hearth's own units, close to a Retroid Pocket, so everything is larger than on the boards.
      */
-    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.ui.test.ExperimentalTestApi::class)
     private fun real(
         name: String, data: AppData?,
         /** The space a camera takes at the left and the right of a screen held sideways, in Hearth's units. */
