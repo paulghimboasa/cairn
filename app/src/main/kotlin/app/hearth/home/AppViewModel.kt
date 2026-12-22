@@ -128,7 +128,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var update by mutableStateOf<UpdateInfo?>(null)
     var apps by mutableStateOf<List<AppInfo>>(emptyList())
     var settingsPage by mutableStateOf(0)
-    /** On a narrow screen Settings shows the page list first, then one page. True while a page is open. */
+    /** Settings shows its cards first, then one page. True while a page is open. */
     var settingsDetail by mutableStateOf(false)
     var query by mutableStateOf("")
     /** True while the platform chooser is in reorder mode. */
@@ -233,7 +233,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- navigation ----------
 
     val current: Screen get() = stack.last()
-    fun open(s: Screen) { jumpToLast = false; stack = stack + s }
+    fun open(s: Screen) { jumpToLast = false; if (s is Screen.Settings) settingsDetail = false; stack = stack + s }
+
+    /** Opens Settings right on one of its pages (see SettingsPages); B goes to the cards first, as if it was opened from them. */
+    fun openSettingsPage(page: Int) { open(Screen.Settings); settingsPage = page; settingsDetail = true }
 
     /** Switches the games screen to another platform without adding to the back stack. */
     fun switchPlatform(id: String) { jumpToLast = false; stack = stack.dropLast(1) + Screen.Games(id) }
@@ -314,7 +317,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (current is Screen.Platforms) return openLauncher()
         return false
     }
-    fun canBack() = dialog != null || qam || reorderMode || (current is Screen.FirstRun && firstRunStep > 0) || stack.size > 1 || settingsDetail || (current is Screen.Platforms && launcherSystem() != null)
+    fun canBack() = dialog != null || qam || reorderMode || (current is Screen.FirstRun && firstRunStep > 0) || stack.size > 1 || (settingsDetail && current is Screen.Settings) || (current is Screen.Platforms && launcherSystem() != null)
 
     fun say(msg: String) {
         toast = msg

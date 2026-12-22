@@ -396,8 +396,7 @@ fun TipBanner(vm: AppViewModel, tip: Dlg.Tip, cardMod: Modifier) {
         actionLabel = "Add a key"
         action = {
             vm.closeTip(tip)
-            vm.settingsPage = 3 // Artwork & Metadata
-            vm.open(app.hearth.home.Screen.Settings)
+            vm.openSettingsPage(SettingsPages.ARTWORK)
         }
     } else {
         val name = d.systems.find { it.id == tip.systemId }?.name ?: "this platform"

@@ -1,5 +1,9 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.hearth.LocalItemFocused
+import app.hearth.home.ui.firelight.hearth.HearthRunningCard
+import app.hearth.home.ui.firelight.hearth.HearthRunning
+import app.hearth.home.ui.firelight.FireSpec
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -69,16 +73,16 @@ fun SwitcherScreen(vm: AppViewModel) {
         "Running apps", hints,
         headerCenter = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Label("Running apps", size = 26, weight = FontWeight.SemiBold)
+                Label("Running apps", size = 30, weight = FontWeight.SemiBold)
                 if (vm.runningState == 2) SubLabel(list.size.toString() + " open", maxLines = 1)
             }
         },
         status = true,
         hasTrailing = false,
         bar = {
-            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = if (compact) 16.dp else 28.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().fireBar().height(56.dp).padding(horizontal = if (compact) 16.dp else 28.dp), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
-                HButton({ vm.confirmCloseAll() }, label = "Close all", kind = BtnKind.Danger, onFocus = { kind = 2 })
+                HButton({ vm.confirmCloseAll() }, label = "Close all", size = 42.dp, onFocus = { kind = 2 })
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { if (!compact || LocalController.current) HintItems(hints) }
             }
         },
@@ -86,17 +90,17 @@ fun SwitcherScreen(vm: AppViewModel) {
         when {
             vm.runningState == 1 -> EmptyState("Looking for running apps…", "This takes a moment.")
             vm.runningState == 3 -> EmptyState("Root did not answer", "Check that Hearth is allowed in Magisk, then try again.") {
-                CButton("Try again", { vm.requestRoot { ok -> if (ok) vm.loadRunning() } }, primary = true)
+                CButton("Try again", { vm.requestRoot { ok -> if (ok) vm.loadRunning() } }, page = true)
             }
             list.isEmpty() -> EmptyState("No other apps are open", "Apps you start show up here.")
             else -> {
-                val w = if (compact) 190.dp else 206.dp
+                val w = if (compact) 200.dp else 236.dp
                 LazyRow(
                     Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = sidePad(), vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     itemsIndexed(list, key = { _, a -> a.pkg }) { i, a ->
-                        Column(Modifier.width(w), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.width(w), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             AppCard(a, Modifier.focusRequester(reqs.getOrPut(i) { FocusRequester() }), { kind = 0 }) { vm.openApp(a.pkg) }
                             FocusBox(
                                 { focusAfter = i; vm.closeRunning(a) },
@@ -117,29 +121,20 @@ fun SwitcherScreen(vm: AppViewModel) {
 
 @Composable
 private fun AppCard(a: RunningApp, modifier: Modifier, onFocus: () -> Unit, onOpen: () -> Unit) {
-    val p = LocalPal.current
-    FocusBox(onOpen, modifier.fillMaxWidth(), RoundedCornerShape(20.dp), background = p.surface, onFocus = onFocus) {
-        Column(Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(a.pkg, 28.dp)
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Label(a.label, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
-                    if (a.ago.isNotBlank()) SubLabel(a.ago, size = 12, maxLines = 1)
+    FocusBox(onOpen, modifier.fillMaxWidth(), plain = true, onFocus = onFocus) {
+        val line = listOf(a.memory, a.ago).filter { it.isNotBlank() }.joinToString("  ·  ")
+        HearthRunningCard(
+            HearthRunning(a.label, line), LocalPal.current.fire, LocalItemFocused.current, animate = LocalAnim.current, pictureHeight = 132.dp,
+            picture = {
+                Box(Modifier.fillMaxSize().background(LocalPal.current.solid), contentAlignment = Alignment.Center) {
+                    val shot = a.shot
+                    if (shot != null) {
+                        val img = remember(shot) { shot.asImageBitmap() }
+                        Image(img, contentDescription = a.label, contentScale = if (shot.width >= shot.height) ContentScale.Crop else ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                    } else AppIcon(a.pkg, 48.dp)
                 }
-            }
-            Spacer(Modifier.height(10.dp))
-            Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF0E1014)), contentAlignment = Alignment.Center) {
-                val shot = a.shot
-                if (shot != null) {
-                    val img = remember(shot) { shot.asImageBitmap() }
-                    Image(img, contentDescription = a.label, contentScale = if (shot.width >= shot.height) ContentScale.Crop else ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                } else {
-                    AppIcon(a.pkg, 48.dp)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            if (a.memory.isNotBlank()) Pill(a.memory) else Spacer(Modifier.height(22.dp))
-        }
+            },
+            icon = { AppIcon(a.pkg, 28.dp) },
+        )
     }
 }

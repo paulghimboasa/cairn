@@ -320,8 +320,8 @@ fun HButton(
 @Composable
 fun CButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-    primary: Boolean = false, danger: Boolean = false,
-) = HButton(onClick, modifier, label = text, kind = if (primary) BtnKind.Primary else if (danger) BtnKind.Danger else BtnKind.Normal)
+    primary: Boolean = false, danger: Boolean = false, /** The main action of a page: cream. */ page: Boolean = false,
+) = HButton(onClick, modifier, label = text, size = 44.dp, kind = if (page) BtnKind.Page else if (primary) BtnKind.Primary else if (danger) BtnKind.Danger else BtnKind.Normal)
 
 @Composable
 fun SettingRow(
@@ -580,22 +580,3 @@ fun Modifier.fireBar(): Modifier {
     }
 }
 
-/** The warm light rising from the bottom of the screen. */
-@Composable
-fun FireWarmth() {
-    val f = LocalPal.current.fire
-    if (f.warmth <= 0f) return
-    Box(
-        Modifier.fillMaxSize().drawBehind {
-            drawRect(
-                androidx.compose.ui.graphics.Brush.radialGradient(
-                    0f to Color(0xFFE0702E).copy(alpha = f.warmth),
-                    0.6f to Color(0xFF8A3A1A).copy(alpha = f.warmth / 3f),
-                    1f to Color.Transparent,
-                    center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 1.1f),
-                    radius = maxOf(size.width, size.height) * 0.95f,
-                ),
-            )
-        },
-    )
-}

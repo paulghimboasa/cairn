@@ -1,5 +1,9 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.fireCaps
+import app.hearth.home.ui.firelight.FireKey
+import app.hearth.home.ui.firelight.FireField
+import app.hearth.home.ui.firelight.hearth.HearthAppTile
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -110,9 +114,9 @@ private fun ReorderScreen(vm: AppViewModel) {
     PadEffect(vm) { if (it == Pad.X) held = if (held == null) cur else null }
     Frame(
         "Order of platforms", listOf("A" to "Drop", "X" to "Pick up", "B" to "Done"),
-        trailing = { CButton("Done", { vm.reorderMode = false }, primary = true) },
+        trailing = { CButton("Done", { vm.reorderMode = false }, page = true) },
     ) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             itemsIndexed(d.systems, key = { _, s -> s.id }) { i, s ->
                 val isHeld = held == s.id
                 FocusBox(
@@ -125,12 +129,12 @@ private fun ReorderScreen(vm: AppViewModel) {
                         if (e.type == KeyEventType.KeyDown) vm.moveSystem(s.id, if (up) -1 else 1)
                         true
                     },
-                    background = if (isHeld) p.accent.copy(alpha = 0.28f) else p.surface, onFocus = { cur = s.id },
+                    background = p.surface, onFocus = { cur = s.id },
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Label((i + 1).toString(), Modifier.width(32.dp), 17, LocalPal.current.sub)
+                        Box(Modifier.width(32.dp)) { if (isHeld) FireEmberDot(true, p.fire, size = 10.dp, strong = true) else Label((i + 1).toString(), size = 17, color = LocalPal.current.sub) }
                         Column(Modifier.weight(1f)) {
-                            Label(s.name, size = 19, weight = FontWeight.Medium)
+                            BasicText(s.name, style = fireTitle(20.sp, LocalPal.current.text, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             SubLabel(if (isHeld) "Picked up. Move it with up and down, A drops it" else (counted(d.games[s.id].orEmpty().size, "game")), maxLines = 1)
                         }
                         Label("▲", Modifier.clip(RoundedCornerShape(50)).clickable { vm.moveSystem(s.id, -1) }.padding(horizontal = 14.dp, vertical = 8.dp), 16, LocalPal.current.sub)
@@ -201,7 +205,7 @@ private fun PlatformsNormal(vm: AppViewModel) {
         }
     }
     Box(Modifier.fillMaxSize()) {
-    if (showcase) { Backdrop(hero, d.settings.bgBlur); FireWarmth() }
+    if (showcase) Backdrop(hero, d.settings.bgBlur)
     Frame(
         "Hearth",
         hints,
@@ -732,22 +736,18 @@ fun AppsScreen(vm: AppViewModel) {
     ) {
         if (grid) {
             LazyVerticalGrid(
-                GridCells.Adaptive(110.dp), Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+                GridCells.Adaptive(96.dp), Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
+                horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
             ) {
                 itemsIndexed(vm.apps, key = { _, a -> a.pkg }) { i, a ->
-                    FocusBox({ vm.openApp(a.pkg) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), RoundedCornerShape(14.dp), onFocus = { focusedApp = a }, onLongClick = { vm.dialog = Dlg.AppMenu(a) }) {
-                        Column(Modifier.padding(10.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            AppIcon(a.pkg, 52.dp)
-                            Spacer(Modifier.height(6.dp))
-                            Label(a.label, size = 13, maxLines = 2)
-                        }
+                    FocusBox({ vm.openApp(a.pkg) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), plain = true, onFocus = { focusedApp = a }, onLongClick = { vm.dialog = Dlg.AppMenu(a) }) {
+                        HearthAppTile(a.label, p.fire, LocalItemFocused.current, Modifier.fillMaxWidth(), LocalAnim.current) { AppIcon(a.pkg, 52.dp) }
                     }
                 }
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyColumn(Modifier.fillMaxSize().firePanel(), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 itemsIndexed(vm.apps, key = { _, a -> a.pkg }) { i, a ->
                     FocusBox({ vm.openApp(a.pkg) }, (if (i == 0) Modifier.focusRequester(fr) else Modifier).fillMaxWidth(), onFocus = { focusedApp = a }, onLongClick = { vm.dialog = Dlg.AppMenu(a) }) {
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -772,7 +772,6 @@ fun SearchScreen(vm: AppViewModel) {
     val results = remember(vm.query, d) { vm.search(vm.query) }
     val fr = rememberAutoFocus()
     var shift by remember { mutableStateOf(false) }
-    var focused by remember { mutableStateOf<GameEntry?>(null) }
     // a full QWERTY: letters, digits and every symbol key, each with its shifted partner
     val plain = listOf("1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,./", "-=[]\\'`")
     val shifted = listOf("!@#$%^&*()", "QWERTYUIOP", "ASDFGHJKL:", "ZXCVBNM<>?", "_+{}|\"~")
@@ -799,19 +798,12 @@ fun SearchScreen(vm: AppViewModel) {
     val touchSearch = compact && !controller
     // a screen held upright puts the results under the keys, a sideways one beside them
     val below = upright() && !touchSearch
-    // keys: 33 units from 800 units wide, else 30 with tighter gaps (the Retroid Classic and 4:3 handhelds)
+    // keys: 38 units from 800 units wide, else 30 with tighter gaps (the Retroid Classic and 4:3 handhelds)
     val bigKeys = screen.width >= 800.dp
-    val keyDp = if (bigKeys) 33.dp else 30.dp
-    val keyGap = if (bigKeys) 3.dp else 2.dp
+    val keyDp = if (bigKeys) 38.dp else 30.dp
+    val keyGap = if (bigKeys) 4.dp else 2.dp
     val keysW = keyDp * 10 + keyGap * 9
-    val coverShown = !touchSearch && !below && bigKeys
-    val resultsW = when {
-        touchSearch || below -> screen.width - pad * 2
-        coverShown -> screen.width - pad * 2 - keysW - 112.dp - 48.dp
-        else -> screen.width - pad * 2 - keysW - 24.dp
-    }
-    // a narrow result list drops the platform headings: the platform of the focused result shows in one line under it
-    val flat = resultsW < 200.dp
+    val resultsW = if (touchSearch || below) screen.width - pad * 2 else screen.width - pad * 2 - keysW - 24.dp
     val field = remember { FocusRequester() }
     val results2 = @Composable { mod: Modifier ->
         if (vm.query.isBlank()) {
@@ -821,38 +813,39 @@ fun SearchScreen(vm: AppViewModel) {
         } else {
             val order = d.systems.map { it.id }
             val groups = results.groupBy { it.systemId }.toList().sortedBy { order.indexOf(it.first).let { i -> if (i < 0) 999 else i } }
-            Column(mod) {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(mod.fireGlass(p.fire, RoundedCornerShape(FireSpec.TILE_RADIUS)).clip(RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(horizontal = 10.dp)) {
+                BasicText(counted(results.size, "game").uppercase(), Modifier.padding(start = 14.dp, top = 14.dp, bottom = 4.dp), style = fireCaps(p.sub), maxLines = 1)
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     groups.forEach { (sid, list) ->
-                        if (!flat) item(key = "h-$sid") { SectionTitle((d.systems.find { it.id == sid }?.name ?: sid) + "  ·  " + list.size) }
+                        val name = d.systems.find { it.id == sid }?.name ?: sid
                         itemsIndexed(list, key = { _, g -> g.id }) { _, g ->
-                            FocusBox({ vm.openGame(g) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { focused = g }, onLongClick = { vm.dialog = Dlg.GameMenu(g) }, contentAlignment = Alignment.CenterStart) {
-                                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (touchSearch || below) {
-                                        CoverArt(remember(d.meta[g.id]?.cover) { vm.coverOf(g) }, g.title, d.systems.find { it.id == g.systemId }?.artRatio ?: "3:4", Modifier.height(40.dp))
-                                        Spacer(Modifier.width(12.dp))
+                            FocusBox({ vm.openGame(g) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onLongClick = { vm.dialog = Dlg.GameMenu(g) }, contentAlignment = Alignment.CenterStart) {
+                                val q = LocalPal.current
+                                Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    if (resultsW >= 220.dp) CoverArt(remember(d.meta[g.id]?.cover) { vm.coverOf(g) }, g.title, d.systems.find { it.id == g.systemId }?.artRatio ?: "3:4", Modifier.height(46.dp), radius = 8.dp)
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        BasicText(g.title, style = fireText(FireType.ROW, q.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        BasicText(name, style = fireText(FireType.SMALL, q.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Label(g.title, Modifier.weight(1f), 18)
                                 }
                             }
                         }
                     }
                 }
-                if (flat) {
-                    val line = focused?.takeIf { f -> results.any { it.id == f.id } }?.let { f -> d.systems.find { it.id == f.systemId }?.name }
-                        ?: (counted(results.size, "game"))
-                    SubLabel(line, Modifier.padding(start = 12.dp, top = 6.dp), maxLines = 1)
-                }
             }
         }
     }
 
-    Frame("Search", if (touchSearch) listOf("A" to "Play", "B" to "Back") else listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "B" to "Back", "L1" to "Shift", "Select" to "Clear")) {
+    Frame(
+        "Search", if (touchSearch) listOf("A" to "Play", "B" to "Back") else listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "B" to "Back", "L1" to "Shift", "Select" to "Clear"),
+        // the field stands in the title's place; with the phone's own keyboard it is a real text field, right below
+        headerCenter = if (touchSearch) null else ({ FireField(vm.query, "Type a title", p.fire, false, Modifier.fillMaxWidth(), height = 42.dp) }),
+    ) {
         if (touchSearch) {
             // on a phone the system keyboard is the better tool
             LaunchedEffect(Unit) { delay(150); runCatching { field.requestFocus() } }
             Column(Modifier.fillMaxSize().padding(horizontal = pad)) {
-                Box(Modifier.fillMaxWidth().lift(2.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(p.surface).padding(horizontal = 14.dp, vertical = 14.dp)) {
+                Box(Modifier.fillMaxWidth().fireGlass(p.fire, RoundedCornerShape(50)).padding(horizontal = 20.dp, vertical = 13.dp)) {
                     if (vm.query.isEmpty()) Label("Type a title", size = 18, color = LocalPal.current.sub)
                     androidx.compose.foundation.text.BasicTextField(
                         value = vm.query, onValueChange = { vm.query = it },
@@ -868,24 +861,26 @@ fun SearchScreen(vm: AppViewModel) {
         } else {
             val keyboard = @Composable {
                 Column(Modifier.width(keysW)) {
-                    Box(Modifier.fillMaxWidth().lift(2.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Label(if (vm.query.isEmpty()) "Type a title" else vm.query, size = 18, color = if (vm.query.isEmpty()) LocalPal.current.sub else LocalPal.current.text, maxLines = 1)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    // a compact keyboard: five rows and a button row fit even on a short landscape screen
+                    // the kit's keys: five rows and a row of wide ones fit even on a short landscape screen
                     keyRows.forEachIndexed { r, row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(keyGap), modifier = Modifier.padding(bottom = keyGap)) {
                             row.forEachIndexed { c, ch ->
-                                HButton({ type(ch) }, (if (r == 0 && c == 0) Modifier.focusRequester(fr) else Modifier), glyph = ch.toString(), size = keyDp)
+                                FocusBox({ type(ch) }, if (r == 0 && c == 0) Modifier.focusRequester(fr) else Modifier, plain = true) {
+                                    FireKey(ch.toString(), p.fire, LocalItemFocused.current, size = keyDp, animate = LocalAnim.current)
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(1.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        HButton({ shift = !shift }, label = "Shift", kind = if (shift) BtnKind.Primary else BtnKind.Normal, size = 36.dp)
-                        HButton({ vm.query += " " }, label = "Space", size = 36.dp)
-                        HButton({ vm.query = vm.query.dropLast(1) }, label = "Delete", size = 36.dp)
-                        HButton({ vm.query = "" }, label = "Clear", size = 36.dp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(keyGap)) {
+                        val wide = keysW - keyGap * 3
+                        @Composable
+                        fun Wide(label: String, part: Float, lit: Boolean = false, onClick: () -> Unit) = FocusBox(onClick, plain = true) {
+                            FireKey(label, p.fire, LocalItemFocused.current, size = 40.dp, width = wide * part, lit = lit, animate = LocalAnim.current)
+                        }
+                        Wide("Shift", 0.2f, shift) { shift = !shift }
+                        Wide("Space", 0.42f) { vm.query += " " }
+                        Wide("Delete", 0.2f) { vm.query = vm.query.dropLast(1) }
+                        Wide("Clear", 0.18f) { vm.query = "" }
                     }
                 }
             }
@@ -896,22 +891,9 @@ fun SearchScreen(vm: AppViewModel) {
                     Box(Modifier.weight(1f).fillMaxWidth()) { results2(Modifier.fillMaxSize()) }
                 }
             } else {
-                Row(Modifier.fillMaxSize().padding(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Row(Modifier.fillMaxSize().padding(start = pad, end = pad, top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     keyboard()
                     Box(Modifier.weight(1f).fillMaxHeight()) { results2(Modifier.fillMaxSize()) }
-                    // only the cover of the highlighted result, and only where there is room for it
-                    val shown = focused?.takeIf { f -> coverShown && results.any { it.id == f.id } }
-                    if (shown != null) {
-                        Column(Modifier.width(112.dp).fillMaxHeight().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            CoverArt(
-                                remember(shown.id, d.meta[shown.id]?.cover) { vm.coverOf(shown) }, shown.title,
-                                d.systems.find { it.id == shown.systemId }?.artRatio ?: "3:4", Modifier.fillMaxWidth(),
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Label(shown.title, size = 13, maxLines = 2, weight = FontWeight.Medium)
-                            SubLabel(d.systems.find { it.id == shown.systemId }?.name ?: "", maxLines = 1, size = 12)
-                        }
-                    }
                 }
             }
         }
@@ -938,7 +920,7 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
             if (id != "android") CButton("Sync · " + games.size, { vm.syncSystem(id) }, primary = true)
         },
     ) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 4.dp)) {
+        LazyColumn(Modifier.fillMaxSize().firePanel(), contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             item { SectionTitle("Setup") }
             if (id == "android") item {
                 SettingRow("Add apps", "Choose installed apps to show as games here", games.size.toString(), Modifier.focusRequester(fr)) { vm.dialog = Dlg.AddApps }
@@ -1007,13 +989,12 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
 }
 
 @Composable
-fun CheckLine(title: String, ok: Boolean, detail: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Pill(if (ok) "OK" else "!", ok)
-        Spacer(Modifier.width(10.dp))
+private fun CheckLine(title: String, ok: Boolean, detail: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        FireEmberDot(ok, LocalPal.current.fire)
         Column {
-            Label(title, size = 16)
-            SubLabel(detail, maxLines = 2)
+            Label(title, size = 16, weight = FontWeight.SemiBold)
+            SubLabel(detail, size = 13, maxLines = 2)
         }
     }
 }
@@ -1032,7 +1013,7 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
     fun save(spec: LaunchSpec) = vm.updateSystem(id) { it.copy(customLaunch = spec) }
 
     Frame("Launch command · " + sys.name, listOf("A" to "Edit", "B" to "Back")) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = 4.dp)) {
+        LazyColumn(Modifier.fillMaxSize().firePanel(), contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             item {
                 Segmented(listOf("Form", "Command line"), mode, { mode = it }, Modifier.padding(vertical = 6.dp), focus = fr)
             }
@@ -1045,7 +1026,7 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
             if (mode == 1) {
                 item { SectionTitle("Command") }
                 item {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).lift(2.dp, RoundedCornerShape(10.dp)).background(LocalPal.current.surface, RoundedCornerShape(10.dp)).padding(12.dp)) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).fireGlass(LocalPal.current.fire, RoundedCornerShape(FireSpec.ROW_RADIUS)).padding(14.dp)) {
                         Label(LaunchEngine.specToCommand(base), size = 14, maxLines = 8)
                     }
                 }

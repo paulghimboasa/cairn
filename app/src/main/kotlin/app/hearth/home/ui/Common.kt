@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.fireGlass
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -160,13 +161,20 @@ fun AppIcon(pkg: String, size: Dp) {
     }
 }
 
+/** The glass panel a list sits in: the margins of the screen, the panel, and its rounded clip. */
+@Composable
+fun Modifier.firePanel(): Modifier {
+    val shape = RoundedCornerShape(app.hearth.home.ui.firelight.FireSpec.TILE_RADIUS)
+    return this.padding(start = sidePad(), end = sidePad(), top = 6.dp, bottom = 8.dp).fireGlass(LocalFire.current, shape).clip(shape)
+}
+
 @Composable
 fun EmptyState(title: String, body: String, content: @Composable () -> Unit = {}) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Label(title, size = 22, weight = FontWeight.SemiBold)
-            SubLabel(body, Modifier.padding(horizontal = 40.dp), 16, 4)
-            content()
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        // the dimmed logo only where the text and the buttons leave room for it
+        val roomy = maxHeight > 300.dp
+        app.hearth.home.ui.firelight.FireStateScreen(title, body, LocalFire.current, mark = { if (roomy) app.hearth.home.ui.firelight.FireDimMark(app.hearth.home.ui.firelight.FireApp.Hearth, LocalFire.current) }) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
         }
     }
 }

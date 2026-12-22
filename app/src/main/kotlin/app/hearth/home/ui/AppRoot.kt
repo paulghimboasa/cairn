@@ -1,5 +1,12 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.fireSolid
+import app.hearth.home.ui.firelight.FireStarting
+import app.hearth.home.ui.firelight.FireSpec
+import app.hearth.home.ui.firelight.FireMessage
+import app.hearth.home.ui.firelight.FireLoadingLine
+import app.hearth.home.ui.firelight.FireBackdrop
+import app.hearth.home.ui.firelight.FireApp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.animation.AnimatedVisibility
@@ -148,12 +155,11 @@ fun AppRoot(vm: AppViewModel) {
                 LocalScreenSize provides androidx.compose.ui.unit.DpSize(unitsW.dp, unitsH.dp),
                 androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides airSpec,
             ) {
-                val canBack = (vm.stack.size > 1 || vm.settingsDetail) && vm.dialog == null
+                val canBack = (vm.stack.size > 1 || (vm.settingsDetail && vm.current is Screen.Settings)) && vm.dialog == null
                 CompositionLocalProvider(LocalBack provides (if (canBack) ({ vm.back(); Unit }) else null)) {
                 val screen: @Composable () -> Unit = {
                 Box(Modifier.fillMaxSize()) {
                     Backdrop(d)
-                    FireWarmth()
                     BackHandler(enabled = vm.canBack()) { vm.back() }
                     Crossfade(vm.current, animationSpec = tween(if (d.settings.animations) 180 else 0), label = "screen") { s ->
                         ScreenSwitch(vm, s)
@@ -210,25 +216,30 @@ private fun ScreenSwitch(vm: AppViewModel, s: Screen) {
 
 @Composable
 private fun Backdrop(d: AppData) {
-    if (d.settings.gameStyle != 0) return // Showcase draws its own backgrounds
-    val img = d.settings.bgImage?.let { File(it) }?.takeIf { it.exists() } ?: return
     val p = LocalPal.current
-    Box(Modifier.fillMaxSize()) {
-        AsyncImage(
-            model = img, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().blur(d.settings.bgBlur.dp),
-        )
-        Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.72f else 0.78f)))
-    }
+    // Showcase draws its own backgrounds; Classic can have a picture of the player's own behind every screen
+    val img = d.settings.bgImage?.let { File(it) }?.takeIf { d.settings.gameStyle == 0 && it.exists() }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    FireBackdrop(
+        p.fire,
+        art = if (img == null) null else ({
+            val req = coil.request.ImageRequest.Builder(ctx).data(img).allowHardware(false)
+            AsyncImage(
+                model = if (d.settings.bgBlur <= 0) req.build() else req.transformations(BlurTransformation(d.settings.bgBlur)).build(),
+                contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+            )
+            Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.42f else 0.55f)))
+        }),
+    )
 }
 
 @Composable
 private fun Splash() {
     val p = LocalPal.current
-    Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Mark(88.dp)
-            Label("Hearth", size = 28, weight = FontWeight.SemiBold)
+    FireBackdrop(p.fire) {
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Mark(96.dp)
+            Label("Hearth", size = 32, weight = FontWeight.SemiBold)
         }
     }
 }
@@ -242,38 +253,38 @@ private fun Overlays(vm: AppViewModel) {
     val update = vm.update
 
     LaunchedEffect(update?.version) {
-        if (update != null && update.newer) vm.say("Version " + update.version + " is available. See Settings, Updates and info.")
+        if (update != null && update.newer) vm.say("Version " + update.version + " is available. See Settings, System.")
     }
 
     // The Starting screen is laid out exactly like the first picture of Cauldron's own Starting screen (solid background, same sizes,
     // the same free room under the title where Cauldron shows its loading bar), so when Cauldron opens nothing seems to move.
     AnimatedVisibility(launching != null, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
-        Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Mark(64.dp)
-                Label("Starting", size = 14, color = p.sub)
-                Label(launching ?: "", size = 24, weight = FontWeight.SemiBold, maxLines = 2)
-                Spacer(Modifier.height(24.dp))
-            }
-        }
+        FireStarting(FireApp.Hearth, launching ?: "", p.fire)
     }
     AnimatedVisibility(busy != null && launching == null, enter = fadeIn(), exit = fadeOut()) {
+        // the loading line under the header, and what is going on (with Stop) on a solid pill
+        val m = busy?.let { Regex("(\\d+) of (\\d+)").find(it) }
+        val part = m?.let { (it.groupValues[1].toFloatOrNull() ?: 0f) / (it.groupValues[2].toFloatOrNull() ?: 1f).coerceAtLeast(1f) }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.padding(top = 18.dp).lift(8.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface2).padding(horizontal = 18.dp, vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Label(busy ?: "", size = 15)
-                    if (vm.stoppable) {
-                        Label("Stop (B)", Modifier.clip(RoundedCornerShape(50)).clickable { vm.stopFetch() }.padding(horizontal = 6.dp, vertical = 2.dp), 15, p.accent, FontWeight.SemiBold)
-                    }
+            FireLoadingLine(p.fire, Modifier.padding(top = FireSpec.HEADER), progress = part, animate = LocalAnim.current)
+            Row(
+                Modifier.padding(top = FireSpec.HEADER + 11.dp).height(44.dp).fireSolid(p.fire, RoundedCornerShape(50)).padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Label(busy ?: "", size = 15)
+                if (vm.stoppable) {
+                    Label("Stop (B)", Modifier.clip(RoundedCornerShape(50)).clickable { vm.stopFetch() }.padding(horizontal = 6.dp, vertical = 8.dp), 15, p.accent, FontWeight.SemiBold)
                 }
             }
         }
     }
     AnimatedVisibility(toast != null, enter = fadeIn(), exit = fadeOut()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            Box(Modifier.padding(bottom = 48.dp).lift(8.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(p.surface2).padding(horizontal = 18.dp, vertical = 10.dp)) {
-                Label(toast ?: "", size = 15, maxLines = 3)
-            }
+        // one line on the kit's pill, FireSpec.EDGE above the bar; a message too long for one line keeps all its words
+        val text = toast ?: ""
+        val room = LocalScreenSize.current.width - 56.dp
+        Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR + FireSpec.EDGE), contentAlignment = Alignment.BottomCenter) {
+            if (text.length * 7.6f + 40f < room.value) FireMessage(text, p.fire, ok = null)
+            else Box(Modifier.padding(horizontal = 28.dp).fireSolid(p.fire, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(horizontal = 20.dp, vertical = 12.dp)) { Label(text, size = 15, maxLines = 4) }
         }
     }
 }
