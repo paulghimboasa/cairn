@@ -69,7 +69,6 @@ class FirelightShotsTest {
             }
         }
         rule.waitForIdle()
-        after?.invoke(vm)
         rule.onRoot().captureRoboImage("build/screens/$name.png")
     }
 
@@ -713,6 +712,7 @@ class FirelightShotsTest {
     }
 
     // ---- dialogs and menus
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
     private fun press(k: androidx.compose.ui.input.key.Key) = rule.onRoot().performKeyInput { pressKey(k) }
     private val down = androidx.compose.ui.input.key.Key.DirectionDown
     private val enter = androidx.compose.ui.input.key.Key.Enter
