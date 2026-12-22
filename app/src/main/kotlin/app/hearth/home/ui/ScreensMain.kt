@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,7 +43,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.hearth.home.ui.firelight.FireApp
 import app.hearth.home.ui.firelight.FireBrand
 import app.hearth.home.ui.firelight.FireContinueTile
+import app.hearth.home.ui.firelight.FireCover
 import app.hearth.home.ui.firelight.FireEmberDot
+import app.hearth.home.ui.firelight.FireFocusKind
+import app.hearth.home.ui.firelight.fireFocus
+import app.hearth.home.ui.firelight.fireGlass
 import app.hearth.home.ui.firelight.FireSpec
 import app.hearth.home.ui.firelight.FireTile
 import app.hearth.home.ui.firelight.FireType
@@ -397,7 +402,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
         onSearch = { vm.open(Screen.Search) },
         headerCenter = {
             if (!s.hidden && (special || sys != null)) PlatformTabs(vm, d.systems, s.systemId)
-            else Label(title, size = 26, weight = FontWeight.SemiBold)
+            else Label(title, size = 30, weight = FontWeight.SemiBold)
         },
         status = !upright(),
         hasTrailing = false,
@@ -424,73 +429,84 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             GameCards(vm, games, ratio, special, fi, { fi = it }, reqs, rowState) { i -> scope.launch { focusIdx(i) } }
         } else if (grid) {
             LazyVerticalGrid(
-                GridCells.Adaptive(if (ratio == "16:9") 220.dp else 140.dp), Modifier.fillMaxSize(), state = gridState,
-                contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
+                GridCells.Adaptive(if (ratio == "16:9") 200.dp else 120.dp), Modifier.fillMaxSize(), state = gridState,
+                contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
+                horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
             ) {
                 itemsIndexed(games, key = { _, g -> g.id }) { i, g ->
                     val m = d.meta[g.id]
                     val req = reqs.getOrPut(i) { FocusRequester() }
                     FocusBox(
                         { vm.openGame(g) }, Modifier.fillMaxWidth().focusRequester(req).then(if (i == 0) Modifier.tourTarget(vm, "game") else Modifier),
-                        RoundedCornerShape(14.dp), onFocus = { fi = i }, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
+                        plain = true, onFocus = { fi = i }, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
                     ) {
                         // the title only shows on the selected cover, so the grid stays calm
-                        Box(Modifier.padding(4.dp).clip(RoundedCornerShape(10.dp))) {
-                            CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.fillMaxWidth(), uniform = special)
+                        FireCover(g.title, p.fire, LocalItemFocused.current, Modifier.fillMaxWidth().aspectRatio(ratioValue(ratio)), showTitle = fi == i, animate = LocalAnim.current) {
+                            CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.fillMaxWidth(), uniform = special, radius = 0.dp, missingTitle = fi != i)
                             if (m?.favorite == true) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp), 18.dp)
-                            if (fi == i) {
-                                Box(
-                                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f))))
-                                        .padding(start = 10.dp, end = 10.dp, top = 26.dp, bottom = 8.dp),
-                                ) { Label(g.title, size = 14, color = Color.White, weight = FontWeight.SemiBold, maxLines = 2) }
-                            }
                         }
                     }
                 }
             }
         } else {
-            Row(Modifier.fillMaxSize()) {
-                LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(start = sidePad(), end = if (compact) sidePad() else 16.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                val panel = RoundedCornerShape(FireSpec.TILE_RADIUS)
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxHeight().fireGlass(p.fire, panel).clip(panel), state = listState,
+                    contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     itemsIndexed(games, key = { _, g -> g.id }) { i, g ->
                         val m = d.meta[g.id]
                         val req = reqs.getOrPut(i) { FocusRequester() }
                         FocusBox(
-                            { vm.openGame(g) }, Modifier.fillMaxWidth().focusRequester(req).then(if (i == 0) Modifier.tourTarget(vm, "game") else Modifier),
-                            onFocus = { fi = i }, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
+                            { vm.openGame(g) }, Modifier.fillMaxWidth().focusRequester(req).then(if (i == 0) Modifier.tourTarget(vm, "game") else Modifier).heightIn(min = 46.dp),
+                            onFocus = { fi = i }, onLongClick = { vm.dialog = Dlg.GameMenu(g) }, contentAlignment = Alignment.CenterStart,
                         ) {
-                            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val q = LocalPal.current
+                            val details = listOfNotNull(m?.released, m?.genre, m?.developer, m?.publisher)
+                            // the selected game stands taller: its title in the serif, its facts under it
+                            val tall = fi == i && !compact
+                            Row(Modifier.padding(horizontal = if (compact) 12.dp else 18.dp, vertical = if (tall && details.isNotEmpty()) 12.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (compact) {
-                                    CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, ratioOf(g), Modifier.height(40.dp))
-                                    Spacer(Modifier.width(12.dp))
+                                    CoverArt(remember(m?.cover) { vm.coverOf(g) }, g.title, ratioOf(g), Modifier.height(40.dp), radius = 6.dp)
+                                    Spacer(Modifier.width(4.dp))
                                 }
-                                Column(Modifier.weight(1f)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (m?.favorite == true) { FavStar(size = 18.dp); Spacer(Modifier.width(6.dp)) }
-                                        Label(g.title, Modifier.weight(1f, fill = false), size = 18)
+                                        if (m?.favorite == true) { FavStar(size = 15.dp); Spacer(Modifier.width(8.dp)) }
+                                        BasicText(
+                                            g.title, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            style = if (tall) fireTitle(21.sp, q.text) else fireText(17.sp, q.text),
+                                        )
                                     }
-                                    val details = listOfNotNull(
-                                        m?.released?.let { Icons.calendar to it }, m?.genre?.let { Icons.tag to it },
-                                        m?.developer?.let { Icons.developer to it }, m?.publisher?.let { Icons.publisher to it },
-                                    )
-                                    if (fi == i && !compact && details.isNotEmpty()) {
-                                        Spacer(Modifier.height(4.dp))
-                                        MetaLine(details)
-                                    }
+                                    if (tall && details.isNotEmpty()) MetaLine(details)
                                 }
                                 if (g.discs > 1) Pill(g.discs.toString() + " discs")
-                                if (special) SubLabel(d.systems.find { it.id == g.systemId }?.name ?: "", maxLines = 1)
+                                if (special) SubLabel(d.systems.find { it.id == g.systemId }?.let { Catalog.shortName(it) } ?: "", maxLines = 1)
                             }
                         }
                     }
                 }
                 if (!compact) {
-                    // the cover of the selected game sits to the right of the list
+                    // the cover of the selected game sits to the right of the list, with when and how often it was played under it
                     val shown = games.getOrNull(fi)
                     if (shown != null) {
-                        Box(Modifier.fillMaxHeight().padding(top = 8.dp, bottom = 8.dp, end = sidePad()), contentAlignment = Alignment.TopCenter) {
-                            CoverArt(remember(shown.id, d.meta[shown.id]?.cover) { vm.coverOf(shown) }, shown.title, ratioOf(shown), if (ratioValue(ratioOf(shown)) > 1.2f) Modifier.width(240.dp) else Modifier.fillMaxHeight())
+                        val r = ratioValue(ratioOf(shown))
+                        // what is left between the header and the bar, without the line under the cover
+                        val room = LocalScreenSize.current.height - FireSpec.HEADER - FireSpec.BAR - 14.dp - 32.dp
+                        val coverW = minOf(room * r, 240.dp)
+                        Column(Modifier.width(coverW), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            CoverArt(remember(shown.id, d.meta[shown.id]?.cover) { vm.coverOf(shown) }, shown.title, ratioOf(shown), Modifier.width(coverW), radius = 18.dp)
+                            val m = d.meta[shown.id]
+                            val last = m?.lastPlayed ?: 0L
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                FireEmberDot(last > 0, p.fire)
+                                BasicText(
+                                    if (last <= 0) "Not played yet" else if ((m?.plays ?: 0) > 1) "Played " + m?.plays + " times" else "Played once",
+                                    Modifier.padding(start = 8.dp).weight(1f), style = fireText(FireType.SMALL, p.sub), maxLines = 1,
+                                )
+                                if (last > 0) BasicText(agoText(last), style = fireText(FireType.SMALL, p.sub), maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -555,7 +571,7 @@ private fun GameCards(
                 val x = games[idx]
                 val h = cardH * (1f - 0.07f * k)
                 Box(Modifier.align(Alignment.CenterStart).offset(x = off * k).alpha(1f - 0.2f * k).clickable { onSelect(idx) }) {
-                    CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(h), uniform = uniform)
+                    CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(h), uniform = uniform, radius = 14.dp)
                 }
             }
             FocusBox(
@@ -575,9 +591,12 @@ private fun GameCards(
                         }
                         true
                     },
-                RoundedCornerShape(10.dp), onLongClick = { vm.dialog = Dlg.GameMenu(g) },
+                plain = true, onLongClick = { vm.dialog = Dlg.GameMenu(g) },
             ) {
-                CoverArt(remember(g.id, m?.cover) { vm.coverOf(g) }, g.title, ratio, Modifier.height(cardH), uniform = uniform)
+                CoverArt(
+                    remember(g.id, m?.cover) { vm.coverOf(g) }, g.title, ratio,
+                    Modifier.height(cardH).fireFocus(LocalItemFocused.current, FireFocusKind.Grow, 14.dp, p.fire, LocalAnim.current), uniform = uniform, radius = 14.dp,
+                )
             }
         }
     }
@@ -618,7 +637,7 @@ private fun GameCards(
             }
             // Play exists only here: a phone held upright has no controller
             Row(Modifier.padding(top = 14.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                HButton({ vm.play(g) }, Modifier.weight(1f), label = "Play", kind = BtnKind.Primary, size = 48.dp)
+                HButton({ vm.play(g) }, Modifier.weight(1f), label = "Play", kind = BtnKind.Page, size = 48.dp)
                 HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, iconColor = if (fav) favColor() else null, size = 48.dp)
                 HButton({ vm.dialog = Dlg.GameMenu(g) }, icon = Icons.more, size = 48.dp)
             }

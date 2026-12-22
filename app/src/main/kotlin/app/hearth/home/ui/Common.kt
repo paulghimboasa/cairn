@@ -69,11 +69,14 @@ fun ratioValue(r: String): Float {
  * wide and square ones are fitted inside so nothing important is cut off.
  */
 @Composable
-fun CoverArt(file: File?, title: String, ratio: String, modifier: Modifier = Modifier, uniform: Boolean = false) {
-    val p = LocalPal.current
+fun CoverArt(
+    file: File?, title: String, ratio: String, modifier: Modifier = Modifier, uniform: Boolean = false,
+    radius: Dp = 10.dp, /** False where the name already stands on the cover. */ missingTitle: Boolean = true,
+) {
+    val f = LocalFire.current
     var imgRatio by remember(file) { androidx.compose.runtime.mutableFloatStateOf(0f) }
     Box(
-        modifier.aspectRatio(ratioValue(ratio)).lift(3.dp, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp)).background(p.surface2),
+        modifier.aspectRatio(ratioValue(ratio)).clip(RoundedCornerShape(radius)).background(f.solid),
         contentAlignment = Alignment.Center,
     ) {
         if (file != null) {
@@ -88,9 +91,9 @@ fun CoverArt(file: File?, title: String, ratio: String, modifier: Modifier = Mod
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Label(title.take(1).uppercase(), size = 30, color = LocalPal.current.accent, weight = FontWeight.SemiBold)
-                Label(title, size = 12, color = LocalPal.current.sub, maxLines = 3)
+            // no picture: the kit's warm tile, with the name when there is room for it
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                app.hearth.home.ui.firelight.FireMissingCover(title, f, Modifier.fillMaxSize(), showTitle = missingTitle && maxHeight > 90.dp)
             }
         }
     }

@@ -493,6 +493,14 @@ class FirelightShotsTest {
 
     @Test fun realStart() = real("real_start", null)
 
+    private val snes: (AppViewModel) -> Unit = { vm -> vm.focusMemory["snes"] = "snes-2"; vm.open(Screen.Games("snes")) }
+    @Test fun realGames() = real("real_games", library(), snes)
+    @Test fun realGamesLight() = real("real_games_light", library { it.copy(theme = ThemeMode.LIGHT) }, snes)
+    @Test fun realGamesGrid() = real("real_games_grid", library { it.copy(gameGrid = true) }, snes)
+    @Test fun realGamesCards() = real("real_games_cards", library { it.copy(gameCards = true) }, snes)
+    @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realGames43() = real("real_games_43", library(), snes)
+    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realGamesUpright() = real("real_games_upright", library { it.copy(controllerMode = 2) }, snes)
+
     @Test fun realHome() = real("real_home", library())
     @Test fun realHomeLight() = real("real_home_light", library { it.copy(theme = ThemeMode.LIGHT) })
     @Test fun realHomeAmoled() = real("real_home_amoled", library { it.copy(theme = ThemeMode.AMOLED) })

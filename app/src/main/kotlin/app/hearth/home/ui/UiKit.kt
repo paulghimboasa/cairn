@@ -255,7 +255,8 @@ fun FocusBox(
     }
 }
 
-enum class BtnKind { Normal, Primary, Danger }
+/** Page is the main action of a page (Play, Next): cream. Primary is the main action of a dialog: the accent. */
+enum class BtnKind { Normal, Page, Primary, Danger }
 
 /**
  * The one button of the app. Always a full pill: with only an icon it has equal width and height, so it is a circle.
@@ -284,10 +285,12 @@ fun HButton(
     val p = LocalPal.current
     val fill = when (kind) {
         BtnKind.Primary, BtnKind.Danger -> p.accent
+        BtnKind.Page -> p.fire.focusFill
         else -> if (selected) p.fire.text.copy(alpha = 0.14f) else p.btn
     }
     val fg = when (kind) {
         BtnKind.Primary, BtnKind.Danger -> p.onAccent
+        BtnKind.Page -> p.fire.onFocus
         else -> p.text
     }
     val iconOnly = label == null && !stacked

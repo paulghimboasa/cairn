@@ -55,6 +55,7 @@ import app.hearth.home.Catalog
 import app.hearth.home.Screen
 import app.hearth.home.SystemCfg
 import app.hearth.home.ui.firelight.FireStatus
+import app.hearth.home.ui.firelight.fireGlass
 import kotlinx.coroutines.delay
 import java.util.Date
 
@@ -145,22 +146,29 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
     LaunchedEffect(at) { if (at >= 0) state.animateScrollToItem((at - 1).coerceAtLeast(0)) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         val showKeys = !compact || LocalController.current
-        if (showKeys) { HintKey("L1", false, dim = true); Spacer(Modifier.width(4.dp)) }
-        // a LazyRow clips to its own bounds, and the focused tab grows 3% with a 2 dp ring: without room around the tabs the outer part of the ring is cut off
-        LazyRow(Modifier.weight(1f, fill = false), state = state, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            itemsIndexed(tabs, key = { _, s -> s.first }) { _, tab ->
+        if (showKeys) HintKey("L1", false, dim = true)
+        // the kit's tab row as a list of its own, so any number of platforms scrolls; the active tab is quiet unless it has focus
+        LazyRow(
+            Modifier.weight(1f, fill = false).height(46.dp).fireGlass(p.fire, RoundedCornerShape(50)).clip(RoundedCornerShape(50)), state = state,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 5.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            itemsIndexed(tabs, key = { _, s -> s.first }) { i, tab ->
                 val on = tab.first == activeId
-                FocusBox(
-                    { vm.switchPlatform(tab.first) },
-                    Modifier.heightIn(min = 40.dp), RoundedCornerShape(50),
-                    background = if (on) p.fire.text.copy(alpha = 0.14f) else null,
-                    onLongClick = { if (!tab.first.startsWith("__")) vm.open(Screen.SystemEdit(tab.first)) },
-                ) {
-                    Label(tab.second, Modifier.align(Alignment.Center).padding(horizontal = 18.dp), 16, if (on) LocalPal.current.text else LocalPal.current.sub, if (on) FontWeight.SemiBold else FontWeight.Medium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // the thin line between Recent and Favorites and the platforms
+                    if (i > 0 && !tab.first.startsWith("__") && tabs[i - 1].first.startsWith("__")) Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(20.dp).background(p.line))
+                    FocusBox(
+                        { vm.switchPlatform(tab.first) },
+                        Modifier.height(36.dp), RoundedCornerShape(50),
+                        background = if (on) p.fire.text.copy(alpha = 0.14f) else null, contentAlignment = Alignment.Center,
+                        onLongClick = { if (!tab.first.startsWith("__")) vm.open(Screen.SystemEdit(tab.first)) },
+                    ) {
+                        Label(tab.second, Modifier.padding(horizontal = 14.dp), 15, weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                    }
                 }
             }
         }
-        if (showKeys) { Spacer(Modifier.width(4.dp)); HintKey("R1", false, dim = true) }
+        if (showKeys) HintKey("R1", false, dim = true)
     }
 }
 
@@ -253,7 +261,7 @@ fun MetaColumns(items: List<Pair<String, String>>, size: Int = 16) {
         items.forEach { (k, v) ->
             Column {
                 Label(k, size = 12, color = LocalPal.current.sub)
-                Label(v, size = size)
+                Label(v, size = size, weight = FontWeight.SemiBold)
             }
         }
     }
@@ -261,15 +269,9 @@ fun MetaColumns(items: List<Pair<String, String>>, size: Int = 16) {
 
 /** The same details as one line with small icons, for a selected list row. */
 @Composable
-fun MetaLine(items: List<Pair<List<String>, String>>) {
-    val p = LocalPal.current
+fun MetaLine(items: List<String>) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        items.forEach { (icon, v) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                SvgIcon(icon, size = 15.dp, color = LocalPal.current.sub, stroke = 1.8f)
-                Label(v, size = 14, color = LocalPal.current.sub)
-            }
-        }
+        items.forEach { Label(it, size = 13, color = LocalPal.current.sub, weight = FontWeight.Medium) }
     }
 }
 
