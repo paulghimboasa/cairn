@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
 // Same file in all four apps, see FireSpec.kt.
 
 object FireQuickSpec {
-    val PANEL_WIDTH = 440.dp
+    val PANEL_WIDTH = 446.dp
 
     // the movement: see FireQuickSlide
     /** All the way in or out, in milliseconds; a part of the way takes less, but at least [SLIDE_MIN]. */
@@ -68,9 +68,17 @@ object FireQuickSpec {
     val FLICK = 600.dp
     /** How far the area to grab reaches past the panel's edge, and into it. */
     val GRAB = 24.dp
-    val GRAB_IN = 18.dp
+    val GRAB_IN = 24.dp
     val HANDLE_LONG = 36.dp
     val HANDLE_THIN = 3.dp
+    /** From the panel's edge to the handle. */
+    val HANDLE_EDGE = 7.dp
+    /** The room on both sides of the content, held sideways: from the handle to it, and from it to a bar of round tabs beside it. */
+    val ROOM = 18.dp
+    /** Where the content starts: edge, handle, room. */
+    val CONTENT_START = HANDLE_EDGE + HANDLE_THIN + ROOM
+    /** Held upright, from the panel's top edge to the round tabs. */
+    val TABS_TOP = 27.dp
 }
 
 /**
@@ -101,7 +109,7 @@ fun FireQuickPanel(
             .fillMaxHeight()
             .background(fill)
             .drawBehind { drawRect(pal.line, size = androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height)) }
-            .padding(start = 20.dp, end = 20.dp + camera, top = 18.dp, bottom = 18.dp),
+            .padding(start = FireQuickSpec.CONTENT_START, end = 20.dp + camera, top = 18.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -211,7 +219,7 @@ fun BoxScope.FireQuickGrip(slide: FireQuickSlide, upright: Boolean, pal: FirePal
     val thin = FireQuickSpec.HANDLE_THIN
     Box(
         Modifier.align(if (upright) Alignment.TopCenter else Alignment.CenterStart)
-            .padding(start = if (upright) 0.dp else 7.dp, top = if (upright) 8.dp else 0.dp)
+            .padding(start = if (upright) 0.dp else FireQuickSpec.HANDLE_EDGE, top = if (upright) 8.dp else 0.dp)
             .size(if (upright) long else thin, if (upright) thin else long)
             .background(pal.text.copy(alpha = if (slide.held) 0.45f else 0.2f), RoundedCornerShape(50)),
     )

@@ -301,7 +301,7 @@ fun QamPanel(vm: AppViewModel) {
             if (compact) {
                 Row(
                     // the row of tabs counts as part of the edge: the menu can be pulled down by it
-                    Modifier.fillMaxWidth().fireQuickPull(vm.qamSlide, true, letGo).padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 10.dp).tourTarget(vm, "qam-rail").onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
+                    Modifier.fillMaxWidth().fireQuickPull(vm.qamSlide, true, letGo).padding(start = 12.dp, end = 12.dp, top = FireQuickSpec.TABS_TOP, bottom = 10.dp).tourTarget(vm, "qam-rail").onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     tabs.forEach { (id, _) -> RailButton(vm, id, id == tab, reqs[id]!!, dots[id] == true) }
@@ -311,12 +311,12 @@ fun QamPanel(vm: AppViewModel) {
             } else {
                 Row(Modifier.fillMaxSize().padding(end = cameraEnd())) {
                     Column(Modifier.weight(1f).fillMaxHeight()) {
-                        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp), horizontalArrangement = Arrangement.End) { StatusBar() }
-                        QamHeader(title, sub, Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+                        Row(Modifier.fillMaxWidth().padding(start = FireQuickSpec.CONTENT_START, end = 14.dp, top = 16.dp), horizontalArrangement = Arrangement.End) { StatusBar() }
+                        QamHeader(title, sub, Modifier.padding(start = FireQuickSpec.CONTENT_START, end = 14.dp, top = 8.dp, bottom = 8.dp))
                         QamContent(vm, d, tab, Modifier.weight(1f).tourTarget(vm, "qam-content"), leave, nAccess, onItem)
                         // a tap on the B hint closes the menu, or stops changing a slider
                         val tapBack = { app.hearth.home.Sounds.back(); val stop = vm.qamCancel; if (stop != null) stop() else close() }
-                        androidx.compose.runtime.CompositionLocalProvider(LocalBackTap provides tapBack, LocalBack provides (if (LocalBack.current != null) tapBack else null)) { HintBar(hints) }
+                        androidx.compose.runtime.CompositionLocalProvider(LocalBackTap provides tapBack, LocalBack provides (if (LocalBack.current != null) tapBack else null)) { Box(Modifier.offset(x = 4.dp)) { HintBar(hints) } } // in line with the content
                     }
                     Column(
                         Modifier.width(64.dp).fillMaxHeight().padding(top = 16.dp).onFocusChanged { railFocused = it.hasFocus }.focusGroup(),
@@ -389,7 +389,9 @@ private fun QamContent(
         }
     }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
-        LazyColumn(modifier.fillMaxWidth().fireBarFade(), contentPadding = PaddingValues(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(modifier.fillMaxWidth().fireBarFade(), contentPadding = PaddingValues(
+            // beside the round tabs the same room on both sides: 18 from the handle, and 18 to the buttons (8 here, 10 in their bar)
+            start = if (LocalCompact.current) 18.dp else FireQuickSpec.CONTENT_START, end = if (LocalCompact.current) 12.dp else FireQuickSpec.ROOM - 10.dp, top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (tab) {
                 "quick" -> quickTab(vm, d, ctx)
                 "game" -> gameTab(vm, d, close)

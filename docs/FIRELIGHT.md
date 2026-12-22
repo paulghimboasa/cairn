@@ -331,6 +331,9 @@ setup steps still to come are coals.
   slides back. Never by the inside: sliders go sideways and lists up and down there. **The focus goes in only when the
   menu is fully open and back only when it is fully closed.** On the way buttons do nothing, but Select or B turns it
   around. An entry that leads to another screen closes it at once. Hearth and Wildfire work the same.
+  The handle stands 7 from the edge, and the content has the same room on both sides held sideways: 18 from the handle to
+  the cards and 18 from the cards to a bar of round tabs beside them (`FireQuickSpec.ROOM`, `CONTENT_START`). Held
+  upright the round tabs start 27 below the panel's top edge (`TABS_TOP`).
 - **App icons:** each white logo on a dark warm tile with the warm light from below, plus a one-colour version for
   Android's themed icons.
 
