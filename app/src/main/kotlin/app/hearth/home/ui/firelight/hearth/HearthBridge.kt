@@ -1,5 +1,6 @@
 package app.hearth.home.ui.firelight.hearth
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -47,7 +48,10 @@ fun ProvideFire(pal: Pal = LocalPal.current, content: @Composable () -> Unit) {
 }
 
 /** What an item sits on when it is not focused. */
-enum class FireSurface { Glass, Solid, None }
+enum class FireSurface { Glass, Solid, Quiet, None }
+
+/** True inside a solid card (a dialog, a menu, a tour card): buttons there are the kit's quiet ones, because glass on a solid card cannot be seen. */
+val LocalOnSolid = staticCompositionLocalOf { false }
 
 /**
  * Firelight's drawing of one focusable item, in place of the app's own background, border, shadow and ring: the focus
@@ -78,6 +82,7 @@ fun Modifier.fireItem(
                 rest != null -> Modifier.background(rest, shape)
                 surface == FireSurface.Glass -> Modifier.fireGlass(pal, shape)
                 surface == FireSurface.Solid -> Modifier.fireSolid(pal, shape)
+                surface == FireSurface.Quiet -> Modifier.background(pal.text.copy(alpha = 0.08f), shape).border(1.dp, pal.line, shape)
                 else -> Modifier
             },
         )

@@ -2,6 +2,9 @@
 
 package app.hearth.home.ui
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import app.hearth.home.ui.firelight.hearth.LocalOnSolid
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -192,7 +195,12 @@ fun Modifier.lift(elevation: Dp, shape: Shape): Modifier = this
 /** The focus target that was focused last, so closing a dialog can hand the focus back to the row that opened it. */
 object LastFocus {
     @Volatile var current: androidx.compose.ui.focus.FocusRequester? = null
+    /** Where on the window the item is that was focused or held last, for the menu that opens beside it. */
+    @Volatile var bounds: androidx.compose.ui.geometry.Rect? = null
 }
+
+/** The last place of an item. Not a state: nothing is drawn from it. */
+private class Place { var at: androidx.compose.ui.layout.LayoutCoordinates? = null; fun rect() = at?.takeIf { it.isAttached }?.boundsInRoot() }
 
 /** The corner radius of [shape], for the kit's drawing. Circles and pills give more than any item needs, which draws the same. */
 @Composable
@@ -229,25 +237,32 @@ fun FocusBox(
     val own = remember { androidx.compose.ui.focus.FocusRequester() }
     // an accent-filled item keeps its fill when focused, so its text stays readable; the cream ring shows the focus
     val keep = if (background != null && background == p.accent) background else null
-    val surface = if (background != null && (background == p.surface || background == p.btn)) FireSurface.Glass else if (background == p.solid) FireSurface.Solid else FireSurface.None
+    val surface = if (background != null && (background == p.surface || background == p.btn)) (if (LocalOnSolid.current) FireSurface.Quiet else FireSurface.Glass) else if (background == p.solid) FireSurface.Solid else FireSurface.None
     val rest = when {
         surface != FireSurface.None || keep != null -> null
         background != null && background != Color.Transparent -> background
         selected -> p.fire.text.copy(alpha = 0.14f)
         else -> null
     }
+    val place = remember { Place() }
+    // the bounds are read when the action runs, not when the focus arrives: the list may still have scrolled in between
+    val long: (() -> Unit)? = if (onLongClick == null) null else ({ LastFocus.bounds = place.rect(); onLongClick() })
+    val holder = remember { arrayOfNulls<(() -> Unit)?>(1) }
+    holder[0] = long
+    val held = remember(onLongClick != null) { if (onLongClick == null) null else ({ holder[0]?.invoke(); Unit }) }
     // the held A button runs the long-press action of the item that has focus
-    androidx.compose.runtime.SideEffect { if (focused) LongPress.current = onLongClick }
+    androidx.compose.runtime.SideEffect { if (focused) LongPress.current = held }
     Box(
         modifier
             .then(if (plain) Modifier else Modifier.fireItem(focused, kind, cornerOf(shape), surface, LocalAnim.current, rest, keep))
+            .onGloballyPositioned { place.at = it; if (focused) LastFocus.bounds = it.boundsInRoot() }
             .focusRequester(own)
             .onFocusChanged {
                 focused = it.isFocused
-                if (it.isFocused) { LastFocus.current = own; LongPress.current = onLongClick; app.hearth.home.Sounds.move(); onFocus?.invoke() } else if (LongPress.current === onLongClick) LongPress.current = null
+                if (it.isFocused) { LastFocus.current = own; LastFocus.bounds = place.rect(); LongPress.current = held; app.hearth.home.Sounds.move(); onFocus?.invoke() } else if (LongPress.current === held) LongPress.current = null
             }
             // no indication: the kit draws the focus, and the default one laid a dark rectangle over the whole focused row
-            .combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = { app.hearth.home.Sounds.select(); onClick() }, onLongClick = onLongClick),
+            .combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = { app.hearth.home.Sounds.select(); onClick() }, onLongClick = held),
         contentAlignment = contentAlignment,
     ) {
         // on the cream fill the content reads a dark palette
@@ -323,38 +338,36 @@ fun CButton(
     primary: Boolean = false, danger: Boolean = false, /** The main action of a page: cream. */ page: Boolean = false,
 ) = HButton(onClick, modifier, label = text, size = 44.dp, kind = if (page) BtnKind.Page else if (primary) BtnKind.Primary else if (danger) BtnKind.Danger else BtnKind.Normal)
 
+/** Told which setting has the focus, so the settings page can say more about it. Null everywhere else. */
+val LocalAbout = staticCompositionLocalOf<((String, String?) -> Unit)?> { null }
+
+/**
+ * A row of a settings page, a dialog or a menu. [value] is what it is set to; "✓", "Selected" and "☑" light an ember in front of
+ * the name instead, "☐" shows a coal.
+ */
 @Composable
 fun SettingRow(
     title: String, sub: String? = null, value: String? = null, modifier: Modifier = Modifier,
     onFocus: (() -> Unit)? = null, icon: List<String>? = null, onClick: () -> Unit,
 ) {
-    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = onFocus, contentAlignment = Alignment.CenterStart) {
+    val about = LocalAbout.current
+    val ember = when (value) { "✓", "Selected", "☑" -> true; "☐" -> false; else -> null }
+    val shown = if (ember == null) value?.takeIf { it.isNotBlank() } else null
+    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { about?.invoke(title, sub); onFocus?.invoke() }, contentAlignment = Alignment.CenterStart) {
+        val f = LocalPal.current.fire
+        val on = LocalItemFocused.current
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             // a longer value gets its own line under the title when the row itself is narrow, so the title keeps its room
-            val stack = value != null && value.length > 9 && maxWidth < ScaleSpec.STACK_ROW_BELOW.dp
-            if (stack) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (icon != null) { SvgIcon(icon, size = 22.dp, color = LocalPal.current.accent); Spacer(Modifier.width(14.dp)) }
-                        Column(Modifier.weight(1f)) {
-                            Label(title, size = 17)
-                            if (sub != null) SubLabel(sub)
-                        }
-                    }
-                    Label(value!!, Modifier.padding(top = 4.dp, start = if (icon != null) 36.dp else 0.dp), 16, LocalPal.current.accent, maxLines = 2)
+            val stack = shown != null && shown.length > 9 && maxWidth < ScaleSpec.STACK_ROW_BELOW.dp
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (ember != null) FireEmberDot(ember, f)
+                if (icon != null) SvgIcon(icon, size = 20.dp, color = if (on) f.onFocusAccent else f.text)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Label(title, size = 16, weight = FontWeight.SemiBold)
+                    if (!sub.isNullOrBlank()) SubLabel(sub, size = 13)
+                    if (stack) Label(shown!!, size = 14, color = if (on) f.onFocusAccent else f.accent, maxLines = 2)
                 }
-            } else {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (icon != null) { SvgIcon(icon, size = 22.dp, color = LocalPal.current.accent); Spacer(Modifier.width(14.dp)) }
-                    Column(Modifier.weight(1f)) {
-                        Label(title, size = 17)
-                        if (sub != null) SubLabel(sub)
-                    }
-                    if (value != null) {
-                        Spacer(Modifier.width(12.dp))
-                        Label(value, size = 16, color = LocalPal.current.accent, maxLines = 1)
-                    }
-                }
+                if (shown != null && !stack) Label(shown, Modifier.widthIn(max = 260.dp), 15, LocalPal.current.sub, FontWeight.Medium)
             }
         }
     }
@@ -362,22 +375,21 @@ fun SettingRow(
 
 @Composable
 fun ToggleRow(title: String, sub: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val p = LocalPal.current // the row's own palette: the switch looks the same with and without focus
-    FocusBox({ onChange(!checked) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), contentAlignment = Alignment.CenterStart) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Label(title, size = 17)
-                if (sub != null) SubLabel(sub)
+    val about = LocalAbout.current
+    FocusBox({ onChange(!checked) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { about?.invoke(title, sub) }, contentAlignment = Alignment.CenterStart) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Label(title, size = 16, weight = FontWeight.SemiBold)
+                if (!sub.isNullOrBlank()) SubLabel(sub, size = 13)
             }
-            Spacer(Modifier.width(12.dp))
-            FireSwitch(checked, p.fire, onFocusFill = LocalItemFocused.current)
+            FireSwitch(checked, LocalPal.current.fire, onFocusFill = LocalItemFocused.current)
         }
     }
 }
 
 @Composable
 fun SectionTitle(text: String) {
-    BasicText(text.uppercase(), Modifier.padding(start = 14.dp, top = 14.dp, bottom = 4.dp), style = fireCaps(LocalPal.current.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    BasicText(text.uppercase(), Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp), style = fireCaps(LocalPal.current.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** Cycles through options, so one row replaces a whole group of radio buttons. */
@@ -393,7 +405,7 @@ fun DropRow(
     modifier: Modifier = Modifier, onChange: (Int) -> Unit,
 ) {
     SettingRow(title, sub, options.getOrElse(index) { "" }, modifier) {
-        vm.dialog = app.hearth.home.Dlg.Pick(title, options, index, null, onChange)
+        vm.dialog = app.hearth.home.Dlg.Pick(title, options, index, null, onPick = onChange)
     }
 }
 

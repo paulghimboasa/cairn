@@ -70,7 +70,7 @@ sealed class Dlg {
     /** Pick how Hearth starts a game with its emulator. [game] null means the whole platform. */
     data class LaunchMethod(val game: GameEntry?, val systemId: String) : Dlg()
     /** A list to pick one entry from, like a drop-down. */
-    data class Pick(val title: String, val options: List<String>, val selected: Int, val icons: List<List<String>>? = null, val onPick: (Int) -> Unit) : Dlg()
+    data class Pick(val title: String, val options: List<String>, val selected: Int, val icons: List<List<String>>? = null, /** The Start menu: a panel on the right instead of a dialog. */ val menu: Boolean = false, val onPick: (Int) -> Unit) : Dlg()
     /** The first-start tour. The step is [AppViewModel.tourStep]. */
     object Tour : Dlg()
     /** The tour of the Quick Access Menu. */

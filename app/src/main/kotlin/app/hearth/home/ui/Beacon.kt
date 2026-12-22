@@ -192,7 +192,7 @@ fun openMenu(vm: AppViewModel, viewIcon: List<String>?, onView: (() -> Unit)?, e
             else -> extras.firstOrNull { it.label == n }?.icon ?: Icons.more
         }
     }
-    vm.dialog = Dlg.Pick("Menu", items, -1, icons) { i ->
+    vm.dialog = Dlg.Pick("Menu", items, -1, icons, menu = true) { i ->
         when (val n = items[i]) {
             "Settings" -> vm.open(Screen.Settings)
             "Switch apps" -> vm.openSwitcher()
