@@ -57,8 +57,8 @@ class FirelightShotsTest {
     @get:Rule(order = 1)
     val rule = createComposeRule()
 
-    private fun board(name: String, mode: FireMode = FireMode.Dark, art: Boolean = false, content: @Composable (FirePal) -> Unit) {
-        val pal = firePal(mode)
+    private fun board(name: String, mode: FireMode = FireMode.Dark, art: Boolean = false, accent: Color? = null, content: @Composable (FirePal) -> Unit) {
+        val pal = if (accent != null) firePal(mode, accent) else firePal(mode)
         rule.setContent {
             HearthFireType {
                 FireBackdrop(pal, art = if (art && mode != FireMode.Amoled) ({ Scenery(mode) }) else null) { content(pal) }
@@ -103,6 +103,12 @@ class FirelightShotsTest {
     @Test fun hearthHome() = board("hearth_home", art = true) { Home(it) }
     @Test fun hearthHomeLight() = board("hearth_home_light", FireMode.Light, art = true) { Home(it) }
     @Test fun hearthHomeAmoled() = board("hearth_home_amoled", FireMode.Amoled) { Home(it) }
+
+    // The accent colour reaches the whole look: compare with the canvas's "Accent" boards
+    @Test fun accentBlue() = board("accent_blue", art = true, accent = Color(0xFF4DA3FF)) { Home(it) }
+    @Test fun accentGreen() = board("accent_green", art = true, accent = Color(0xFF3DD68C)) { Home(it) }
+    @Test fun accentViolet() = board("accent_violet", art = true, accent = Color(0xFFB18CFF)) { Home(it) }
+    @Test fun accentBlueLight() = board("accent_blue_light", FireMode.Light, art = true, accent = Color(0xFF4DA3FF)) { Home(it) }
 
     @Test fun hearthGames() = board("hearth_games") { pal ->
         val tabs = listOf("Recent", "Favorites", "|", "GBA", "SNES", "PS1", "N64", "PSP", "Switch").map { if (it == "|") FireTab("", true) else FireTab(it) }
