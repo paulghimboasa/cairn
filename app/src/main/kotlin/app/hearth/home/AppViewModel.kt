@@ -216,6 +216,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch(Dispatchers.IO) {
+            // Waits until this view model is complete: it is built on the main thread, so the main thread is free again only then. Without
+            // this, refreshApps could set a value further down in this class before it exists, and Hearth crashed at start.
+            withContext(Dispatchers.Main) { }
             runCatching { Backup.maybeWeekly(store) }
             refreshApps()
             if (hasStorageAccess() && (data.value.systems.isNotEmpty() || data.value.settings.romRoot.isNotBlank())) scanAll(silent = true)

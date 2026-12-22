@@ -450,7 +450,7 @@ class FirelightShotsTest {
             rule.waitForIdle()
         }
         // which emulators are installed is read on another thread: wait for it
-        for (i in 1..100) { if (data == null || vm.isInstalled(sampleEmulator())) break; Thread.sleep(50) }
+        for (i in 1..100) { if (data == null || vm.isInstalled(sampleEmulator())) break; org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(50) }
         settle(1500)
         if (open != null) { rule.runOnUiThread { open(vm) }; settle(1000) }
         settle(500)
