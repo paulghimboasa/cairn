@@ -394,6 +394,12 @@ class SuiteTest {
             assertEquals(File(inner, "Hearth").path, c.getString(c.getColumnIndexOrThrow("folder")))
             assertEquals(vm.data.value.settings.romRoot, c.getString(c.getColumnIndexOrThrow("romRoot")))
             assertEquals(1, c.getInt(c.getColumnIndexOrThrow("format")))
+            assertEquals("60 at first", 60, c.getInt(c.getColumnIndexOrThrow("soundVolume")))
+        }
+        vm.set { it.copy(uiVolume = 35) }
+        wait("the new volume") { ThemeShare.read(context).volume == 35 }
+        provider.query(ThemeShare.uri(context), null, null, null, null)!!.use { c ->
+            assertTrue(c.moveToFirst()); assertEquals(35, c.getInt(c.getColumnIndexOrThrow("soundVolume")))
         }
     }
 }

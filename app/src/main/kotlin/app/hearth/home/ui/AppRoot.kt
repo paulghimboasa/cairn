@@ -131,6 +131,8 @@ fun AppRoot(vm: AppViewModel) {
             val ctxSnd = androidx.compose.ui.platform.LocalContext.current
             androidx.compose.runtime.LaunchedEffect(Unit) { Sounds.init(ctxSnd.applicationContext) }
             app.hearth.home.ui.firelight.FireSounds.enabled = d.settings.uiSounds
+            // only when the setting changes: its slider turns the volume itself while it is open
+            androidx.compose.runtime.remember(d.settings.uiVolume) { app.hearth.home.ui.firelight.FireSounds.volume = d.settings.uiVolume / 100f; 0 }
             // One layout unit is a fixed share of the SHORT side (about 1/420), so text and buttons keep the same
             // physical size in portrait and landscape. The result stays close to the device's own density.
             // The numbers live in ScaleSpec, which Cauldron shares.

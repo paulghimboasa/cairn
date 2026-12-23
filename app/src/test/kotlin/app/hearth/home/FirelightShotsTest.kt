@@ -806,19 +806,26 @@ abstract class FirelightShotsTest {
         Sounds.heard = { heard += it }
         try {
             sounds("a move", f["Move"]!!) { press(down) }
-            sounds("the Start menu", f["Open"]!!) { InputBus.events.tryEmit(Pad.START) }
-            sounds("B closes it", f["Close"]!!) { ui { vm.back() } }
+            sounds("the Start menu", f["Select"]!!) { InputBus.events.tryEmit(Pad.START) }
+            sounds("B closes it", f["Back"]!!) { ui { vm.back() } }
             ui { vm.openSettingsPage(0) }
             sounds("R1 in Settings", f["Tab"]!!) { InputBus.events.tryEmit(Pad.R1) }
             sounds("B to the cards", f["Back"]!!) { ui { vm.back() } }
             ui { vm.openSettingsPage(3) }
-            sounds("a slider's window", f["Open"]!!) { ui { vm.dialog = Dlg.Slider("Test", 0, 1, 0, "") { } } }
+            sounds("a slider's window", f["Select"]!!) { ui { vm.dialog = Dlg.Slider("Test", 0, 1, 0, "") { } } }
             sounds("a step", f["Move"]!!) { press(right) }
             sounds("its end", f["Edge"]!!) { press(right) }
-            sounds("away again", f["Close"]!!) { ui { vm.back() } }
-            sounds("something failed", f["Error"]!!) { ui { vm.fail("No") } }
-            sounds("the quick menu", f["Open"]!!) { ui { vm.qam = true } }
-            sounds("and away", f["Close"]!!) { ui { vm.qam = false } }
+            sounds("away again", f["Back"]!!) { ui { vm.back() } }
+            sounds("something failed", f["Notify"]!!) { ui { vm.fail("No") } }
+            sounds("the quick menu", f["Select"]!!) { ui { vm.qam = true } }
+            sounds("and away", f["Back"]!!) { ui { vm.qam = false } }
+            val game = vm.data.value.games.values.flatten().first { vm.data.value.meta[it.id]?.favorite != true }
+            sounds("a favourite", f["Favorite"]!!) { ui { vm.toggleFavorite(game) } }
+            sounds("no longer", f["Back"]!!) { ui { vm.toggleFavorite(game) } }
+            // the kit has one sound for several things, but which of them wins stays as it was
+            sounds("a favourite from its menu", f["Favorite"]!!) { ui { Sounds.tap(f["Select"]) { vm.toggleFavorite(game); vm.dialog = Dlg.Info("T", "t"); vm.dialog = null } } }
+            sounds("a menu entry that opens the next window", f["Select"]!!) { ui { Sounds.tap(f["Select"]) { Sounds.opened(); Sounds.closed() } } }
+            sounds("a switch in a window that closes", f["Select"]!!) { ui { Sounds.tap(f["Select"]) { Sounds.switched(); Sounds.closed() } } }
             ui { vm.toast = null; vm.goHome() }; settle(900)
         } finally { Sounds.heard = null }
     })
@@ -1008,6 +1015,22 @@ abstract class FirelightShotsTest {
     @Test fun realSetArtwork() = page("real_set_artwork", 1)
     @Test fun realSetEmulators() = page("real_set_emulators", 2)
     @Test fun realSetLook() = page("real_set_look", 3)
+    /** The end of the page: the sounds, their volume, vibration. */
+    @Test fun realSetSound() = real("real_set_sound", library(), then = { _, settle -> repeat(30) { press(down); settle(60) }; settle(600) }) { vm -> vm.openSettingsPage(3) }
+    /** Its slider is heard while it moves; without Save the old volume comes back. */
+    @Test fun realSetVolume() = real("real_set_volume", library(), then = { vm, settle ->
+        val kit = app.hearth.home.ui.firelight.FireSounds
+        fun open() { rule.runOnUiThread { vm.dialog = Dlg.Slider("Sound volume", 0, 100, vm.data.value.settings.uiVolume, "%", step = 5, live = { v -> kit.volume = (v ?: vm.data.value.settings.uiVolume) / 100f }) { v -> vm.set { x -> x.copy(uiVolume = v) } } }; settle(500) }
+        org.junit.Assert.assertEquals("60 % at first", kit.DEFAULT_VOLUME, kit.volume, 0.001f)
+        open(); press(right); settle(200)
+        org.junit.Assert.assertEquals("heard at once", 0.65f, kit.volume, 0.001f)
+        rule.runOnUiThread { vm.dialog = null }; settle(700)
+        org.junit.Assert.assertEquals("not saved", 0.6f, kit.volume, 0.001f)
+        rule.runOnUiThread { vm.set { x -> x.copy(uiVolume = 0) } }; settle(400)
+        org.junit.Assert.assertEquals("off", 0f, kit.volume, 0.001f)
+        rule.runOnUiThread { vm.set { x -> x.copy(uiVolume = 60) } }; settle(400)
+        open()
+    }) { vm -> vm.openSettingsPage(3) }
     @Test fun realSetViews() = page("real_set_views", 4)
     @Test fun realSetControls() = page("real_set_controls", 5)
     @Test fun realSetBackup() = page("real_set_backup", 6)

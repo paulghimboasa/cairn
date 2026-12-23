@@ -143,6 +143,8 @@ data class Settings(
     val animations: Boolean = true,
     /** The Firelight sounds, see Sounds. */
     val uiSounds: Boolean = true,
+    /** How loud they are, 0 to 100, on top of the media volume. The start value is the kit's FireSounds.DEFAULT_VOLUME. */
+    val uiVolume: Int = 60,
     /** Old setting, no longer used. See [startScreen]. */
     val openAt: Int = 0,
     /** 0 platform chooser, 1 game launcher. B switches between the two. */

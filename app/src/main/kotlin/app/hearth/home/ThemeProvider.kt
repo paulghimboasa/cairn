@@ -21,14 +21,16 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.Locale
 
-/** What Hearth shares with other apps: its theme, the accent colour, the button that confirms, and where the Hearth folder and the games are. Nothing else. */
-data class SharedLook(val theme: ThemeMode, val accent: Int, val swapped: Boolean, val folder: String = "", val games: String = "")
+/** What Hearth shares with other apps: its theme, the accent colour, the button that confirms, how loud the sounds are, and where the Hearth folder and the games are. Nothing else. */
+data class SharedLook(val theme: ThemeMode, val accent: Int, val swapped: Boolean, val folder: String = "", val games: String = "", val volume: Int = 60)
 
 /** Keeps the shared look in a small file of its own, so [ThemeProvider] can answer without the rest of Hearth. */
 object ThemeShare {
+    /** The sounds' volume, 0 to 100. */
+    const val COLUMN_VOLUME = "soundVolume"
     private val json = Json { ignoreUnknownKeys = true }
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("shared-look", Context.MODE_PRIVATE)
-    private fun look(s: Settings) = SharedLook(s.theme, s.accent, s.nintendoLayout, s.suiteFolder, s.romRoot)
+    private fun look(s: Settings) = SharedLook(s.theme, s.accent, s.nintendoLayout, s.suiteFolder, s.romRoot, s.uiVolume.coerceIn(0, 100))
 
     /** The address without the dark parameter: the one that changes are announced on. The debug build has its own. */
     fun uri(ctx: Context): Uri = Uri.parse("content://" + ctx.packageName + ".theme/current")
@@ -38,7 +40,7 @@ object ThemeShare {
     private fun saved(ctx: Context): SharedLook? {
         val p = prefs(ctx)
         val theme = ThemeMode.entries.find { it.name == p.getString("theme", null) } ?: return null
-        return SharedLook(theme, p.getInt("accent", 0), p.getBoolean("swapped", false), p.getString("folder", "").orEmpty(), p.getString("games", "").orEmpty())
+        return SharedLook(theme, p.getInt("accent", 0), p.getBoolean("swapped", false), p.getString("folder", "").orEmpty(), p.getString("games", "").orEmpty(), p.getInt("volume", 60))
     }
 
     /** The look right now. Right after an update Hearth may not have been opened yet: then it comes from the app's own data. */
@@ -49,19 +51,20 @@ object ThemeShare {
     suspend fun follow(ctx: Context, data: Flow<AppData>) {
         data.map { look(it.settings) }.distinctUntilChanged().collect { now ->
             if (now == saved(ctx)) return@collect
-            prefs(ctx).edit().putString("theme", now.theme.name).putInt("accent", now.accent).putBoolean("swapped", now.swapped).putString("folder", now.folder).putString("games", now.games).commit()
+            prefs(ctx).edit().putString("theme", now.theme.name).putInt("accent", now.accent).putBoolean("swapped", now.swapped).putString("folder", now.folder).putString("games", now.games).putInt("volume", now.volume).commit()
             announce(ctx)
         }
     }
 }
 
 /**
- * Lets Cauldron and Ember follow Hearth's theme ("Match Hearth"). Read-only. Android starts it when an app asks, Hearth does not have to be open.
+ * Lets Cauldron, Ember and Wildfire follow Hearth's theme ("Match Hearth"). Read-only. Android starts it when an app asks, Hearth does not have to be open.
  *
  * content://app.hearth.home.theme/current?dark=1 gives one row, format 1. dark says whether the device is in dark mode, for the "Follow system" theme.
  * folder is the Hearth folder of the suite and romRoot the folder of the games, as full paths, "" when there is none (see HearthFolder). Either can be on
  * an SD card that is out right now.
- * Both apps depend on these columns: add new ones freely, but never rename or remove one without raising the format.
+ * soundVolume is the "Sound volume" setting, 0 to 100: how loud the Firelight sounds are on top of the media volume (FireSounds.volume = soundVolume / 100).
+ * All of them depend on these columns: add new ones freely, but never rename or remove one without raising the format.
  */
 class ThemeProvider : ContentProvider() {
     private var night = false
@@ -108,6 +111,7 @@ class ThemeProvider : ContentProvider() {
             // by key code: bottom = BUTTON_A confirms, right = BUTTON_B confirms
             "confirm" to if (look.swapped) "right" else "bottom",
             HearthFolder.COLUMN_FOLDER to look.folder, HearthFolder.COLUMN_GAMES to look.games,
+            ThemeShare.COLUMN_VOLUME to look.volume,
         )
     }
 

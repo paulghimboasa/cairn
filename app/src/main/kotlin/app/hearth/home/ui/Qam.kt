@@ -427,14 +427,14 @@ private fun QRow(
     }
 }
 
-/** The sound of a switch that is on or off now. */
-private fun switched(on: Boolean) = app.hearth.home.Sounds.play(if (on) FireSound.ToggleOn else FireSound.ToggleOff)
+/** The sound of a switch, on or off. */
+private fun switched() = app.hearth.home.Sounds.switched()
 
 /** A row with a switch at its end. */
 @Composable
 private fun QSwitch(title: String, on: Boolean, icon: List<String>? = null, onClick: () -> Unit) {
     val f = LocalPal.current.fire
-    FocusBox({ onClick(); switched(!on) }, Modifier.fillMaxWidth(), plain = true) {
+    FocusBox({ onClick(); switched() }, Modifier.fillMaxWidth(), plain = true) {
         val focused = LocalItemFocused.current
         FireQuickRow(title, f, focused, icon = icon, animate = LocalAnim.current, trailing = { FireSwitch(on, f, onFocusFill = focused) })
     }
@@ -486,7 +486,7 @@ private fun LazyListScope.quickTab(vm: AppViewModel, d: AppData, ctx: Context) {
                 vm.set { x -> x.copy(theme = ThemeMode.values()[(x.theme.ordinal + 1) % ThemeMode.values().size]) }
             }
             Tile("Keep awake", if (d.settings.keepAwake) "On" else "Off", d.settings.keepAwake, QIcons.eye, Modifier.weight(1f)) {
-                switched(!d.settings.keepAwake)
+                switched()
                 vm.set { x -> x.copy(keepAwake = !x.keepAwake) }
             }
         }
@@ -664,7 +664,7 @@ private fun WifiTile(vm: AppViewModel, root: Boolean, modifier: Modifier) {
     }
     val sub = if (!on) "Off" else if (linked) name ?: "Connected" else "On"
     Tile("Wi-Fi", sub, on, QIcons.wifi, modifier) {
-        if (root) { on = !on; switched(on); vm.rootToggle("wifi", on) } else startIntent(ctx, Intent(android.provider.Settings.Panel.ACTION_WIFI))
+        if (root) { on = !on; switched(); vm.rootToggle("wifi", on) } else startIntent(ctx, Intent(android.provider.Settings.Panel.ACTION_WIFI))
     }
 }
 
@@ -696,7 +696,7 @@ private fun BluetoothTile(vm: AppViewModel, root: Boolean, modifier: Modifier) {
     }
     val sub = if (!on) "Off" else names ?: "On"
     Tile("Bluetooth", sub, on, QIcons.bluetooth, modifier) {
-        if (root) { on = !on; switched(on); vm.rootToggle("bt", on) } else startIntent(ctx, Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+        if (root) { on = !on; switched(); vm.rootToggle("bt", on) } else startIntent(ctx, Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
     }
 }
 
@@ -708,7 +708,7 @@ private fun DndTile(ctx: Context, modifier: Modifier) {
     Tile("Do not disturb", if (!granted) "Allow first" else if (on) "On" else "Off", on && granted, QIcons.moon, modifier) {
         if (granted) {
             on = !on
-            switched(on)
+            switched()
             runCatching { nm.setInterruptionFilter(if (on) android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY else android.app.NotificationManager.INTERRUPTION_FILTER_ALL) }
         } else startIntent(ctx, Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
     }
@@ -722,7 +722,7 @@ private fun RotationTile(ctx: Context, modifier: Modifier) {
     Tile("Rotation lock", if (!allowed) "Allow first" else if (!auto) "On" else "Off", allowed && !auto, QIcons.lock, modifier) {
         if (allowed) {
             auto = !auto
-            switched(!auto) // the tile is the lock
+            switched() // the tile is the lock
             runCatching { android.provider.Settings.System.putInt(ctx.contentResolver, android.provider.Settings.System.ACCELEROMETER_ROTATION, if (auto) 1 else 0) }
         } else openWriteSettings(ctx)
     }

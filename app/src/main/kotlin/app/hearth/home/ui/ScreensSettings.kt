@@ -361,7 +361,12 @@ private fun LookPage(vm: AppViewModel) {
         }
         item { ToggleRow("Darken light icons", "In the light theme, icons that are white outlines are drawn dark so they stay visible", s.darkenIcons) { v -> vm.set { x -> x.copy(darkenIcons = v) } } }
         item { SectionTitle("Sound and feel") }
-        item { ToggleRow("Interface sounds", "Soft notes when you move, select or go back. They follow your system volume", s.uiSounds) { v -> if (v) FireSounds.enabled = true; vm.set { x -> x.copy(uiSounds = v) } } }
+        item { ToggleRow("Interface sounds", "Short, soft sounds when you move, select or go back. The volume keys change them", s.uiSounds) { v -> if (v) FireSounds.enabled = true; vm.set { x -> x.copy(uiSounds = v) } } }
+        item {
+            SettingRow("Sound volume", "How loud they are next to your games and videos", if (s.uiVolume == 0) "Off" else "${s.uiVolume}%") {
+                vm.dialog = Dlg.Slider("Sound volume", 0, 100, s.uiVolume, "%", step = 5, live = { v -> FireSounds.volume = (v ?: vm.data.value.settings.uiVolume) / 100f }) { v -> vm.set { x -> x.copy(uiVolume = v) } }
+            }
+        }
         item { ToggleRow("Vibration", null, s.haptics) { v -> vm.set { x -> x.copy(haptics = v) } } }
         item { ToggleRow("Animations", "Short and simple. Turn off for instant changes", s.animations) { v -> vm.set { x -> x.copy(animations = v) } } }
     }

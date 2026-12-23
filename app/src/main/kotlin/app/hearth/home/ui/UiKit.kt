@@ -416,7 +416,7 @@ fun SettingRow(
 @Composable
 fun ToggleRow(title: String, sub: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
     val about = LocalAbout.current
-    FocusBox({ onChange(!checked); app.hearth.home.Sounds.play(if (checked) FireSound.ToggleOff else FireSound.ToggleOn) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { about?.invoke(title, sub) }, contentAlignment = Alignment.CenterStart) {
+    FocusBox({ onChange(!checked); app.hearth.home.Sounds.switched() }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { about?.invoke(title, sub) }, contentAlignment = Alignment.CenterStart) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Label(title, size = 16, weight = FontWeight.SemiBold)

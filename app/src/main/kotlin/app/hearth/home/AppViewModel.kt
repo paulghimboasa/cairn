@@ -64,7 +64,12 @@ sealed class Dlg {
     object ReplaceOptions : Dlg()
     data class ReplacePlatforms(val what: Int, val includeMine: Boolean) : Dlg()
     /** A value picked with a slider, for example the background blur. */
-    data class Slider(val title: String, val min: Int, val max: Int, val value: Int, val unit: String, val onSave: (Int) -> Unit) : Dlg()
+    data class Slider(val title: String, val min: Int, val max: Int, val value: Int, val unit: String,
+        /** How far one press goes. */
+        val step: Int = 1,
+        /** Told every change at once, and with null that the window is gone, saved or not. For a value one has to hear while setting it. */
+        val live: ((Int?) -> Unit)? = null,
+        val onSave: (Int) -> Unit) : Dlg()
     /** Install an emulator from its official GitHub release. */
     data class InstallEmulator(val emulatorId: String) : Dlg()
     data class SetupSystem(val systemId: String) : Dlg()
@@ -103,9 +108,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         get() = dialogState
         set(v) {
             if (v != null && dialogState == null) { focusBeforeDialog = app.hearth.home.ui.LastFocus.current; screenBeforeDialog = stack.lastOrNull() }
-            if (v != null && dialogState == null) Sounds.play(if (v is Dlg.LaunchHelp || (v is Dlg.Info && v.bad)) FireSound.Error else FireSound.Open)
+            if (v != null && dialogState == null) { if (v is Dlg.LaunchHelp || (v is Dlg.Info && v.bad)) Sounds.failed() else Sounds.opened() }
             if (v == null && dialogState != null) {
-                Sounds.play(FireSound.Close)
+                Sounds.closed()
                 dialogClosedAt = System.currentTimeMillis()
                 // the focus goes back to the row that opened the dialog
                 val back = focusBeforeDialog
@@ -172,7 +177,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // where the focus goes back to when the menu is closed again
             if (v && !qamUp) qamFrom = if (dialog == null) app.hearth.home.ui.LastFocus.current to stack.lastOrNull() else null
             // the focus goes in when the menu stands, and that is not a move
-            if (v != qamWanted) if (v) Sounds.play(FireSound.Open, 500) else Sounds.play(FireSound.Close, 500)
+            if (v != qamWanted) if (v) Sounds.opened(500) else Sounds.closed(500)
             qamWanted = v
         }
     val qamSlide = FireQuickSlide()
@@ -433,11 +438,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun canBack() = dialog != null || qamUp || reorderMode || (current is Screen.FirstRun && firstRunStep > 0) || stack.size > 1 || (settingsDetail && current is Screen.Settings) || (current is Screen.Platforms && launcherSystem() != null)
 
     /** A message that something did not work, or cannot be done. */
-    fun fail(msg: String, ms: Long = 3000) = say(msg, ms, FireSound.Error)
+    fun fail(msg: String, ms: Long = 3000) = say(msg, ms, bad = true)
 
-    fun say(msg: String, ms: Long = 3000, sound: FireSound = FireSound.Notify) {
+    fun say(msg: String, ms: Long = 3000, bad: Boolean = false) {
         toast = msg
-        Sounds.play(sound)
+        if (bad) Sounds.failed() else Sounds.play(FireSound.Notify)
         viewModelScope.launch { delay(ms); if (toast == msg) toast = null }
     }
 
@@ -806,7 +811,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return allVisible().filter { it.title.lowercase().contains(t) }.sortedBy { it.title.lowercase() }.take(80)
     }
 
-    fun toggleFavorite(g: GameEntry) { Sounds.play(if (data.value.meta[g.id]?.favorite == true) FireSound.Back else FireSound.Select); editMeta(g.id) { it.copy(favorite = !it.favorite, favoriteAt = System.currentTimeMillis()) }; syncShared() }
+    fun toggleFavorite(g: GameEntry) { Sounds.play(if (data.value.meta[g.id]?.favorite == true) FireSound.Back else FireSound.Favorite); editMeta(g.id) { it.copy(favorite = !it.favorite, favoriteAt = System.currentTimeMillis()) }; syncShared() }
     /** Sets how often a game was played back to zero. When it was last played stays, so Recent and Continue do not change. */
     fun resetPlays(g: GameEntry) {
         editMeta(g.id) { it.copy(plays = 0) }
@@ -1068,7 +1073,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val ok = withContext(Dispatchers.IO) { Root.uninstall(pkg) }
                 busy = null
                 refreshApps()
-                say(if (ok) "$name was uninstalled" else "Could not uninstall $name. System apps cannot be removed", sound = if (ok) FireSound.Notify else FireSound.Error)
+                say(if (ok) "$name was uninstalled" else "Could not uninstall $name. System apps cannot be removed", bad = !ok)
             }
         } else {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -1099,7 +1104,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val ok = withContext(Dispatchers.IO) { Root.grant() }
             busy = null
             set { it.copy(rootGranted = ok) }
-            say(if (ok) "Root access granted. The Switch button is on." else "Root was not granted", sound = if (ok) FireSound.Notify else FireSound.Error)
+            say(if (ok) "Root access granted. The Switch button is on." else "Root was not granted", bad = !ok)
             onDone(ok)
         }
     }
@@ -1331,7 +1336,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (!quiet) {
             val detail = if (counts.isEmpty()) "" else " (" + counts.entries.joinToString(", ") { it.key + " " + it.value } + ")"
-            say(if (bad >= 4 && lastErr != null) "Stopped, every source failed: $lastErr" else "Found $done of ${list.size} covers$detail", sound = if (bad >= 4 && lastErr != null) FireSound.Error else FireSound.Notify)
+            say(if (bad >= 4 && lastErr != null) "Stopped, every source failed: $lastErr" else "Found $done of ${list.size} covers$detail", bad = bad >= 4 && lastErr != null)
         }
         return done
     }

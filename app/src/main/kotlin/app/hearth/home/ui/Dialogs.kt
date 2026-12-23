@@ -725,13 +725,18 @@ private fun SliderDialog(vm: AppViewModel, d: Dlg.Slider) {
     val p = LocalPal.current
     val fr = rememberAutoFocus()
     var v by remember { mutableStateOf(d.value) }
+    fun put(n: Int) { v = n; d.live?.invoke(n) }
+    fun at(x: Float, width: Int) = put(d.min + ((x / width).coerceIn(0f, 1f) * (d.max - d.min) / d.step).toInt() * d.step)
+    // a finger makes no steps one could hear, so the value is heard when it lets go
+    fun letGo() { if (d.live != null) app.hearth.home.Sounds.play(FireSound.Select) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { d.live?.invoke(null) } }
     DTitle(d.title)
     FocusBox(
         {}, Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRequester(fr).onPreviewKeyEvent { e ->
             val left = e.key == androidx.compose.ui.input.key.Key.DirectionLeft
             val right = e.key == androidx.compose.ui.input.key.Key.DirectionRight
             if (!left && !right) return@onPreviewKeyEvent false
-            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) { val to = (v + if (right) 1 else -1).coerceIn(d.min, d.max); app.hearth.home.Sounds.step(to != v); v = to }
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) { val n = (v + if (right) d.step else -d.step).coerceIn(d.min, d.max); val moved = n != v; put(n); app.hearth.home.Sounds.step(moved) }
             true
         },
         RoundedCornerShape(50), contentAlignment = Alignment.CenterStart,
@@ -741,19 +746,17 @@ private fun SliderDialog(vm: AppViewModel, d: Dlg.Slider) {
             Box(
                 Modifier.weight(1f).height(28.dp)
                     .pointerInput(Unit) {
-                        detectTapGestures { o -> v = d.min + ((o.x / size.width).coerceIn(0f, 1f) * (d.max - d.min)).toInt() }
+                        detectTapGestures { o -> at(o.x, size.width); letGo() }
                     }
                     .pointerInput(Unit) {
-                        detectHorizontalDragGestures { change, _ ->
-                            v = d.min + ((change.position.x / size.width).coerceIn(0f, 1f) * (d.max - d.min)).toInt()
-                        }
+                        detectHorizontalDragGestures(onDragEnd = { letGo() }) { change, _ -> at(change.position.x, size.width) }
                     },
                 contentAlignment = Alignment.CenterStart,
             ) {
                 FireBarTrack(frac, p.fire, LocalPal.current.sub.copy(alpha = 0.25f), height = 8.dp)
             }
             Spacer(Modifier.width(14.dp))
-            Label(if (v == d.min && d.min == 0) "Off" else v.toString() + d.unit, Modifier.width(48.dp), 17, weight = FontWeight.Medium)
+            Label(if (v == d.min && d.min == 0) "Off" else v.toString() + d.unit, Modifier.width(if (d.unit.isEmpty()) 48.dp else 56.dp), 17, weight = FontWeight.Medium)
         }
     }
     SubLabel("Left and right change the value.", Modifier.padding(top = 6.dp), 13, 1)
