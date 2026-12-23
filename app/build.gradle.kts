@@ -109,6 +109,8 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.systemProperty("roborazzi.test.record", "true")
+            // the picture tests are dealt out to four classes, one for each core
+            it.maxParallelForks = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
             it.maxHeapSize = "2g"
         }
     }

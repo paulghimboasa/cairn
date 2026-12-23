@@ -43,10 +43,10 @@ import org.robolectric.annotation.GraphicsMode
  * Draws Hearth's Firelight screens and the shared parts with the canvas's sample data, at the canvas's size (1280 by 720),
  * and saves each in build/screens, so they can be laid beside the boards of "Firelight — all four apps" and compared.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(PartRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w1280dp-h720dp-land-mdpi", application = android.app.Application::class)
-class FirelightShotsTest {
+abstract class FirelightShotsTest {
     @get:Rule(order = 0)
     val register =
         object : org.junit.rules.TestWatcher() {
@@ -1059,4 +1059,17 @@ class FirelightShotsTest {
     @Test fun realTourQam() = real("real_tour_qam", artLibrary()) { vm -> snes(vm); vm.startQamTour(); vm.qamTourGo(1) }
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneTourQam() = real("real_phone_tour_qam", artLibrary { it.copy(controllerMode = 2) }) { vm -> snes(vm); vm.startQamTour(); vm.qamTourGo(1) }
     @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realTourQamCamera() = real("real_tour_qam_camera", artLibrary(), camera = 0 to 50) { vm -> snes(vm); vm.startQamTour(); vm.qamTourGo(1) }
+}
+
+/** The tests above, dealt out to four classes, so the build can run them side by side. Every test is in exactly one of them: a new one goes in by itself. */
+class FirelightShotsTest1 : FirelightShotsTest()
+class FirelightShotsTest2 : FirelightShotsTest()
+class FirelightShotsTest3 : FirelightShotsTest()
+class FirelightShotsTest4 : FirelightShotsTest()
+
+class PartRunner(private val type: Class<*>) : RobolectricTestRunner(type) {
+    override fun getChildren(): MutableList<org.junit.runners.model.FrameworkMethod> {
+        val mine = type.simpleName.last().digitToInt() - 1
+        return super.getChildren().filter { Math.floorMod(it.method.name.hashCode(), 4) == mine }.toMutableList()
+    }
 }
