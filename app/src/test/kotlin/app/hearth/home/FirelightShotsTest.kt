@@ -974,7 +974,42 @@ class FirelightShotsTest {
     @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realSetUpright() = real("real_set_upright", library { it.copy(controllerMode = 2) }) { vm -> vm.openSettingsPage(3) }
 
     // ---- setup, splash, tours
-    private fun setupStep(name: String, n: Int) = real(name, AppData(settings = Settings(accent = 6, animations = false, uiSounds = false, autoUpdate = false, autoCover = false, weeklyBackup = false, ratioMigrated = true, firstRunStep = n)))
+    private fun setupData(n: Int, change: (Settings) -> Settings = { it }) =
+        AppData(settings = change(Settings(accent = 6, animations = false, uiSounds = false, autoUpdate = false, autoCover = false, weeklyBackup = false, ratioMigrated = true, firstRunStep = n)))
+    private fun setupStep(name: String, n: Int, change: (Settings) -> Settings = { it }) = real(name, setupData(n, change))
+    /** Two Hearth folders: once one is chosen the card says so and the focus is on Next, without a stop on anything else. */
+    @Test fun setupShowsTheChosenFolder() {
+        val base = java.io.File(org.robolectric.RuntimeEnvironment.getApplication().cacheDir, "chosen").apply { deleteRecursively() }
+        val a = java.io.File(base, "a"); val b = java.io.File(base, "b")
+        for (r in listOf(a, b)) java.io.File(r, "Hearth/Roms/snes/one.sfc").apply { parentFile!!.mkdirs(); writeText("x") }
+        val old = Suite.storages
+        Suite.storages = { listOf(Suite.Storage("primary", "Internal storage", a), Suite.Storage("1234-5678", "SD card", b)) }
+        try {
+            val d = setupData(2) { it.copy(romRoot = a.path + "/Hearth/Roms", suiteFolder = a.path + "/Hearth", suiteAsked = true) }
+            real("real_setup_chosen", d.copy(systems = library().systems.take(1)), then = { vm, settle ->
+                val card = app.hearth.home.ui.LastFocus.bounds
+                press(enter); settle(500)
+                org.junit.Assert.assertEquals(Dlg.TwoFolders, vm.dialog)
+                rule.runOnUiThread { vm.laterSuite() }; settle(500)
+                org.junit.Assert.assertEquals("after Not now the focus is on the card again", card, app.hearth.home.ui.LastFocus.bounds)
+                org.junit.Assert.assertFalse(vm.data.value.settings.suiteChosen)
+                press(enter); settle(500)
+                val seen = mutableSetOf<androidx.compose.ui.geometry.Rect?>()
+                rule.runOnUiThread { vm.keepSuite(java.io.File(b, "Hearth"), listOf(java.io.File(a, "Hearth")), AppViewModel.Merge.LEAVE) }
+                repeat(60) { Thread.sleep(10); settle(16); seen += app.hearth.home.ui.LastFocus.bounds }
+                org.junit.Assert.assertTrue(vm.data.value.settings.suiteChosen)
+                org.junit.Assert.assertTrue("the focus is on Next, below the cards: $seen", app.hearth.home.ui.LastFocus.bounds!!.top > card!!.bottom)
+                org.junit.Assert.assertFalse("and did not stop on the card: $seen", card in seen)
+                // a path that is the same in every run, for the picture
+                rule.runOnUiThread { vm.toast = null; vm.set { it.copy(romRoot = "/storage/1234-5678/Hearth/Roms") } }; settle(300)
+            })
+        } finally { Suite.storages = old }
+    }
+    @Test fun realSetupArtBackup() = setupStep("real_setup_art_backup", 4) { it.copy(autoCover = true, steamGridKey = "k", gamesDbKey = "k", keysFromBackup = listOf("steamGridKey", "gamesDbKey")) }
+    @Test fun realSetupArtTyped() = setupStep("real_setup_art_typed", 4) { it.copy(autoCover = true, steamGridKey = "k") }
+    @Test fun realSetupArtRejected() = setupStep("real_setup_art_rejected", 4) { it.copy(autoCover = true, steamGridKey = "k", steamGridBad = true) }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneSetupArt() = setupStep("real_phone_setup_art", 4) { it.copy(autoCover = true, steamGridKey = "k", keysFromBackup = listOf("steamGridKey"), controllerMode = 2) }
+    @Test fun realSettingsKeys() = real("real_set_keys", library { it.copy(steamGridKey = "k") }) { vm -> vm.openSettingsPage(1) }
     @Test fun realSetupGames() = setupStep("real_setup_games", 2)
     @Test fun realSetupArt() = setupStep("real_setup_art", 4)
     @Test fun realSetupLook() = setupStep("real_setup_look", 6)

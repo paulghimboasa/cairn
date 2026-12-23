@@ -1250,7 +1250,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                     SubLabel("Pick the folder that holds one folder per platform, for example Roms/snes. Hearth adds a platform when its folder holds games.", Modifier.padding(vertical = 10.dp), 16, 4)
                     if (d.settings.romRoot.isNotBlank()) {
                         SubLabel(
-                            d.settings.romRoot + "  ·  " + if (d.systems.isEmpty()) "folders ready, no games yet" else d.systems.size.toString() + " platforms",
+                            d.settings.romRoot + "  ·  " + if (d.systems.isEmpty()) "folders ready, no games yet" else app.hearth.home.counted(d.systems.size, "platform"),
                             Modifier.padding(bottom = 8.dp), 15, 2,
                         )
                     }
@@ -1259,9 +1259,14 @@ fun FirstRunScreen(vm: AppViewModel) {
                     val found = there.filter { it.dir.path != d.settings.suiteFolder }
                     // the choices as cards, two to a row, in the same order as before; Next stands under them
                     class Choice(val title: String, val sub: String, val act: () -> Unit)
+                    // chosen between two: the card says which, and the focus goes on to Next. After "Not now" it keeps asking
+                    val kept = there.find { d.settings.suiteChosen && it.dir.path == d.settings.suiteFolder }
+                    val nextFr = remember { FocusRequester() }
+                    androidx.compose.runtime.DisposableEffect(Unit) { vm.focusOnceChosen = nextFr; onDispose { vm.focusOnceChosen = null } }
                     val choices = buildList {
                         // two of them: Hearth asks which one to keep, it never chooses by itself
-                        if (there.size > 1) add(Choice("Two Hearth folders found", "Choose which one to keep") { vm.dialog = Dlg.TwoFolders })
+                        if (there.size > 1 && kept != null) add(Choice("Hearth folder chosen", "On " + kept.at + ". Press to change") { vm.dialog = Dlg.TwoFolders })
+                        else if (there.size > 1) add(Choice("Two Hearth folders found", "Choose which one to keep") { vm.dialog = Dlg.TwoFolders })
                         else found.forEach { pl -> add(Choice("Use the Hearth folder", "The one on " + pl.at + ". Only what is missing is added") { vm.useSuite(pl.dir) }) }
                         add(Choice(if (d.settings.romRoot.isBlank()) "Choose a folder" else "Choose another", "Open the folder picker") {
                             vm.pickFolder?.invoke { path ->
@@ -1283,7 +1288,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                         }
                     }
                     Spacer(Modifier.height(16.dp))
-                    CButton("Next", { next() }, page = d.settings.romRoot.isNotBlank())
+                    CButton("Next", { next() }, Modifier.focusRequester(nextFr), page = d.settings.romRoot.isNotBlank())
                 }
                 "import" -> {
                     Label("Bring something over? (optional)", size = 28, weight = FontWeight.SemiBold, maxLines = 2)
@@ -1295,7 +1300,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                         val backups = remember { app.hearth.home.Backup.list(vm.suiteDir()) }
                         backups.take(3).forEach { f ->
                             SettingRow("Restore " + f.name.removePrefix("hearth-backup-").removeSuffix(".json"), "Your current platforms, favorites and settings are replaced", "Restore") {
-                                vm.dialog = Dlg.Confirm("Restore this backup?", "Your current platforms, favorites and settings are replaced.", danger = true) { vm.importedInSetup = true; vm.restore(f) }
+                                vm.dialog = Dlg.Confirm("Restore this backup?", "Your current platforms, favorites and settings are replaced. The folder of your games stays, and the setup goes on.", danger = true) { vm.restore(f) }
                             }
                         }
                     }
@@ -1308,7 +1313,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                     SubLabel("Libretro works without an account. The others need a free key. If the preferred source finds nothing, Hearth tries the next one. You can change this later under Settings, Artwork.", Modifier.padding(vertical = 10.dp), 16, 4)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         DropRow(vm, "Preferred scraper", null, names, d.settings.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } }
-                        app.hearth.home.ui.keyRows(vm, d.settings).forEach { r -> SettingRow(r.title, r.sub, r.state) { r.edit() } }
+                        app.hearth.home.ui.keyRows(vm, d.settings, setup = true).forEach { r -> SettingRow(r.title, r.sub, r.state, lit = r.lit) { r.edit() } }
                     }
                     Spacer(Modifier.height(8.dp))
                     CButton("Next", { next() }, Modifier.focusRequester(fr), page = true)
@@ -1359,7 +1364,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                     SubLabel("Anything marked Later is in Settings whenever you want it.", Modifier.padding(vertical = 10.dp), 16, 2)
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                         SettingRow("Files", if (vm.hasStorageAccess()) "All files access is allowed" else "Not allowed yet. Settings, System", if (vm.hasStorageAccess()) "Done" else "Later") { setStep(steps.indexOf("files")) }
-                        SettingRow("Games", if (gamesDone) "Roms folder found, " + d.systems.size + " platforms" else "No games found yet. Settings, Library", if (gamesDone) "Done" else "Later") { setStep(steps.indexOf("games")) }
+                        SettingRow("Games", if (gamesDone) "Roms folder found, " + app.hearth.home.counted(d.systems.size, "platform") else "No games found yet. Settings, Library", if (gamesDone) "Done" else "Later") { setStep(steps.indexOf("games")) }
                         SettingRow("Import", if (vm.importedInSetup) "Brought over from another frontend or a backup" else "Skipped. Settings, Backup", if (vm.importedInSetup) "Done" else "Later") { setStep(steps.indexOf("import")) }
                         SettingRow("Artwork", if (keyed) "Libretro and your own keys" else "Libretro only. Add SteamGridDB in Settings", if (keyed) "Done" else "Later") { setStep(steps.indexOf("art")) }
                     }

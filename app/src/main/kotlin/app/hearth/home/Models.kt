@@ -207,6 +207,12 @@ data class Settings(
     val suiteFolder: String = "",
     /** The player was asked which of two Hearth folders to keep, so Hearth does not ask at every start. */
     val suiteAsked: Boolean = false,
+    /** The player chose between two Hearth folders ([suiteFolder] is the one kept). False after "Not now". */
+    val suiteChosen: Boolean = false,
+    /** Keys that came with a backup restored during the setup, by the name of their setting: the Artwork step says so. Empty once the setup is done. */
+    val keysFromBackup: List<String> = emptyList(),
+    /** SteamGridDB did not accept the key that is entered. */
+    val steamGridBad: Boolean = false,
     val lastGameId: String? = null,
     val lastSystemId: String? = null,
     val repo: String = "",

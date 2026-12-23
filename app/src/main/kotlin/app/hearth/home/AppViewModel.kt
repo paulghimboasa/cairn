@@ -255,6 +255,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var headerShut by mutableStateOf(false)
     private var headerJob: kotlinx.coroutines.Job? = null
     private var focusBeforeDialog: androidx.compose.ui.focus.FocusRequester? = null
+    /** Set by the setup while its Games step is open: Next. Once a Hearth folder is chosen the focus goes there and not back to the card that asked. */
+    var focusOnceChosen: androidx.compose.ui.focus.FocusRequester? = null
     private var screenBeforeDialog: Screen? = null
 
     /** Set by MainActivity. They open the system pickers. */
@@ -620,6 +622,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Hearth's own backups and favorites of the others come along. Everything is checked for room first.
      */
     fun keepSuite(keep: File, others: List<File>, how: Merge) {
+        if (dialog != null) focusOnceChosen?.let { focusBeforeDialog = it }
         dialog = null
         suiteQuestion = false
         fetchJob?.cancel()
@@ -660,7 +663,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     withContext(Dispatchers.IO) {
                         val mine = !own
                         if (mine) store.update { d -> Suite.follow(d, from, now).let { it.copy(settings = it.settings.copy(romRoot = now.path)) } }
-                        set { it.copy(suiteFolder = keep.path, suiteAsked = true) }
+                        set { it.copy(suiteFolder = keep.path, suiteAsked = true, suiteChosen = true) }
                         if (mine && !now.isDirectory && Suite.storageThere(now.path)) now.mkdirs()
                     }
                     ensureSuite()
@@ -1461,9 +1464,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Fetches covers, then details (when a TheGamesDB key is set), for a platform in the background, one platform after the other.
-     * Used when a platform is set up. The player can stop it with B.
+     * Used when a platform is set up. The player can stop it with B. During the first setup nothing is fetched: [finishFirstRun] does it for every
+     * platform, when the keys are in and a backup is restored.
      */
     fun queueScrape(systemId: String) {
+        if (!data.value.settings.firstRunDone) return
         if (!data.value.settings.autoCover) return
         if (systemId !in scrapeQueue) scrapeQueue.addLast(systemId)
         if (scrapeJob?.isActive == true) return
@@ -1497,7 +1502,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveSteamGridKey(raw: String) {
         val key = raw.trim()
         val old = data.value.settings.steamGridKey
-        set { it.copy(steamGridKey = key, artPending = it.artPending && key.isNotBlank()) }
+        set {
+            it.copy(
+                steamGridKey = key, artPending = it.artPending && (key.isNotBlank() || !it.firstRunDone),
+                steamGridBad = it.steamGridBad && key == old, keysFromBackup = if (key == old) it.keysFromBackup else it.keysFromBackup - "steamGridKey",
+            )
+        }
         if (key.isBlank() || (key == old && key != keyToRetry)) return
         keyToRetry = null
         keyCheckJob?.cancel()
@@ -1506,9 +1516,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (data.value.settings.steamGridKey != key) return@launch
             if (ok != true) {
                 keyToRetry = key
+                if (ok == false) set { it.copy(steamGridBad = true) }
                 say(if (ok == false) "SteamGridDB did not accept this key" else "Could not reach SteamGridDB to check the key. Save it again when you are online")
                 return@launch
             }
+            set { it.copy(steamGridBad = false) }
             if (!data.value.settings.autoCover) { say("SteamGridDB accepted the key"); return@launch }
             if (currentScraper() !== Scrapers.SteamGridDb && !data.value.settings.scraperFallback) {
                 while (dialog != null) delay(300)
@@ -1543,7 +1555,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun missingArtPass(message: String?) {
         fun needsCover(g: GameEntry) = coverOf(g) == null || isAppIcon(g)
-        fun needsArt(g: GameEntry) = canFetchArt() && data.value.meta[g.id]?.hero == null
+        fun needsArt(g: GameEntry) = canFetchArt() && artMissing(data.value.meta[g.id])
         val list = data.value.systems.flatMap { data.value.games[it.id].orEmpty() }.filter { needsCover(it) || needsArt(it) }
         if (list.isEmpty()) {
             set { it.copy(artPending = false) }
@@ -1567,7 +1579,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (r.answered) bad = 0 else { bad++; lastErr = r.error }
                     if (bad >= 4) break
                 }
-                if (needsArt(g) && fetchArt(g)) arts++
+                if (needsArt(g) && fetchArt(g, onlyMissing = true)) arts++
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             say("Stopped. Found " + counted(covers, "cover"))
@@ -1672,10 +1684,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Looks up hero, logo and landscape art of one game and stores what it finds. Returns true when something was found. */
-    suspend fun fetchArt(g0: GameEntry): Boolean {
+    suspend fun fetchArt(g0: GameEntry, onlyMissing: Boolean = false): Boolean {
         val g = named(g0)
-        val art = findArt(g)
         val m = data.value.meta[g.id]
+        // a picture that is there stays, also one the player chose
+        fun stays(path: String?) = onlyMissing && path != null && File(path).exists()
+        val art = findArt(g).let { GameArt(it.hero.takeIf { !stays(m?.hero) }, it.logo.takeIf { !stays(m?.logo) }, it.wide.takeIf { !stays(m?.wide) }) }
         val hero = saveArt(art.hero, g, "hero", m?.hero)
         val logo = saveArt(art.logo, g, "logo", m?.logo)
         val wide = saveArt(art.wide, g, "wide", m?.wide)
@@ -1690,6 +1704,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return !art.isEmpty()
     }
 
+    /** No background yet, or a picture whose file is gone: a restored backup knows where the pictures were, but does not bring them. */
+    private fun artMissing(m: GameMeta?): Boolean = m?.hero == null || listOfNotNull(m.hero, m.logo, m.wide).any { !File(it).exists() }
+
     private val artBusy = HashSet<String>()
     private val artLooked = HashSet<String>()
 
@@ -1697,15 +1714,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun ensureArt(g: GameEntry) {
         val m = data.value.meta[g.id]
         // looks once per game and session whenever there is no background yet, however the game got its other pictures
-        if (m?.hero != null || g.id in artBusy || g.id in artLooked || !canFetchArt()) return
+        if (g.id in artBusy || g.id in artLooked || !artMissing(m) || !canFetchArt()) return
         artLooked.add(g.id)
         artBusy.add(g.id)
-        viewModelScope.launch { try { fetchArt(g) } finally { artBusy.remove(g.id) } }
+        viewModelScope.launch { try { fetchArt(g, onlyMissing = true) } finally { artBusy.remove(g.id) } }
     }
 
     private suspend fun artPass(systemId: String, quiet: Boolean, force: Boolean): Int {
         if (!canFetchArt()) return 0
-        val list = data.value.games[systemId].orEmpty().filter { g -> force || data.value.meta[g.id]?.hero == null }
+        val list = data.value.games[systemId].orEmpty().filter { g -> force || artMissing(data.value.meta[g.id]) }
         if (list.isEmpty()) return 0
         var done = 0
         val name = systemCfg(systemId)?.name ?: ""
@@ -1713,7 +1730,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             for ((n, g) in list.withIndex()) {
                 busy = "Background art " + name + " " + (n + 1) + " of " + list.size
-                if (fetchArt(g)) done++
+                if (fetchArt(g, onlyMissing = !force)) done++
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -1751,7 +1768,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var detailsOk = false
             try {
                 if (mode != 1) { coverOk = findAndSave(named).source != null; artOk = fetchArt(g) }
-                else if (data.value.meta[g.id]?.hero == null) artOk = fetchArt(g)
+                else if (artMissing(data.value.meta[g.id])) artOk = fetchArt(g, onlyMissing = true)
                 if (mode != 0) {
                     val sources = detailSources()
                     if (sources.isEmpty()) say("Game details need a key. Enter one in Settings, Artwork first.")
@@ -1821,9 +1838,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun restore(f: File) {
-        runCatching { Backup.restore(store, f) }
-            .onSuccess { say("Restored"); goHome() }
-            .onFailure { say("Restore failed: " + (it.message ?: "")) }
+        val setup = !data.value.settings.firstRunDone
+        val step = firstRunStep
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Backup.restore(store, f) } }
+            r.onFailure { say("Restore failed: " + (it.message ?: "")); return@launch }
+            if (setup) {
+                // the setup goes on with its next step; its end fetches the artwork
+                importedInSetup = true
+                if (firstRunStep == step) firstRunStep = step + 1
+                say("Restored")
+                ensureSuite()
+                scanAll(silent = true)
+            } else {
+                goHome()
+                if (data.value.settings.autoCover) startMissingArt("Restored") else say("Restored")
+            }
+        }
     }
 
     fun importFrom(kind: String, path: String) {
@@ -2041,7 +2072,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun finishFirstRun() {
         setupSplash = data.value.settings.animations
         tourPending = !data.value.settings.tourDone
-        set { it.copy(firstRunDone = true, firstRunStep = 0) }
+        set { it.copy(firstRunDone = true, firstRunStep = 0, keysFromBackup = emptyList()) }
         stack = homeStack()
         viewModelScope.launch {
             scanAll()

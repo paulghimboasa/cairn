@@ -293,6 +293,64 @@ class SuiteTest {
         assertFalse("nothing is made instead", File(inner, "Hearth").exists() || File(tmp.root, "out").exists())
     }
 
+    /** A backup of a Hearth whose games were in [roms]; its pictures are gone. */
+    private fun backupOf(roms: File, keys: Boolean = true): File {
+        val d = library(roms)
+        val id = d.games["snes"]!![0].id
+        val gone = File(tmp.root, "gone.img").path
+        val data = d.copy(
+            settings = d.settings.copy(autoCover = true, steamGridKey = if (keys) "key" else "", suiteFolder = "/somewhere/Hearth"),
+            meta = mapOf(id to d.meta[id]!!.copy(cover = gone, hero = gone, logo = gone, wide = gone)),
+        )
+        return file(tmp.root, "backup.json", kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(AppData.serializer(), data))
+    }
+
+    @Test fun restoringInTheSetupGoesOn() {
+        val (a, b) = two()
+        file(b, "snes/one.sfc")
+        // in the setup the SD card was chosen; the backup is from when the games were on internal storage
+        val vm = hearth(AppData(settings = library(b).settings.copy(firstRunDone = false, firstRunStep = 3, suiteFolder = File(card, "Hearth").path, suiteAsked = true, suiteChosen = true)))
+        vm.restore(backupOf(a))
+        wait("the restore") { vm.firstRunStep == 4 }
+        wait("the scan") { vm.busy == null && vm.data.value.games["snes"].orEmpty().isNotEmpty() }
+        val s = vm.data.value.settings
+        assertFalse("the setup is not over", s.firstRunDone)
+        assertEquals("still in the setup", Screen.FirstRun, vm.current)
+        assertEquals("the chosen folder stays", b.path, s.romRoot)
+        assertEquals(File(card, "Hearth").path, s.suiteFolder); assertTrue(s.suiteChosen)
+        assertEquals("the key came along, and Hearth knows from where", listOf("steamGridKey"), s.keysFromBackup)
+        assertTrue("the artwork is noted for the end", s.artPending)
+        val g = vm.data.value.games["snes"]!!.first { it.title == "one" }
+        assertEquals(File(b, "snes/one.sfc").path, g.path)
+        assertEquals("what the backup knew about the game came along", 7, vm.data.value.meta[g.id]!!.plays)
+        assertTrue(vm.busy?.startsWith("Artwork") != true)
+        vm.finishFirstRun()
+        wait("the search for artwork") { vm.busy?.startsWith("Artwork") == true || vm.busy?.startsWith("Background") == true || vm.toast?.contains("source") == true || vm.toast?.contains("Found") == true || vm.toast?.contains("Artwork") == true }
+        assertTrue(vm.data.value.settings.firstRunDone)
+        assertTrue(vm.data.value.settings.keysFromBackup.isEmpty())
+        vm.stopFetch()
+    }
+
+    @Test fun backupsFolderCountsWhenNoneWasChosen() {
+        val roms = File(inner, "Hearth/Roms"); file(roms, "snes/one.sfc")
+        val vm = hearth(AppData(settings = library(roms).settings.copy(firstRunDone = false, firstRunStep = 3, romRoot = "")))
+        vm.restore(backupOf(roms, keys = false))
+        wait("the restore") { vm.firstRunStep == 4 }
+        assertEquals(roms.path, vm.data.value.settings.romRoot)
+        assertTrue("no key in the backup", vm.data.value.settings.keysFromBackup.isEmpty())
+        wait("the folder") { vm.data.value.settings.suiteFolder == File(inner, "Hearth").path }
+    }
+
+    @Test fun restoringLaterKeepsTheSetupDone() {
+        val roms = File(inner, "Hearth/Roms"); file(roms, "snes/one.sfc")
+        val vm = hearth(library(roms))
+        vm.restore(backupOf(roms))
+        wait("the restore") { vm.data.value.meta.values.any { it.cover == File(tmp.root, "gone.img").path } }
+        assertTrue(vm.data.value.settings.firstRunDone)
+        assertTrue(vm.current !is Screen.FirstRun)
+        vm.stopFetch()
+    }
+
     @Test fun otherAppsReadTheFolder() {
         val roms = File(inner, "Hearth/Roms"); file(roms, "snes/one.sfc")
         val vm = hearth(library(roms))

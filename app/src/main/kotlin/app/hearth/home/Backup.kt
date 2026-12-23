@@ -41,7 +41,11 @@ object Backup {
     fun list(suite: File?): List<File> =
         (suite?.let { inDir(Suite.backups(it)) }.orEmpty() + inDir(oldDir())).distinctBy { it.name }.sortedByDescending { it.name }
 
-    /** Restores everything except API keys, which stay as they are on this device unless the backup has them. */
+    /**
+     * Restores everything except API keys, which stay as they are on this device unless the backup has them. A backup knows where pictures were, not the
+     * pictures themselves, so the search for missing ones is noted (artPending). During the setup the setup goes on, and the folder of the games chosen
+     * in it stays: what the backup knows about the games moves over to it. Reads files, so call it off the main thread.
+     */
     fun restore(store: Store, file: File) {
         val incoming = store.parse(file.readText())
         val cur = store.state.value.settings
@@ -56,10 +60,24 @@ object Backup {
             ssDevId = s.ssDevId.ifBlank { cur.ssDevId },
             ssDevPass = s.ssDevPass.ifBlank { cur.ssDevPass },
             // where the Hearth folder is belongs to this device, not to the backup
-            suiteFolder = cur.suiteFolder, suiteAsked = cur.suiteAsked,
+            suiteFolder = cur.suiteFolder, suiteAsked = cur.suiteAsked, suiteChosen = cur.suiteChosen,
+            // the same goes for the setup: a backup says it is done, but here it may still be running
+            firstRunDone = cur.firstRunDone, firstRunStep = cur.firstRunStep,
+            artPending = s.autoCover,
+            steamGridBad = if (s.steamGridKey.isBlank() || s.steamGridKey == cur.steamGridKey) cur.steamGridBad else false,
+            keysFromBackup = if (cur.firstRunDone) emptyList() else keysIn(s),
         )
-        store.replace(incoming.copy(settings = merged))
+        val chosen = cur.romRoot.takeIf { !cur.firstRunDone && it.isNotBlank() }
+        if (chosen == null) { store.replace(incoming.copy(settings = merged)); return }
+        val moved = if (s.romRoot.isBlank() || File(s.romRoot).path == File(chosen).path) incoming.copy(settings = merged)
+        else Suite.follow(incoming.copy(settings = merged), listOf(File(s.romRoot)), File(chosen))
+        store.replace(moved.copy(settings = moved.settings.copy(romRoot = chosen)))
     }
+
+    private fun keysIn(s: Settings): List<String> = listOf(
+        "steamGridKey" to s.steamGridKey, "gamesDbKey" to s.gamesDbKey, "igdbId" to s.igdbId, "igdbSecret" to s.igdbSecret,
+        "ssDevId" to s.ssDevId, "ssDevPass" to s.ssDevPass, "ssUser" to s.ssUser, "ssPass" to s.ssPass,
+    ).filter { it.second.isNotBlank() }.map { it.first }
 
     fun maybeWeekly(store: Store, suite: File?) {
         val s = store.state.value.settings

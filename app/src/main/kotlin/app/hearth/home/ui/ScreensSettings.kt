@@ -460,7 +460,7 @@ private fun ArtworkPage(vm: AppViewModel) {
     val ready = vm.detailSources().size
     Page {
         item { SectionTitle("Accounts and keys") }
-        keyRows(vm, s).forEach { r -> item { SettingRow(r.title, r.sub, r.state) { r.edit() } } }
+        keyRows(vm, s).forEach { r -> item { SettingRow(r.title, r.sub, r.state, lit = r.lit) { r.edit() } } }
         item { Note("Used for both artwork and details. Libretro needs no key. Keys stay on this device and are left out of backups unless you allow it.") }
         item { SectionTitle("Artwork") }
         item { DropRow(vm, "Preferred source", "Tried first for covers", names, s.scraper.coerceIn(0, names.size - 1)) { i -> vm.set { x -> x.copy(scraper = i) } } }
@@ -477,25 +477,38 @@ private fun ArtworkPage(vm: AppViewModel) {
     }
 }
 
-internal class KeyRow(val title: String, val sub: String, val state: String, val edit: () -> Unit)
+/** [lit]: the key is set and in use, an ember stands before the word. */
+internal class KeyRow(val title: String, val sub: String, val state: String, val lit: Boolean, val edit: () -> Unit)
 
-/** The key and account fields of every scraper that needs one. Used by Settings and by the first-run setup. */
-internal fun keyRows(vm: AppViewModel, s: app.hearth.home.Settings): List<KeyRow> {
-    fun row(title: String, sub: String, value: String, secret: Boolean = true, save: (app.hearth.home.Settings, String) -> app.hearth.home.Settings) =
-        KeyRow(title, sub, if (value.isBlank()) "Not set" else "Set") {
-            vm.dialog = Dlg.Text(title, value, secret) { v -> vm.set { x -> save(x, v.trim()) } }
+/** The key and account fields of every scraper that needs one. Used by Settings and, with [setup], by the first-run setup. */
+internal fun keyRows(vm: AppViewModel, s: app.hearth.home.Settings, setup: Boolean = false): List<KeyRow> {
+    fun row(name: String, title: String, sub: String, value: String, secret: Boolean = true, save: (app.hearth.home.Settings, String) -> app.hearth.home.Settings): KeyRow {
+        val set = value.isNotBlank()
+        return KeyRow(title, if (setup && set && name in s.keysFromBackup) "From your backup" else sub, if (set) "Set" else "Not set", set) {
+            vm.dialog = Dlg.Text(title, value, secret) { v -> vm.set { x -> save(x, v.trim()).let { if (v.trim() == value) it else it.copy(keysFromBackup = it.keysFromBackup - name) } } }
         }
+    }
+    val grid = s.steamGridKey.isNotBlank()
+    // in the setup nothing is fetched yet: its last button does that, for a key from a backup and for one typed in
+    val later = if (s.autoCover) "Missing artwork is fetched after the setup" else null
+    val gridSub = when {
+        grid && s.steamGridBad -> "SteamGridDB did not accept this key. Check it and enter it again"
+        !setup -> "Free from steamgriddb.com. Saving it fetches missing artwork"
+        !grid -> listOfNotNull("Free from steamgriddb.com", later).joinToString(". ")
+        "steamGridKey" in s.keysFromBackup -> listOfNotNull("From your backup", later).joinToString(". ")
+        else -> later ?: "Free from steamgriddb.com"
+    }
     return listOf(
-        KeyRow("SteamGridDB key", "Free from steamgriddb.com. Saving it fetches missing artwork", if (s.steamGridKey.isBlank()) "Not set" else "Set") {
+        KeyRow("SteamGridDB key", gridSub, if (!grid) "Not set" else if (s.steamGridBad) "Not accepted" else "Set", grid && !s.steamGridBad) {
             vm.dialog = Dlg.Text("SteamGridDB key", s.steamGridKey, true) { v -> vm.saveSteamGridKey(v) }
         },
-        row("TheGamesDB key", "Free from thegamesdb.net. Also used for game details", s.gamesDbKey) { x, v -> x.copy(gamesDbKey = v) },
-        row("IGDB client id", "Free Twitch developer application, dev.twitch.tv", s.igdbId, false) { x, v -> x.copy(igdbId = v) },
-        row("IGDB client secret", "From the same Twitch application", s.igdbSecret) { x, v -> x.copy(igdbSecret = v) },
-        row("ScreenScraper developer id", "ScreenScraper asks apps for developer credentials, see screenscraper.fr", s.ssDevId, false) { x, v -> x.copy(ssDevId = v) },
-        row("ScreenScraper developer password", "Goes with the developer id", s.ssDevPass) { x, v -> x.copy(ssDevPass = v) },
-        row("ScreenScraper user name", "Your free ScreenScraper account. Optional, gives more requests", s.ssUser, false) { x, v -> x.copy(ssUser = v) },
-        row("ScreenScraper password", "Optional", s.ssPass) { x, v -> x.copy(ssPass = v) },
+        row("gamesDbKey", "TheGamesDB key", "Free from thegamesdb.net. Also used for game details", s.gamesDbKey) { x, v -> x.copy(gamesDbKey = v) },
+        row("igdbId", "IGDB client id", "Free Twitch developer application, dev.twitch.tv", s.igdbId, false) { x, v -> x.copy(igdbId = v) },
+        row("igdbSecret", "IGDB client secret", "From the same Twitch application", s.igdbSecret) { x, v -> x.copy(igdbSecret = v) },
+        row("ssDevId", "ScreenScraper developer id", "ScreenScraper asks apps for developer credentials, see screenscraper.fr", s.ssDevId, false) { x, v -> x.copy(ssDevId = v) },
+        row("ssDevPass", "ScreenScraper developer password", "Goes with the developer id", s.ssDevPass) { x, v -> x.copy(ssDevPass = v) },
+        row("ssUser", "ScreenScraper user name", "Your free ScreenScraper account. Optional, gives more requests", s.ssUser, false) { x, v -> x.copy(ssUser = v) },
+        row("ssPass", "ScreenScraper password", "Optional", s.ssPass) { x, v -> x.copy(ssPass = v) },
     )
 }
 
