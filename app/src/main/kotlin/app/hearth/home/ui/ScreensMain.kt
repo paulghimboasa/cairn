@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireSound
 import app.hearth.home.ui.firelight.fireLongName
 import app.hearth.home.ui.firelight.fireFocusFill
 import app.hearth.home.ui.firelight.fireInk
@@ -894,16 +895,21 @@ fun SearchScreen(vm: AppViewModel) {
     val plain = listOf("1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,./", "-=[]\\'`")
     val shifted = listOf("!@#$%^&*()", "QWERTYUIOP", "ASDFGHJKL:", "ZXCVBNM<>?", "_+{}|\"~")
     val keyRows = if (shift) shifted else plain
-    fun type(c: Char) { vm.query += c; shift = false }
+    // the keys sound like Ember's, quieter than anything else that is pressed
+    fun key(s: FireSound, act: () -> Unit) { app.hearth.home.Sounds.play(s); act() }
+    fun type(c: Char) = key(FireSound.Key) { vm.query += c; shift = false }
+    fun delete() = key(FireSound.KeyDelete) { vm.query = vm.query.dropLast(1) }
+    fun clear() = key(FireSound.KeyDelete) { vm.query = "" }
+    fun turnShift() = key(FireSound.Key) { shift = !shift }
 
     // the search starts empty every time
     DisposableEffect(Unit) { onDispose { vm.query = "" } }
     PadEffect(vm) {
         when (it) {
-            Pad.X -> { vm.query = vm.query.dropLast(1) }
-            Pad.Y -> { if (vm.query.isNotEmpty()) vm.query += " " }
-            Pad.L1 -> shift = !shift
-            Pad.SELECT -> { vm.query = "" }
+            Pad.X -> delete()
+            Pad.Y -> { if (vm.query.isNotEmpty()) key(FireSound.KeySpace) { vm.query += " " } }
+            Pad.L1 -> turnShift()
+            Pad.SELECT -> clear()
             else -> {}
         }
     }
@@ -996,10 +1002,10 @@ fun SearchScreen(vm: AppViewModel) {
                         fun Wide(label: String, part: Float, lit: Boolean = false, onClick: () -> Unit) = FocusBox(onClick, plain = true) {
                             FireKey(label, p.fire, LocalItemFocused.current, size = 40.dp, width = wide * part, lit = lit, animate = LocalAnim.current)
                         }
-                        Wide("Shift", 0.2f, shift) { shift = !shift }
-                        Wide("Space", 0.42f) { vm.query += " " }
-                        Wide("Delete", 0.2f) { vm.query = vm.query.dropLast(1) }
-                        Wide("Clear", 0.18f) { vm.query = "" }
+                        Wide("Shift", 0.2f, shift) { turnShift() }
+                        Wide("Space", 0.42f) { key(FireSound.KeySpace) { vm.query += " " } }
+                        Wide("Delete", 0.2f) { delete() }
+                        Wide("Clear", 0.18f) { clear() }
                     }
                 }
             }

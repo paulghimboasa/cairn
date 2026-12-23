@@ -1987,7 +1987,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The animated splash that plays once after the setup, before the home screen. */
     var setupSplash by mutableStateOf(false)
     var splashEndedAt = 0L
-    fun endSetupSplash() { if (setupSplash) { setupSplash = false; splashEndedAt = System.currentTimeMillis() } }
+    fun endSetupSplash() { if (setupSplash) { app.hearth.home.ui.firelight.FireSounds.stop(FireSound.SplashHearth); setupSplash = false; splashEndedAt = System.currentTimeMillis() } }
     /** True when the person imported or restored something during the setup, for its closing summary. */
     var importedInSetup by mutableStateOf(false)
 
