@@ -1156,7 +1156,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Select or the round button: opens or closes the menu. Does nothing while it is switched off or during setup. */
     fun toggleQam() {
         if (!BuildConfig.QAM || !data.value.settings.qam || current is Screen.FirstRun || setupSplash) return
-        if (qam) { qam = false; return }
+        if (qam) { Sounds.down(); qam = false; return }
         if (dialog != null) return
         if (!qamUp) qamTab = "quick" // turned around on its way out, it stays on its tab
         qam = true

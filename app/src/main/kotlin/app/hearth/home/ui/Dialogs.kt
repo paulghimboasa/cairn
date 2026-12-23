@@ -245,10 +245,10 @@ private fun AppMenuDialog(vm: AppViewModel, a: AppInfo) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SettingRow("Open", modifier = Modifier.focusRequester(fr)) { vm.dialog = null; vm.openApp(a.pkg) }
         SettingRow("Uninstall", if (vm.canUninstallSilently) "Removes the app and its data" else "Android asks once more before it removes the app") {
-            vm.dialog = Dlg.Confirm("Uninstall " + a.label + "?", "The app and its data are removed from this device.") { vm.uninstallApp(a.pkg) }
+            vm.dialog = Dlg.Confirm("Uninstall " + a.label + "?", "The app and its data are removed from this device.") { app.hearth.home.Sounds.play(FireSound.Back); vm.uninstallApp(a.pkg) }
         }
         SettingRow("App info", "Permissions, storage and defaults in Android settings") { vm.dialog = null; vm.openAppInfo(a.pkg) }
-        SettingRow("Close") { vm.dialog = null }
+        SettingRow("Close") { app.hearth.home.Sounds.play(FireSound.Back); vm.dialog = null }
     }
 }
 
@@ -285,8 +285,8 @@ private fun GameMenu(vm: AppViewModel, g: GameEntry) {
         if (emu != null && (emu.kind == LaunchKind.LEARNED || emu.kind == LaunchKind.SHORTCUT)) {
             SettingRow("Pin a launch shortcut", if (m?.learned != null) "Already saved" else "Opens the emulator so you can pin one for this game") { vm.teachShortcut(g) }
         }
-        if (isApp) SettingRow("Remove from Android", "The app stays installed") { vm.removeAndroidApp(g); vm.dialog = null }
-        else SettingRow(if (m?.hidden == true) "Show again" else "Hide this game") { vm.setHidden(g, m?.hidden != true); vm.dialog = null }
+        if (isApp) SettingRow("Remove from Android", "The app stays installed") { app.hearth.home.Sounds.play(FireSound.Back); vm.removeAndroidApp(g); vm.dialog = null }
+        else SettingRow(if (m?.hidden == true) "Show again" else "Hide this game") { if (m?.hidden != true) app.hearth.home.Sounds.play(FireSound.Back); vm.setHidden(g, m?.hidden != true); vm.dialog = null }
     }
 }
 
@@ -977,7 +977,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.CoverDialog(vm: AppVi
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         CButton("Upload my own", { vm.pickImage?.invoke { uri -> if (kind == 0) vm.setCoverFromUri(g, uri) else vm.setArtFromUri(g, uri, artKind) } })
         // it stays in its place without a picture, so the focus does not get lost
-        HButton({ vm.savingArt = null; if (kind == 0) vm.clearCover(g) else vm.clearArt(g, artKind) }, label = "Remove", size = 44.dp, enabled = current != null)
+        HButton({ app.hearth.home.Sounds.play(FireSound.Back); vm.savingArt = null; if (kind == 0) vm.clearCover(g) else vm.clearArt(g, artKind) }, label = "Remove", size = 44.dp, enabled = current != null)
         Spacer(Modifier.weight(1f))
         CButton("Done", { vm.dialog = null }, primary = true)
     }

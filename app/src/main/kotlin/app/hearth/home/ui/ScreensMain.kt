@@ -1106,7 +1106,7 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
             item { SectionTitle("Danger zone") }
             item {
                 SettingRow("Remove platform", "Games stay on your device. Only Hearth forgets them") {
-                    vm.dialog = Dlg.Confirm("Remove " + sys.name + "?", "Hearth forgets this platform, its covers and favorites. Your files are not touched.") { vm.removeSystem(id) }
+                    vm.dialog = Dlg.Confirm("Remove " + sys.name + "?", "Hearth forgets this platform, its covers and favorites. Your files are not touched.") { app.hearth.home.Sounds.play(FireSound.Back); vm.removeSystem(id) }
                 }
             }
         }
@@ -1173,7 +1173,7 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
                 item { SectionTitle("Extras") }
                 itemsIndexed(base.extras) { i, e ->
                     SettingRow(e.key, "Type: " + e.type, e.value.take(26)) {
-                        vm.dialog = Dlg.Confirm("Remove extra \"" + e.key + "\"?", "It will no longer be sent to the emulator.") { save(base.copy(extras = base.extras.filterIndexed { n, _ -> n != i })) }
+                        vm.dialog = Dlg.Confirm("Remove extra \"" + e.key + "\"?", "It will no longer be sent to the emulator.") { app.hearth.home.Sounds.play(FireSound.Back); save(base.copy(extras = base.extras.filterIndexed { n, _ -> n != i })) }
                     }
                 }
                 item {

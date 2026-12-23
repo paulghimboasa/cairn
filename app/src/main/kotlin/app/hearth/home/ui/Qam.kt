@@ -765,8 +765,8 @@ private fun LazyListScope.gameTab(vm: AppViewModel, d: AppData, close: () -> Uni
                 vm.dialog = Dlg.Pick("Resync " + g.title, listOf("Covers only", "Details only", "Covers and details"), -1) { i -> vm.resyncGame(g, if (i == 0) 0 else if (i == 1) 1 else 2) }
             }
         }
-        if (isApp) item { QRow("Remove from Android", "The app stays installed", icon = QIcons.hide) { vm.removeAndroidApp(g) } }
-        else item { QRow(if (m?.hidden == true) "Show again" else "Hide game", icon = QIcons.hide) { vm.setHidden(g, m?.hidden != true) } }
+        if (isApp) item { QRow("Remove from Android", "The app stays installed", icon = QIcons.hide) { app.hearth.home.Sounds.play(FireSound.Back); vm.removeAndroidApp(g) } }
+        else item { QRow(if (m?.hidden == true) "Show again" else "Hide game", icon = QIcons.hide) { if (m?.hidden != true) app.hearth.home.Sounds.play(FireSound.Back); vm.setHidden(g, m?.hidden != true) } }
         item { QRow("Platform settings", null, sysName, Icons.platform, chevron = true) { close(); vm.open(Screen.SystemEdit(g.systemId)) } }
     } else if (cur is Screen.Platforms) {
         item { QRow("Rescan", "Scan every platform again", icon = QIcons.rescan) { close(); vm.rescan() } }
@@ -896,7 +896,7 @@ private fun LazyListScope.notificationsTab(access: Boolean, ctx: Context, close:
     }
     list.forEach { n -> item(key = n.key) { NotifRow(n, close, onItem) } }
     if (list.isNotEmpty()) item(key = "clear") {
-        HButton({ Notifs.clearAll() }, Modifier.fillMaxWidth(), icon = Icons.close, label = "Clear all", size = 44.dp, onFocus = { onItem("clear", null) })
+        HButton({ app.hearth.home.Sounds.play(FireSound.Back); Notifs.clearAll() }, Modifier.fillMaxWidth(), icon = Icons.close, label = "Clear all", size = 44.dp, onFocus = { onItem("clear", null) })
     }
 }
 

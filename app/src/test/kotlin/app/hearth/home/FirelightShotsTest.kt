@@ -825,6 +825,14 @@ abstract class FirelightShotsTest {
             // the kit has one sound for several things, but which of them wins stays as it was
             sounds("a favourite from its menu", f["Favorite"]!!) { ui { Sounds.tap(f["Select"]) { vm.toggleFavorite(game); vm.dialog = Dlg.Info("T", "t"); vm.dialog = null } } }
             sounds("a menu entry that opens the next window", f["Select"]!!) { ui { Sounds.tap(f["Select"]) { Sounds.opened(); Sounds.closed() } } }
+            ui { vm.qam = true }; settle(900)
+            sounds("the quick menu's own button closes it", f["Back"]!!) { ui { Sounds.tap(f["Select"]) { Sounds.down(); vm.qam = false } } }
+            // A goes up, also when it closes something; down is for what cancels or removes
+            sounds("Save closes its window", f["Select"]!!) { ui { Sounds.tap(f["Select"]) { Sounds.closed() } } }
+            sounds("a menu entry that opens a page", f["Select"]!!) { ui { Sounds.tap(f["Select"]) { Sounds.closed(); Sounds.play(f["Select"]!!) } } }
+            sounds("Cancel with A", f["Back"]!!) { ui { Sounds.tap(f["Select"]) { Sounds.play(f["Back"]!!); Sounds.closed() } } }
+            ui { vm.dialog = Dlg.Confirm("T", "t", danger = true) { } }; settle(400)
+            sounds("the Cancel button itself", f["Back"]!!) { press(enter) }
             sounds("a switch in a window that closes", f["Select"]!!) { ui { Sounds.tap(f["Select"]) { Sounds.switched(); Sounds.closed() } } }
             ui { vm.toast = null; vm.goHome() }; settle(900)
         } finally { Sounds.heard = null }

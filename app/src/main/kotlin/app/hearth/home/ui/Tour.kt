@@ -308,7 +308,7 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 val later = last && empty && (made.isEmpty() || d.settings.romRoot.isBlank())
                 // two buttons that stay on every card and only change their words: one that goes away would lose the focus, and what the card marks would flash
-                CButton(if (step == 0) "Skip" else if (later) "Later" else "Back", { if (step == 0 || later) vm.endTour() else vm.tourGo(step - 1) })
+                CButton(if (step == 0) "Skip" else if (later) "Later" else "Back", { if (step == 0) app.hearth.home.Sounds.play(FireSound.Back); if (step == 0 || later) vm.endTour() else vm.tourGo(step - 1) })
                 val (word, go) = when {
                     step == 0 -> "Start the tour" to { vm.tourGo(1) }
                     // the folder is there already: use it when none was chosen, else there is nothing left to do
@@ -410,7 +410,7 @@ fun QamTourOverlay(vm: AppViewModel, cardMod: Modifier) {
             }
             Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                CButton(if (step == 0) "Skip" else "Back", { if (step == 0) vm.endQamTour() else vm.qamTourGo(step - 1) })
+                CButton(if (step == 0) "Skip" else "Back", { if (step == 0) app.hearth.home.Sounds.play(FireSound.Back); if (step == 0) vm.endQamTour() else vm.qamTourGo(step - 1) })
                 CButton(if (last) "Done" else "Next", { if (last) vm.endQamTour() else vm.qamTourGo(step + 1) }, Modifier.focusRequester(fr), page = true)
             }
         }

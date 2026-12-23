@@ -54,6 +54,8 @@ object Sounds {
     fun opened(quiet: Long = 250) = play(Ask(FireSound.Select, OPENED), quiet)
     /** It closes again. */
     fun closed(quiet: Long = 250) = play(Ask(FireSound.Back, CLOSED), quiet)
+    /** The press being dealt with leads back, also when it is A or a finger. Closing says the rest, so outside a press this does nothing. */
+    fun down() { if (asked != null) play(FireSound.Back) }
     /** A switch, on or off. */
     fun switched() = play(Ask(FireSound.Select, SWITCHED), 250)
     /** Something did not work. */
@@ -85,6 +87,8 @@ object Sounds {
             asked = outer
             var best: Ask? = null
             for (a in mine) if (best == null || a.weight >= best.weight) best = a
+            // A goes up, also when it closes a window (Save, an entry that opens a page). Down only for what cancels or removes, and that asks for Back itself
+            if (or == FireSound.Select && best?.weight == CLOSED) best = mine.lastOrNull { it.weight == 1 } ?: Ask(FireSound.Select, 1)
             // each of them has already said how long the focus stays silent
             val own = best?.takeIf { it.weight > 0 }
             if (own != null) play(own, 0) else if (or != null) play(or) else best?.let { play(it, 0) }

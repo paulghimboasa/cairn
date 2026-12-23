@@ -368,11 +368,14 @@ fun HButton(
     }
 }
 
+/** Buttons that lead back or do nothing: they sound like B, also when A presses them. */
+private val backWords = setOf("Cancel", "Close", "Back", "Not now", "Later")
+
 @Composable
 fun CButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     primary: Boolean = false, danger: Boolean = false, /** The main action of a page: cream. */ page: Boolean = false,
-) = HButton(onClick, modifier, label = text, size = 44.dp, kind = if (page) BtnKind.Page else if (primary) BtnKind.Primary else if (danger) BtnKind.Danger else BtnKind.Normal)
+) = HButton(if (text in backWords) { { app.hearth.home.Sounds.play(FireSound.Back); onClick() } } else onClick, modifier, label = text, size = 44.dp, kind = if (page) BtnKind.Page else if (primary) BtnKind.Primary else if (danger) BtnKind.Danger else BtnKind.Normal)
 
 /** Told which setting has the focus, so the settings page can say more about it. Null everywhere else. */
 val LocalAbout = staticCompositionLocalOf<((String, String?) -> Unit)?> { null }

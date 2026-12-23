@@ -340,7 +340,7 @@ private fun LookPage(vm: AppViewModel) {
                     vm.pickImage?.invoke { uri -> vm.setBackground(uri) }
                 }
             }
-            if (s.bgImage != null) item { SettingRow("Remove image") { vm.setBackground(null) } }
+            if (s.bgImage != null) item { SettingRow("Remove image") { app.hearth.home.Sounds.play(FireSound.Back); vm.setBackground(null) } }
         }
         item {
             SettingRow("Background blur", if (classic) "Softens your custom background image" else "Softens the pictures behind Home, Showcase and a game. Held sideways, a game's own page stays sharp", if (s.bgBlur == 0) "Off" else s.bgBlur.toString()) {
