@@ -194,11 +194,12 @@ class SuiteTest {
     // ---------- the whole way through Hearth ----------
 
     /** Hearth with [data], allowed to read files, after its start. */
-    private fun hearth(data: AppData): AppViewModel {
+    private fun hearth(data: AppData, text: String? = null, before: () -> Unit = {}): AppViewModel {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         org.robolectric.shadows.ShadowEnvironment.addExternalDir("storage")
         Backup.oldDir().deleteRecursively()
-        File(context.filesDir, "appdata.json").writeText(kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(AppData.serializer(), data))
+        before()
+        File(context.filesDir, "appdata.json").writeText(text ?: kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(AppData.serializer(), data))
         org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.AppOpsManager::class.java))
             .setMode("android:manage_external_storage", android.os.Process.myUid(), context.packageName, android.app.AppOpsManager.MODE_ALLOWED)
         val vm = AppViewModel(context)
@@ -349,6 +350,37 @@ class SuiteTest {
         assertTrue(vm.data.value.settings.firstRunDone)
         assertTrue(vm.current !is Screen.FirstRun)
         vm.stopFetch()
+    }
+
+    /** Hearth 0.2.2 is updated: its data has none of the new settings and one that is gone. Nothing may be lost, and the setup may not start again. */
+    @Test fun updatingFrom022KeepsEverything() {
+        val roms = File(inner, "Hearth/Roms"); file(roms, "snes/one.sfc")
+        val d = library(roms).let { it.copy(settings = it.settings.copy(steamGridKey = "key", accent = 3, theme = ThemeMode.LIGHT, qam = true, platformGrid = true)) }
+        val new = setOf("suiteFolder", "suiteAsked", "suiteChosen", "keysFromBackup", "steamGridBad")
+        val json = kotlinx.serialization.json.Json { encodeDefaults = true }
+        val all = json.encodeToJsonElement(AppData.serializer(), d) as kotlinx.serialization.json.JsonObject
+        val settings = (all["settings"] as kotlinx.serialization.json.JsonObject).filterKeys { it !in new } + ("uiSoundStyle" to kotlinx.serialization.json.JsonPrimitive(2))
+        val meta = (all["meta"] as kotlinx.serialization.json.JsonObject).mapValues { (_, m) -> kotlinx.serialization.json.JsonObject((m as kotlinx.serialization.json.JsonObject).filterKeys { it != "artFrom" }) }
+        val old = kotlinx.serialization.json.JsonObject(all + mapOf("settings" to kotlinx.serialization.json.JsonObject(settings), "meta" to kotlinx.serialization.json.JsonObject(meta))).toString()
+        assertTrue("uiSoundStyle" in old && "suiteFolder" !in old)
+        val vm = hearth(d, old) { File(Backup.oldDir(), "hearth-backup-20261201-120000.json").apply { parentFile!!.mkdirs(); writeText("{}") } }
+        val s = vm.data.value.settings
+        assertTrue(s.firstRunDone); assertTrue(vm.current !is Screen.FirstRun)
+        assertEquals("key", s.steamGridKey); assertEquals(3, s.accent); assertEquals(ThemeMode.LIGHT, s.theme); assertTrue(s.qam)
+        assertEquals(roms.path, s.romRoot)
+        val g = vm.data.value.games["snes"]!!.single()
+        assertEquals(7, vm.data.value.meta[g.id]!!.plays); assertTrue(vm.data.value.meta[g.id]!!.favorite)
+        wait("the old backup in its new place") { File(inner, "Hearth/Backups/hearth-backup-20261201-120000.json").isFile }
+        assertTrue("and still in the old one", File(Backup.oldDir(), "hearth-backup-20261201-120000.json").isFile)
+    }
+
+    @Test fun updaterKnowsTestVersions() {
+        assertTrue(Updater.isNewer("v0.3.0-rc1", "0.2.2"))
+        assertTrue(Updater.isNewer("v0.3.0-rc2", "0.3.0-rc1"))
+        assertTrue("the finished one follows its test versions", Updater.isNewer("v0.3.0", "0.3.0-rc2"))
+        assertFalse(Updater.isNewer("v0.3.0-rc1", "0.3.0")); assertFalse(Updater.isNewer("v0.3.0", "0.3.0"))
+        assertFalse(Updater.isNewer("v0.3.0-rc1", "0.3.0-rc1")); assertFalse(Updater.isNewer("v0.2.2", "0.3.0-rc1"))
+        assertFalse(Updater.isNewer("latest-debug", "0.2.2"))
     }
 
     @Test fun otherAppsReadTheFolder() {

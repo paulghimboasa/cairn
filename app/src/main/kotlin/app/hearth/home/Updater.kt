@@ -36,7 +36,9 @@ object Updater {
             val y = b.getOrElse(i) { 0 }
             if (x != y) return x > y
         }
-        return false
+        // the same numbers: a test version (0.3.0-rc1) comes before the next one (rc2), and both before the finished one (0.3.0)
+        fun test(v: String): Int = v.substringAfter('-', "").let { s -> if (s.isEmpty()) Int.MAX_VALUE else s.filter { it.isDigit() }.toIntOrNull() ?: 0 }
+        return test(remote) > test(current)
     }
 
     fun check(settings: Settings): UpdateInfo {
@@ -45,7 +47,9 @@ object Updater {
         if (BuildConfig.FIRELIGHT) return UpdateInfo(BuildConfig.VERSION_NAME, null, null, "https://github.com/$repo", prerelease = true, newer = false)
         if (repo == "OWNER/REPO" || !repo.contains('/')) throw IOException("No GitHub repository is set for updates")
         val rel: JsonObject = if (settings.prerelease) {
-            Scrapers.parse(Net.get("https://api.github.com/repos/$repo/releases?per_page=5")).jsonArray.firstOrNull()?.jsonObject
+            Scrapers.parse(Net.get("https://api.github.com/repos/$repo/releases?per_page=5")).jsonArray.map { it.jsonObject }
+                // "latest-debug" is a build for testing, never an update
+                .firstOrNull { Regex("v?\\d.*").matches(it["tag_name"]?.jsonPrimitive?.contentOrNull.orEmpty()) }
                 ?: throw IOException("No releases found")
         } else {
             Scrapers.parse(Net.get("https://api.github.com/repos/$repo/releases/latest")).jsonObject

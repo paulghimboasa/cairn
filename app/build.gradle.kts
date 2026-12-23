@@ -7,7 +7,7 @@ plugins {
 
 // The name of the update, shared by Hearth, Cauldron and Ember. It stays the same for 0.2.1, 0.2.2 and so on; 0.3 gets a new one.
 // The build workflow reads it from this line for the release title.
-val updateName = "Kindling"
+val updateName = "Firelight"
 
 /** Puts NOTICE.md and LICENSE into the app, so the Licences pop-up always shows the texts of this repository. */
 abstract class CopyLicenceTexts : DefaultTask() {
@@ -50,8 +50,8 @@ android {
         applicationId = "app.hearth.home"
         minSdk = 31
         targetSdk = 35
-        versionCode = (System.getenv("VERSION_CODE") ?: "27").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "0.2.2"
+        versionCode = (System.getenv("VERSION_CODE") ?: "28").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc1"
         if (firelight) {
             applicationIdSuffix = ".firelight"
             versionName = "0.2.9.9"

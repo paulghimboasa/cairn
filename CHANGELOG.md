@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.3.0-rc1
+**Firelight:** Hearth has a new look, a new sound, and one folder for all its apps. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
+
+New look
+- Every screen is redrawn: warm light, smoked glass, a cream glow on what is selected, and small embers that show what is on, ready or done. In Dark, Light and AMOLED, and the accent colour now colours all of it.
+- The start page has a wide "Continue" card with the artwork of your last game.
+- The platforms at the top scroll inside their bar and no longer push the other buttons away.
+- Settings are eight cards, sorted by what they are for.
+- The Start menu opens where you open it from, at the bottom.
+
+Held upright
+- Showcase and the game page are one screen: all about a game stands below its cover, and A or a tap on the cover starts it. A cover at the side only comes to the middle.
+- Play, the star and the menu are near the thumb, and everything starts below the camera.
+
+Quick Access Menu edition
+- A round button on every screen opens the menu, beside Select. **It replaces the swipe from the right edge,** which got in the way of Android's back gesture.
+- The menu slides in and can be pulled shut with a finger. Held upright it comes from below.
+- Tapping a notification opens its app. Finished jobs and past launches can be removed. Wi-Fi and Bluetooth show their state.
+
+One Hearth folder
+- Games, backups and shared favorites now live in one `Hearth` folder, on internal storage or an SD card, for all Hearth apps. Your files in `Documents/Hearth` are copied, not moved, and an own folder for your games stays where it is.
+- When there are two Hearth folders, Hearth asks which one to keep. Nothing is chosen for you.
+- When the SD card is out, your games stay in the library.
+
+Sounds
+- New sounds, the same family in all Hearth apps. They replace the three sound styles.
+
+Better
+- Choosing pictures for a game keeps the window open, so cover, wide capsule, background and logo are set in one go. The one in use has a check mark.
+- Restoring a backup during the setup goes on with the setup, and missing artwork is fetched at its end.
+- "Reset times played" for one game or for all.
+- Failed starts no longer count as played.
+- Works on Android 12 and newer (before: 15).
+
+Fixed
+- A rare crash at the start.
+- The focus goes straight back to where it was after a dialog, after reordering and when a settings page changes. The controller no longer stops on the button hints.
+- Removing a platform opens the first one, and L1 and R1 always work.
+- Showcase held upright no longer stops halfway on the wrong game.
+
+Good to know
+- Cauldron, Ember and Wildfire get this look with their own updates. Until then everything keeps working together as before.
+
 ## 0.2.2
 **Kindling:** one word for moving on.
 - Setup: the welcome screen's button now says "Next", like every other step. Optional steps keep "Skip", and the last step keeps "Start Hearth". Cauldron and Wildfire use the same labels.
