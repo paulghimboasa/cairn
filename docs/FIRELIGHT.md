@@ -407,6 +407,21 @@ Decided for all four apps. Mockups: the canvas section "The parts every app shar
   kind is lit when it has a picture. A picture that is not in the list (uploaded, from another source, from before)
   stands first. What was replaced is deleted only when the window closes, so a choice can be taken back. Upload and Remove
   keep it open too. The buttons are below the pictures, Done on the accent.
+- **Pictures are never lost** (Hearth and Cauldron: covers, backgrounds, logos, wide capsules). How it is built is each app's
+  own; these rules are the same:
+  - *Replacing:* download to a temporary file, check that it is a picture, rename it, note its new place, save that, and
+    only then delete the old file. A search changes only the kinds it found something for, on what is noted now and not on
+    what was noted when it began, and there is one search per game at a time.
+  - *Checking:* at every start what is noted is compared with the files. When an entry is lost and its file is still there,
+    it is linked again without the internet. The file's name says game, kind and time; that needs a name for the game that
+    never changes (a code of its path), not a number a database gives out again. A picture the player removed stays removed.
+  - *Fetching again:* what is really gone is fetched by itself, each kind on its own, unless "Pick covers automatically" is
+    off. The search waits for the internet and is finished only when a source has answered; "no answer" is not "nothing
+    found" and is tried again.
+  - *Saving:* one writer at a time, to a temporary file that is flushed to the disk and then renamed. The last good copy
+    stays beside it and is read when the file is broken. A broken file is never taken for an empty library.
+  - *A short log* says when a picture was saved, replaced, linked again, lost or removed, and why, without web addresses (they
+    can hold a login). It is part of the log the player can copy.
 - **Pickers:** a dialog with list rows (`Dense` focus) and a lit ember on the current choice.
 - **Sliders:** Hearth's slider dialog (left and right change the value, tap or drag on touch).
 - **Text:** the shared keys (below). A field shows a 2 accent caret.
