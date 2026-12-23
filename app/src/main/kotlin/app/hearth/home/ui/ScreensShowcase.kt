@@ -7,7 +7,6 @@ import androidx.compose.foundation.text.BasicText
 import app.hearth.home.ui.firelight.fireTitle
 import app.hearth.home.ui.firelight.FireSidewaysVeil
 import app.hearth.home.ui.firelight.FireFact
-import app.hearth.home.ui.firelight.FireUprightVeil
 import app.hearth.home.ui.firelight.FireGameUpright
 import app.hearth.home.ui.firelight.fireFocus
 import app.hearth.home.ui.firelight.FireSpec
@@ -152,10 +151,12 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
     val last = m?.lastPlayed?.takeIf { it > 0 }?.let { agoText(it) }
 
     Box(Modifier.fillMaxSize()) {
-        // the game page shows its picture sharp
-        Backdrop(hero, 0, clear = true)
-        // and in its own colours, toned down only behind the words
-        if (hero != null) { if (upright()) FireUprightVeil(p.fire) else FireSidewaysVeil(p.fire, wide = !m?.summary.isNullOrBlank()) }
+        // held upright only a narrow strip of the wide picture would show, far too big: there it is the soft one of Showcase and the start page
+        if (upright()) Backdrop(hero, d.settings.bgBlur) else {
+            // held sideways it is sharp and in its own colours, toned down only behind the words
+            Backdrop(hero, 0, clear = true)
+            if (hero != null) FireSidewaysVeil(p.fire, wide = !m?.summary.isNullOrBlank())
+        }
         Frame(
             "", listOf("A" to "Play", "Y" to (if (m?.favorite == true) "~Favorite" else "Favorite"), "B" to "Back"),
             headerCenter = { SubLabel(sys?.name ?: "", size = 15, maxLines = 1) }, status = !upright(), hasTrailing = false,
@@ -208,8 +209,9 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
             }
 
             if (upright()) {
+                val shape = sys?.artRatio ?: "2:3"
                 FireGameUpright(
-                    meta.map { (k, v) -> FireFact(k, v) }, m?.summary, played, p.fire, lit = last != null, glass = hero != null,
+                    g.title, meta.map { (k, v) -> FireFact(k, v) }, m?.summary, played, p.fire, lit = last != null, aspect = ratioValue(shape),
                     // the same height as in Showcase: there Play sits above the row of buttons, or above the hints
                     bottom = if (compact && !LocalController.current) 96.dp else 14.dp,
                     logoBox = { w, h ->
@@ -221,7 +223,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
                             )
                         })
                     },
-                    cover = if (hero == null && cover != null) ({ h -> CoverArt(cover, g.title, sys?.artRatio ?: "2:3", Modifier.height(h), radius = 20.dp) }) else null,
+                    cover = if (cover != null) ({ mod -> CoverArt(cover, g.title, shape, mod, radius = FireSpec.TILE_RADIUS) }) else null,
                 ) {
                     HButton({ vm.play(g) }, Modifier.weight(1f).focusRequester(fr), icon = FireIcons.play, iconFilled = true, label = "Play", kind = BtnKind.Page, size = 50.dp)
                     HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, iconColor = if (fav) favColor() else null, size = 50.dp)

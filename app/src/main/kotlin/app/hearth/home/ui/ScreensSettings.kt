@@ -343,7 +343,7 @@ private fun LookPage(vm: AppViewModel) {
             if (s.bgImage != null) item { SettingRow("Remove image") { vm.setBackground(null) } }
         }
         item {
-            SettingRow("Background blur", if (classic) "Softens your custom background image" else "Softens the Showcase backgrounds. The game page shows its picture sharp", if (s.bgBlur == 0) "Off" else s.bgBlur.toString()) {
+            SettingRow("Background blur", if (classic) "Softens your custom background image" else "Softens the pictures behind Home, Showcase and a game. Held sideways, a game's own page stays sharp", if (s.bgBlur == 0) "Off" else s.bgBlur.toString()) {
                 vm.dialog = Dlg.Slider("Background blur", 0, 30, s.bgBlur, "") { v -> vm.set { x -> x.copy(bgBlur = v) } }
             }
         }
