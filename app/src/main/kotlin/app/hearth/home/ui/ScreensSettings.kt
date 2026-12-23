@@ -323,7 +323,7 @@ private fun LookPage(vm: AppViewModel) {
                     row.forEachIndexed { c, color ->
                         val i = r * 6 + c
                         val about = LocalAbout.current
-                        FocusBox({ vm.set { x -> x.copy(accent = i) } }, Modifier, CircleShape, onFocus = { about?.invoke("Accent colour", "Tints the glow of focus, the embers and the main buttons. The warm room stays the same in every colour.") }) {
+                        FocusBox({ vm.set { x -> x.copy(accent = i) }; vm.syncSticks() }, Modifier, CircleShape, onFocus = { about?.invoke("Accent colour", "Tints the glow of focus, the embers and the main buttons. The warm room stays the same in every colour.") }) {
                             Box(Modifier.padding(7.dp).size(38.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
                                 if (s.accent == i) SvgIcon(FireIcons.check, size = 20.dp, color = p.onAccent, stroke = 3f)
                             }
@@ -331,6 +331,9 @@ private fun LookPage(vm: AppViewModel) {
                     }
                 }
             }
+        }
+        if (vm.stickLightsFound) item {
+            ToggleRow("Stick lights", if (s.rootGranted) "The lights around the sticks follow the accent colour. Off brings your own colour back" else "They can follow the accent colour. Needs root, see System", s.stickLights && s.rootGranted) { v -> vm.setStickLights(v) }
         }
         // a custom background image exists only in the Classic design; Showcase draws each game's own background
         item { SectionTitle("Background") }

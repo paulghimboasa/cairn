@@ -1025,6 +1025,11 @@ abstract class FirelightShotsTest {
     @Test fun realSetArtwork() = page("real_set_artwork", 1)
     @Test fun realSetEmulators() = page("real_set_emulators", 2)
     @Test fun realSetLook() = page("real_set_look", 3)
+    /** The switch for the lights around the sticks, only on devices that have them. */
+    @Test fun realSetLights() = real("real_set_lights", library().let { it.copy(settings = it.settings.copy(rootGranted = true)) }, then = { _, settle -> repeat(8) { press(down); settle(60) }; settle(600) }) { vm ->
+        android.provider.Settings.System.putString(org.robolectric.RuntimeEnvironment.getApplication().contentResolver, StickLights.ENABLED, "1,1")
+        vm.syncSticks(); vm.openSettingsPage(3)
+    }
     /** The end of the page: the sounds, their volume, vibration. */
     @Test fun realSetSound() = real("real_set_sound", library(), then = { _, settle -> repeat(30) { press(down); settle(60) }; settle(600) }) { vm -> vm.openSettingsPage(3) }
     /** Its slider is heard while it moves; without Save the old volume comes back. */

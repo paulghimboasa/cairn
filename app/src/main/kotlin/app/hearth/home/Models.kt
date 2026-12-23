@@ -163,6 +163,8 @@ data class Settings(
     val favCoverShape: String = "2:3",
     /** True once the player allowed root for Hearth. Hearth never asks for root on its own. */
     val rootGranted: Boolean = false,
+    /** The lights around the thumb sticks follow the accent colour, see [StickLights]. */
+    val stickLights: Boolean = false,
     val returnToGame: Boolean = true,
     val perGameEmulator: Boolean = true,
     /** 0 SteamGridDB, 1 ScreenScraper, 2 TheGamesDB, 3 Libretro, 4 IGDB. */

@@ -1104,6 +1104,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** 0 not loaded, 1 loading, 2 loaded, 3 root did not answer. */
     var runningState by mutableStateOf(0)
 
+    private val sticks = StickLights(app)
+    private val sticksOne = Mutex()
+    /** The device has lights around its sticks that Hearth can set. */
+    var stickLightsFound by mutableStateOf(false)
+        private set
+    /** For the diagnostics: what the device has instead, when they were not found. */
+    private var lightNames: String? = null
+
+    /** Runs when Hearth comes back and after a change of the accent colour: Retroid's own setting may have taken over meanwhile. */
+    fun syncSticks(fresh: Boolean = false) {
+        viewModelScope.launch {
+            sticksOne.withLock {
+                stickLightsFound = withContext(Dispatchers.IO) { sticks.found() }
+                val s = data.value.settings
+                if (!stickLightsFound) { if (s.rootGranted && lightNames == null) lightNames = withContext(Dispatchers.IO) { Root.lightNames() }; return@withLock }
+                if (!s.stickLights || !s.rootGranted) return@withLock
+                val rgb = app.hearth.home.ui.accentColors[s.accent.coerceIn(0, app.hearth.home.ui.accentColors.lastIndex)].toArgb() and 0xFFFFFF
+                val ok = withContext(Dispatchers.IO) { sticks.follow(rgb, fresh) }
+                if (!ok && fresh) { set { it.copy(stickLights = false) }; fail("Could not set the stick lights") }
+            }
+        }
+    }
+
+    /** The switch in Settings. Off brings back the colour the sticks had before. */
+    fun setStickLights(on: Boolean) {
+        if (on && !data.value.settings.rootGranted) { fail("Grant root first under Settings, System"); return }
+        set { it.copy(stickLights = on) }
+        if (on) syncSticks(fresh = true)
+        else viewModelScope.launch { sticksOne.withLock { if (!withContext(Dispatchers.IO) { sticks.giveBack() }) fail("Could not set the stick lights back") } }
+    }
+
     /** Asks for root, only when the player pressed the button. Magisk shows its own question. */
     fun requestRoot(onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
@@ -1116,7 +1147,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun revokeRootButton() { set { it.copy(rootGranted = false) }; say("Switch button turned off") }
+    fun revokeRootButton() { if (data.value.settings.stickLights) setStickLights(false); set { it.copy(rootGranted = false) }; say("Switch button turned off") }
 
     fun openSwitcher() {
         if (!data.value.settings.rootGranted) { fail("Grant root first under Settings, System"); return }
@@ -2079,6 +2110,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         append("All files access: ").append(if (hasStorageAccess()) "yes" else "no").append('\n')
         append("Home app: ").append(if (isHome()) "yes" else "no").append('\n')
         append("Root: ").append(if (!rootAvailable) "no su found" else if (data.value.settings.rootGranted) "granted" else "not asked").append('\n')
+        append("Stick lights: ").append(if (stickLightsFound) (if (data.value.settings.stickLights) "found, follow the accent" else "found") else "not found").append('\n')
+        lightNames?.takeIf { it.isNotBlank() }?.let { append("Lights of this device:\n").append(it).append('\n') }
         data.value.systems.forEach { s ->
             val e = allEmulators().find { it.id == s.emulatorId }
             append(s.name).append(": ").append(e?.name ?: "none").append(if (e != null && isInstalled(e)) " (installed)" else " (missing)")
