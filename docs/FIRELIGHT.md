@@ -510,6 +510,11 @@ whether sounds are on, as today; the kit never plays anything by itself.
 | `Power` | power off |
 | `Key`, `KeyDelete`, `KeySpace`, `KeyEnter` | typing in Ember |
 
+- **The only sounds.** Firelight's sounds replace every older sound and sound style: Hearth's and Wildfire's "Sound style"
+  (Ember wood, Hearth glow, Chime) and Cauldron's "Sound pack" go, with their settings. The setting that turns sounds on
+  and off stays. Ember's key sounds replace Android's keyboard clicks; its "Key click sound" setting stays, off at first.
+- **Launch plays once.** The app that starts the game plays it: Hearth when it hands a game to Cauldron, Cauldron only
+  when the game is started from its own library.
 - **Few sounds, used everywhere.** Never add a sound for one action; pick the one above that means the same. A new sound
   needs a decision first.
 - **Splashes** use only these sounds, the same score in every app (`FireSplashSounds`): three `Move` taps at 0.5, 0.9 and
