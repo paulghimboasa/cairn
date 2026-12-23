@@ -7,6 +7,9 @@ import app.hearth.home.ui.firelight.FireIcons
 import app.hearth.home.ui.firelight.fireFocusShare
 import app.hearth.home.ui.firelight.fireMix
 import app.hearth.home.ui.firelight.fireInk
+import app.hearth.home.ui.firelight.onArt
+import app.hearth.home.ui.firelight.FireArtLabel
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.PaddingValues
@@ -131,6 +134,9 @@ fun Pal.onFocus(t: Float = 1f): Pal {
     )
 }
 
+/** The palette for what lies right on a sharp picture, see the kit's onArt. */
+fun Pal.onArt(): Pal { val f = fire.onArt(); return Pal(bg, f.glass, surface2, text, f.sub, line, accent, onAccent, dark, f.glass, btnEdge, solid, f) }
+
 val accentNames = listOf("Amber", "Mint", "Blue", "Violet", "Pink", "Red", "Orange", "Yellow", "Lime", "Cyan", "Grey")
 val accentColors = listOf(
     Color(0xFFFFB454), Color(0xFF7CE0C3), Color(0xFF6AA9FF), Color(0xFFA58BFF), Color(0xFFFF7EB6), Color(0xFFFF6B6B),
@@ -208,7 +214,7 @@ fun HearthTheme(data: AppData, content: @Composable () -> Unit) {
 @Composable
 fun Label(
     text: String, modifier: Modifier = Modifier, size: Int = 16, color: Color? = null,
-    weight: FontWeight = FontWeight.Normal, maxLines: Int = 1,
+    weight: FontWeight = FontWeight.Normal, maxLines: Int = 1, shadow: androidx.compose.ui.graphics.Shadow? = null,
 ) {
     // big titles in the serif
     val serif = size >= 22 && weight >= FontWeight.SemiBold
@@ -216,6 +222,7 @@ fun Label(
         text, modifier = modifier, color = color ?: LocalPal.current.text, fontSize = size.sp, fontWeight = weight,
         maxLines = maxLines, overflow = TextOverflow.Ellipsis,
         fontFamily = if (serif) LocalFireSerif.current else null,
+        style = androidx.compose.material3.LocalTextStyle.current.let { if (shadow == null) it else it.copy(shadow = shadow) },
     )
 }
 
@@ -583,6 +590,8 @@ fun Frame(
     quickMenu: Boolean = true,
     /** The content reaches the edges also beside the camera (a row that scrolls sideways) and keeps clear of it itself. */
     bleed: Boolean = false,
+    /** The header lies right on a sharp picture: the clock gets a label of its own. */
+    onArt: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val sides = LocalCameraSides.current
@@ -614,7 +623,7 @@ fun Frame(
             // held upright the time and the battery are in the strip beside the camera
             if (status && !upright()) {
                 Spacer(Modifier.width(16.dp))
-                StatusBar()
+                if (onArt) FireArtLabel(p.fire) { Box(Modifier.offset(x = (-4).dp)) { StatusBar() } } else StatusBar()
             }
         }
         if (compact && hasTrailing) {

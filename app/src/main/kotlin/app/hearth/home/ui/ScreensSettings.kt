@@ -67,6 +67,7 @@ import app.hearth.home.Backup
 import app.hearth.home.BuildConfig
 import app.hearth.home.Catalog
 import app.hearth.home.Dlg
+import app.hearth.home.stickTune
 import app.hearth.home.Sounds
 import app.hearth.home.EmulatorDef
 import app.hearth.home.LaunchKind
@@ -333,7 +334,10 @@ private fun LookPage(vm: AppViewModel) {
             }
         }
         if (vm.stickLightsFound) item {
-            ToggleRow("Stick lights", if (s.rootGranted) "The lights around the sticks follow the accent colour. Off brings your own colour back" else "They can follow the accent colour. Needs root, see System", s.stickLights && s.rootGranted) { v -> vm.setStickLights(v) }
+            ToggleRow("Stick lights", if (s.rootGranted) "They follow the accent colour. Off brings your own back" else "They can follow the accent colour. Needs root, see System", s.stickLights && s.rootGranted) { v -> vm.setStickLights(v) }
+        }
+        if (vm.stickLightsFound && s.stickLights && s.rootGranted) item {
+            SettingRow("Match the sticks", "If the right one has another tint than the left", if (s.stickTune.none) null else "Adjusted") { vm.dialog = Dlg.MatchSticks }
         }
         // a custom background image exists only in the Classic design; Showcase draws each game's own background
         item { SectionTitle("Background") }

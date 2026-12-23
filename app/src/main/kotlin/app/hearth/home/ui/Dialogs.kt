@@ -79,6 +79,8 @@ import app.hearth.home.AppInfo
 import app.hearth.home.AppViewModel
 import app.hearth.home.CoverCandidate
 import app.hearth.home.Dlg
+import app.hearth.home.StickTune
+import app.hearth.home.stickTune
 import app.hearth.home.EmulatorDef
 import app.hearth.home.GameEntry
 import app.hearth.home.LaunchKind
@@ -201,6 +203,7 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.ReplaceOptions -> ReplaceOptionsDialog(vm)
                 is Dlg.ReplacePlatforms -> ReplacePlatformsDialog(vm, dlg)
                 is Dlg.Slider -> SliderDialog(vm, dlg)
+                is Dlg.MatchSticks -> MatchSticksDialog(vm)
                 is Dlg.InstallEmulator -> InstallEmulatorDialog(vm, dlg.emulatorId)
                 is Dlg.SetupSystem -> SetupSystemDialog(vm, dlg.systemId)
                 is Dlg.Text -> TextDialog(vm, dlg.title, dlg.initial, dlg.secret, false) { dlg.onOk(it) }
@@ -764,6 +767,67 @@ private fun SliderDialog(vm: AppViewModel, d: Dlg.Slider) {
     DButtons {
         CButton("Cancel", { vm.dialog = null })
         CButton("Save", { vm.dialog = null; d.onSave(v) }, primary = true)
+    }
+}
+
+/** Red, green and blue of the right stick's light, until it looks like the left one. Both are white while the window is open. */
+@Composable
+private fun MatchSticksDialog(vm: AppViewModel) {
+    val fr = rememberAutoFocus()
+    var t by remember { mutableStateOf(vm.data.value.settings.stickTune) }
+    fun put(n: StickTune) { if (n != t) { t = n; vm.tryStick(n) } }
+    LaunchedEffect(Unit) { vm.tryStick(t) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.tryStick(null) } }
+    Label("Match the sticks", Modifier.padding(bottom = 4.dp), 24, weight = FontWeight.SemiBold)
+    SubLabel("Both sticks are white now. Change the right one until it looks like the left.", Modifier.padding(bottom = 8.dp), 13, 2)
+    MiddleSlider("Red", t.red, Modifier.focusRequester(fr)) { put(t.copy(red = it)) }
+    MiddleSlider("Green", t.green) { put(t.copy(green = it)) }
+    MiddleSlider("Blue", t.blue) { put(t.copy(blue = it)) }
+    Spacer(Modifier.height(12.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        CButton("Reset", { put(StickTune()) })
+        Spacer(Modifier.weight(1f))
+        CButton("Cancel", { vm.dialog = null })
+        CButton("Save", { vm.saveStick(t); vm.dialog = null }, primary = true)
+    }
+}
+
+/** One value that goes from the middle to both sides. Left and right change it, a finger can drag. */
+@Composable
+private fun MiddleSlider(name: String, value: Int, modifier: Modifier = Modifier, onChange: (Int) -> Unit) {
+    val p = LocalPal.current
+    val most = StickTune.MOST; val step = StickTune.STEP
+    // the finger's gestures outlive a change of the value
+    val v by androidx.compose.runtime.rememberUpdatedState(value)
+    val put by androidx.compose.runtime.rememberUpdatedState(onChange)
+    fun at(x: Float, width: Int) = put(Math.round(((x / width).coerceIn(0f, 1f) * 2 - 1) * most / step) * step)
+    FocusBox(
+        {}, modifier.fillMaxWidth().heightIn(min = 44.dp).onPreviewKeyEvent { e ->
+            val left = e.key == androidx.compose.ui.input.key.Key.DirectionLeft
+            val right = e.key == androidx.compose.ui.input.key.Key.DirectionRight
+            if (!left && !right) return@onPreviewKeyEvent false
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) { val n = (v + if (right) step else -step).coerceIn(-most, most); val moved = n != v; put(n); app.hearth.home.Sounds.step(moved) }
+            true
+        },
+        RoundedCornerShape(50), contentAlignment = Alignment.CenterStart,
+    ) {
+        val ink = LocalPal.current
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Label(name, Modifier.width(62.dp), 15, weight = FontWeight.Medium)
+            androidx.compose.foundation.Canvas(
+                Modifier.weight(1f).height(36.dp)
+                    .pointerInput(Unit) { detectTapGestures { o -> at(o.x, size.width); app.hearth.home.Sounds.play(FireSound.Select) } }
+                    .pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = { app.hearth.home.Sounds.play(FireSound.Select) }) { change, _ -> at(change.position.x, size.width) } },
+            ) {
+                val h = 8.dp.toPx(); val top = (size.height - h) / 2; val r = androidx.compose.ui.geometry.CornerRadius(h / 2)
+                val mid = size.width / 2; val x = mid + mid * value / most
+                drawRoundRect(ink.sub.copy(alpha = 0.25f), androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(size.width, h), r)
+                if (value != 0) drawRoundRect(p.fire.accent, androidx.compose.ui.geometry.Offset(minOf(mid, x), top), androidx.compose.ui.geometry.Size(kotlin.math.abs(x - mid), h), r)
+                val line = 2.dp.toPx(); val lh = 15.dp.toPx()
+                drawRoundRect(ink.text.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(mid - line / 2, (size.height - lh) / 2), androidx.compose.ui.geometry.Size(line, lh), androidx.compose.ui.geometry.CornerRadius(line / 2))
+            }
+            Box(Modifier.width(58.dp), contentAlignment = Alignment.CenterEnd) { Label(if (value == 0) "0" else (if (value > 0) "+" else "\u2212") + kotlin.math.abs(value) + "%", size = 15, weight = FontWeight.Medium) }
+        }
     }
 }
 

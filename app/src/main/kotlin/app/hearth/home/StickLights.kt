@@ -5,6 +5,14 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
+/** How much more or less red, green and blue the right stick gets, in percent, when it has another tint than the left one. */
+data class StickTune(val red: Int = 0, val green: Int = 0, val blue: Int = 0) {
+    val none: Boolean get() = red == 0 && green == 0 && blue == 0
+    companion object { const val MOST = 50; const val STEP = 5 }
+}
+
+val Settings.stickTune: StickTune get() = StickTune(stickRed, stickGreen, stickBlue)
+
 /**
  * The lights around the thumb sticks follow the accent colour. Retroid keeps their colour in an ordinary system setting and its own
  * software passes it on to the lights, so Hearth changes only that setting, never the hardware. Reading it is free, writing needs root.
@@ -20,7 +28,7 @@ class StickLights(private val ctx: Context, private val write: (key: String, val
     fun found(): Boolean = read(COLOR) != null || read(ENABLED) != null
 
     /** Gives the sticks this accent colour. Does nothing when they already have it. Lights the player switched off stay off, except right after [fresh]. */
-    fun follow(rgb: Int, fresh: Boolean = false): Boolean {
+    fun follow(rgb: Int, fresh: Boolean = false, tune: StickTune = StickTune()): Boolean {
         if (!found()) return false
         val now = read(COLOR)
         // Hearth's own colour is never taken for the player's, also not after Hearth was stopped in between
@@ -28,7 +36,7 @@ class StickLights(private val ctx: Context, private val write: (key: String, val
         if (fresh) read(ENABLED)?.let { on ->
             if (PAIR.matches(on) && on != "1,1" && write(ENABLED, "1,1")) memory.edit().putString(SWITCH, on).commit()
         }
-        val want = pair(rgb)
+        val want = pair(rgb, tune)
         if (same(now, want)) return true
         memory.edit().putString(LAST, want).commit()
         return write(COLOR, want)
@@ -69,6 +77,15 @@ class StickLights(private val ctx: Context, private val write: (key: String, val
             fun out(v: Double) = (v / top * 255).roundToInt()
             return (out(r) shl 16) or (out(g) shl 8) or out(b)
         }
-        fun pair(rgb: Int): String { val one = "#ff%06x".format(java.util.Locale.ROOT, led(rgb)); return "$one,$one" }
+
+        /** Both sticks in this colour, the right one changed by [tune]. A part that would have to be more than full makes both sticks darker instead, so they still match. */
+        fun pair(rgb: Int, tune: StickTune = StickTune()): String {
+            val c = led(rgb)
+            val left = listOf((c shr 16) and 0xFF, (c shr 8) and 0xFF, c and 0xFF).map { it.toDouble() }
+            val right = left.zip(listOf(tune.red, tune.green, tune.blue)) { v, t -> v * (100 + t.coerceIn(-StickTune.MOST, StickTune.MOST)) / 100 }
+            val k = 255.0 / max(255.0, right.max())
+            fun text(parts: List<Double>) = parts.joinToString("", "#ff") { "%02x".format(java.util.Locale.ROOT, (it * k).roundToInt()) }
+            return text(left) + "," + text(right)
+        }
     }
 }

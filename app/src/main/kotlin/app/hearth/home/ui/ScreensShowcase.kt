@@ -9,6 +9,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.BasicText
 import app.hearth.home.ui.firelight.fireTitle
 import app.hearth.home.ui.firelight.FireSidewaysVeil
+import app.hearth.home.ui.firelight.FireArtLabel
+import app.hearth.home.ui.firelight.fireHalos
+import app.hearth.home.ui.firelight.hearth.LocalFire
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.hearth.home.ui.firelight.FireFact
 import app.hearth.home.ui.firelight.FireGameUpright
 import app.hearth.home.ui.firelight.fireFocus
@@ -63,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -128,7 +134,7 @@ private fun playedLine(vm: AppViewModel, g: GameEntry, m: app.hearth.home.GameMe
 @Composable
 fun GamePageScreen(vm: AppViewModel, id: String) {
     val d by vm.data.collectAsState()
-    val p = LocalPal.current
+    val room = LocalPal.current
     val compact = LocalCompact.current
     val g = vm.gameById(id)
     if (g == null) {
@@ -138,6 +144,9 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
     LaunchedEffect(g.id) { vm.ensureArt(g) }
     val m = d.meta[g.id]
     val hero = remember(m?.hero) { fileOf(m?.hero) }
+    // held sideways the words lie right on the sharp picture
+    val onArt = hero != null && !upright()
+    val p = remember(room, onArt) { if (onArt) room.onArt() else room }
     val logo = remember(m?.logo) { fileOf(m?.logo) }
     val cover = remember(m?.cover) { vm.coverOf(g) }
     val sys = vm.systemCfg(g.systemId)
@@ -160,16 +169,17 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
     )
     val last = m?.lastPlayed?.takeIf { it > 0 }?.let { agoText(it) }
 
-    Box(Modifier.fillMaxSize()) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalPal provides p, LocalFire provides p.fire) { Box(Modifier.fillMaxSize()) {
         // held upright only a narrow strip of the wide picture would show, far too big: there it is the soft one of Showcase and the start page
         if (upright()) Backdrop(hero, d.settings.bgBlur) else {
             // held sideways it is sharp and in its own colours, toned down only behind the words
             Backdrop(hero, 0, clear = true)
-            if (hero != null) FireSidewaysVeil(p.fire, wide = !m?.summary.isNullOrBlank())
+            if (hero != null) FireSidewaysVeil(p.fire, tall = compact)
         }
         Frame(
             "", listOf("A" to "Play", "Y" to (if (m?.favorite == true) "~Favorite" else "Favorite"), "B" to "Back"),
-            headerCenter = { SubLabel(sys?.name ?: "", size = 15, maxLines = 1) }, status = !upright(), hasTrailing = false,
+            headerCenter = { if (onArt && sys != null) FireArtLabel(p.fire) { SubLabel(sys.name, size = 15, maxLines = 1) } else SubLabel(sys?.name ?: "", size = 15, maxLines = 1) },
+            status = !upright(), hasTrailing = false, onArt = onArt,
         ) {
             val fav = m?.favorite == true
             val played = playedLine(vm, g, m)
@@ -186,12 +196,31 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
                     // the widest it may be: from 7 units before Play to 7 units after the "..." button
                     val edge = 7f
                     val w = (h * ratio).coerceAtMost(actionsDp + 2 * edge)
-                    AsyncImage(
-                        coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(logo).transformations(TrimTransformation).build(),
-                        g.title, Modifier.offset(x = (-edge).dp).height((w / ratio).dp).width(w.dp), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
-                    )
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    Box(Modifier.offset(x = (-edge).dp).height((w / ratio).dp).width(w.dp), contentAlignment = Alignment.Center) {
+                        // the same soft halo as behind a written name, in the logo's own shape
+                        if (onArt) {
+                            val lh = w / ratio
+                            val tint = p.fire.bg.toArgb()
+                            AsyncImage(
+                                remember(logo, tint) { coil.request.ImageRequest.Builder(ctx).data(logo).transformations(TrimTransformation, HaloTransformation(tint)).build() },
+                                null, Modifier.requiredSize((w + 2 * HaloTransformation.PAD * lh).dp, (lh * (1 + 2 * HaloTransformation.PAD)).dp), contentScale = ContentScale.Fit,
+                            )
+                        }
+                        AsyncImage(
+                            coil.request.ImageRequest.Builder(ctx).data(logo).transformations(TrimTransformation).build(),
+                            g.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
+                        )
+                    }
                 }
-                else Label(g.title, size = if (compact) 28 else 44, weight = FontWeight.SemiBold, maxLines = 2)
+                else {
+                    val size = if (compact) 28 else 44
+                    val halos = if (onArt) fireHalos(p.fire) else null
+                    Box {
+                        if (halos != null) Label(g.title, Modifier.clearAndSetSemantics { }, size, weight = FontWeight.SemiBold, maxLines = 2, shadow = halos.first)
+                        Label(g.title, size = size, weight = FontWeight.SemiBold, maxLines = 2, shadow = halos?.second)
+                    }
+                }
             }
 
             @Composable
@@ -210,7 +239,9 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
                         if (compact) meta.forEach { (k, v) -> Label(k, size = 12, color = LocalPal.current.sub); Label(v, size = 15, maxLines = 2) } else MetaColumns(meta)
                     }
                     if (!m?.summary.isNullOrBlank()) Label(m?.summary ?: "", Modifier.padding(top = 10.dp), 15, LocalPal.current.text.copy(alpha = 0.88f), maxLines = if (compact) 6 else 3)
-                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // on a picture this line stands beside the hints, so it ends before them
+                    val most = if (onArt && !compact) LocalScreenSize.current.width - 28.dp * 2 - 290.dp else 2000.dp
+                    Row(Modifier.padding(top = 10.dp).widthIn(max = most), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         FireEmberDot(last != null, p.fire)
                         SubLabel(played, size = 13, maxLines = 1)
                     }
@@ -248,15 +279,16 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
             } else {
                 Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Bottom) {
                     if (hero == null) CoverArt(cover, g.title, sys?.artRatio ?: "2:3", Modifier.fillMaxHeight(0.8f).align(Alignment.Bottom), radius = 20.dp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // on a picture the words stand lower, down to the height of the hints, so more of it stays free
+                    Column(Modifier.weight(1f).offset(y = if (onArt) 36.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Title()
                         Actions()
-                        Details(Modifier.fillMaxWidth(if (hero != null) 0.62f else 0.8f)) // no further than the picture is toned down
+                        Details(Modifier.fillMaxWidth(if (hero != null) 0.62f else 0.8f))
                     }
                 }
             }
         }
-    }
+    } }
 }
 
 // ======================= showcase =======================
@@ -668,6 +700,24 @@ private fun logoRatio(f: File): Float = runCatching {
     val v = visibleBounds(bmp)
     (v[2] - v[0]).toFloat() / (v[3] - v[1]).coerceAtLeast(1)
 }.getOrDefault(3f)
+
+/** The halo of a trimmed logo: its shape in [tint], blurred, on a picture larger by [PAD] of its height on every side. */
+private class HaloTransformation(private val tint: Int) : coil.transform.Transformation {
+    override val cacheKey: String = "halo-v1-$tint"
+    override suspend fun transform(input: android.graphics.Bitmap, size: coil.size.Size): android.graphics.Bitmap {
+        val pad = Math.round(input.height * PAD)
+        val out = android.graphics.Bitmap.createBitmap(input.width + 2 * pad, input.height + 2 * pad, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        val shape = input.extractAlpha()
+        // the wide one, then the close one
+        for ((share, strength) in listOf(0.55f to 0.75f, 0.18f to 0.45f)) c.drawBitmap(shape, pad.toFloat(), pad.toFloat(), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = tint; alpha = (strength * 255).toInt()
+            maskFilter = android.graphics.BlurMaskFilter(pad * share, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        })
+        return out
+    }
+    companion object { const val PAD = 0.3f }
+}
 
 /** Cuts the empty margins off a logo. */
 private object TrimTransformation : coil.transform.Transformation {

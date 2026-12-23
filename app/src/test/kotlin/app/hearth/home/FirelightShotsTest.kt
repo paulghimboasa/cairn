@@ -665,6 +665,15 @@ abstract class FirelightShotsTest {
     @Test fun realGamePageBright() = pageOn("real_game_page_bright", ThemeMode.DARK, 0xFFC8D8E8)
     @Test fun realGamePageBrightAmoled() = pageOn("real_game_page_bright_amoled", ThemeMode.AMOLED, 0xFFC8D8E8)
     @Test fun realGamePageDarkLight() = pageOn("real_game_page_dark_light", ThemeMode.LIGHT, 0xFF14161E)
+    /** Everything a page can have, on a bright picture: a name of two lines, three lines of text, more than one disc. */
+    private fun pageFull(name: String, theme: ThemeMode) = real(name, artLibrary { show(it).copy(theme = theme) }.let { d -> d.copy(
+        games = d.games + ("snes" to d.games["snes"]!!.map { if (it.id == "snes-2") it.copy(discs = 2) else it }),
+        meta = d.meta + ("snes-2" to d.meta["snes-2"]!!.copy(hero = picture("pagefull", 640, 360, 0xFFECE9DC), titleOverride = "The Legend of the Lantern Keepers and the Long Winter Road",
+            summary = "A boy, his bat and three friends set out to stop a star that fell on a quiet town. On the way they meet robots, a zoo at night, a city that is not there and a machine that only wants to be left alone, and every road leads them a little further from home than the one before.")),
+    ) }) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
+    @Test fun realGamePageFull() = pageFull("real_game_page_full", ThemeMode.DARK)
+    @Test fun realGamePageFullLight() = pageFull("real_game_page_full_light", ThemeMode.LIGHT)
+    @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realGamePageFull43() = pageFull("real_game_page_full_43", ThemeMode.DARK)
     @Test fun realGamePageNoText() = real("real_game_page_no_text", artLibrary(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-3")) }
     @Test fun realShowcaseLongName() = real("real_showcase_long_name", artLibrary(show).let { d -> d.copy(meta = d.meta + ("snes-2" to d.meta["snes-2"]!!.copy(titleOverride = "The Legend of the Lantern Keepers and the Long Winter Road to the Northern Sea"))) }, open = snes)
     @Test fun realGamePageNoArt() = real("real_game_page_no_art", library(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
@@ -1030,6 +1039,28 @@ abstract class FirelightShotsTest {
         android.provider.Settings.System.putString(org.robolectric.RuntimeEnvironment.getApplication().contentResolver, StickLights.ENABLED, "1,1")
         vm.syncSticks(); vm.openSettingsPage(3)
     }
+    /** "Match the sticks": without Save nothing stays, with Save the row says so. */
+    private fun sticksOn(tune: StickTune = StickTune()) = library().let { it.copy(settings = it.settings.copy(rootGranted = true, stickLights = true, stickRed = tune.red, stickGreen = tune.green, stickBlue = tune.blue)) }
+    private fun lightsHere(vm: AppViewModel) {
+        val cr = org.robolectric.RuntimeEnvironment.getApplication().contentResolver
+        android.provider.Settings.System.putString(cr, StickLights.ENABLED, "1,1")
+        vm.syncSticks(); vm.openSettingsPage(3)
+    }
+    @Test fun realSetMatchRow() = real("real_set_match_row", sticksOn(StickTune(green = -30)), then = { _, settle -> repeat(9) { press(down); settle(60) }; settle(600) }) { vm -> lightsHere(vm) }
+    @Test fun realSetMatch() = real("real_set_match", sticksOn(), then = { vm, settle ->
+        fun open() { rule.runOnUiThread { vm.dialog = Dlg.MatchSticks }; settle(500) }
+        fun tune() = vm.data.value.settings.stickTune
+        val left = androidx.compose.ui.input.key.Key.DirectionLeft
+        open(); press(right); settle(200)
+        rule.runOnUiThread { vm.dialog = null }; settle(500)
+        org.junit.Assert.assertEquals("not saved", StickTune(), tune())
+        // red up once, green down six times, then to Save: Reset, Cancel, Save
+        open(); press(right); settle(100); press(down); settle(100); repeat(6) { press(left); settle(60) }
+        press(down); settle(100); press(down); settle(100); repeat(2) { press(right); settle(100) }
+        press(androidx.compose.ui.input.key.Key.Enter); settle(600)
+        org.junit.Assert.assertEquals("saved", StickTune(red = 5, green = -30), tune())
+        open(); press(down); settle(300)
+    }) { vm -> lightsHere(vm) }
     /** The end of the page: the sounds, their volume, vibration. */
     @Test fun realSetSound() = real("real_set_sound", library(), then = { _, settle -> repeat(30) { press(down); settle(60) }; settle(600) }) { vm -> vm.openSettingsPage(3) }
     /** Its slider is heard while it moves; without Save the old volume comes back. */

@@ -57,6 +57,19 @@ class StickLightsTest {
         assertTrue(sticks().giveBack()); assertNull(get(StickLights.COLOR))
     }
 
+    @Test fun rightStickTuned() {
+        assertEquals("#ffffffff,#ffffb3ff", StickLights.pair(0xFFFFFF, StickTune(green = -30)))
+        // more than full: both get darker, the ratio stays
+        assertEquals("#ffaaaaaa,#ffffaaaa", StickLights.pair(0xFFFFFF, StickTune(red = 50)))
+        // a part the colour does not use may go over without a change for the left one
+        assertEquals("#ffff0000,#ffff0000", StickLights.pair(0xFF0000, StickTune(blue = 50)))
+        assertTrue(StickLights.COLORS.matches(StickLights.pair(orange, StickTune(-50, 50, 50))))
+        // the player's own colour still comes back
+        put(StickLights.COLOR, own); put(StickLights.ENABLED, "1,1")
+        sticks().follow(orange, fresh = true, tune = StickTune(green = -30)); sticks().follow(0xFFFFFF, tune = StickTune(red = 10))
+        assertTrue(sticks().giveBack()); assertEquals(own, get(StickLights.COLOR))
+    }
+
     @Test fun onlyKnownValuesReachTheShell() {
         assertFalse(Root.setStickLight("adb_enabled", "1"))
         assertFalse(Root.setStickLight(StickLights.COLOR, "'; reboot; '"))

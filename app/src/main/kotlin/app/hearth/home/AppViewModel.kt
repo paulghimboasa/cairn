@@ -72,6 +72,8 @@ sealed class Dlg {
         /** Told every change at once, and with null that the window is gone, saved or not. For a value one has to hear while setting it. */
         val live: ((Int?) -> Unit)? = null,
         val onSave: (Int) -> Unit) : Dlg()
+    /** Makes the right stick's light look like the left one's. */
+    object MatchSticks : Dlg()
     /** Install an emulator from its official GitHub release. */
     data class InstallEmulator(val emulatorId: String) : Dlg()
     data class SetupSystem(val systemId: String) : Dlg()
@@ -1117,6 +1119,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** For the diagnostics: what the device has instead, when they were not found. */
     private var lightNames: String? = null
 
+    /** While the window "Match the sticks" is open: both sticks are white, the right one with these values. */
+    private var stickTrial: StickTune? = null
+    /** Shows the values on the sticks at once; null when the window is gone, then the accent comes back with the saved ones. */
+    fun tryStick(t: StickTune?) { stickTrial = t; syncSticks() }
+    fun saveStick(t: StickTune) = set { it.copy(stickRed = t.red, stickGreen = t.green, stickBlue = t.blue) }
+
     /** Runs when Hearth comes back and after a change of the accent colour: Retroid's own setting may have taken over meanwhile. */
     fun syncSticks(fresh: Boolean = false) {
         viewModelScope.launch {
@@ -1126,7 +1134,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (!stickLightsFound) { if (s.rootGranted && lightNames == null) lightNames = withContext(Dispatchers.IO) { Root.lightNames() }; return@withLock }
                 if (!s.stickLights || !s.rootGranted) return@withLock
                 val rgb = app.hearth.home.ui.accentColors[s.accent.coerceIn(0, app.hearth.home.ui.accentColors.lastIndex)].toArgb() and 0xFFFFFF
-                val ok = withContext(Dispatchers.IO) { sticks.follow(rgb, fresh) }
+                val trial = stickTrial
+                val ok = withContext(Dispatchers.IO) { sticks.follow(if (trial != null) 0xFFFFFF else rgb, fresh, trial ?: s.stickTune) }
                 if (!ok && fresh) { set { it.copy(stickLights = false) }; fail("Could not set the stick lights") }
             }
         }
@@ -2109,7 +2118,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun lightsText() = "Stick lights: " + (if (stickLightsFound) (if (data.value.settings.stickLights) "found, follow the accent" else "found") else "not found") + "\n" +
+    private fun lightsText() = "Stick lights: " + (if (stickLightsFound) (if (data.value.settings.stickLights) "found, follow the accent" + data.value.settings.stickTune.let { t -> if (t.none) "" else ", right one ${t.red} ${t.green} ${t.blue}" } else "found") else "not found") + "\n" +
         lightNames?.takeIf { it.isNotBlank() }?.let { "Lights of this device:\n$it\n" }.orEmpty()
 
     fun diagnostics(): String = buildString {

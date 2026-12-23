@@ -49,7 +49,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireCards.kt` | `FireCard`, `FireSettingsHome` (the first page of Settings), `FireSettingsBottomRow`. |
 | `FireQuick.kt` | `FireQuickPanel`, its movement (`FireQuickSlide`, `FireQuickMotion`, `fireQuickPlace`, `fireQuickPull`, `FireQuickGrip`), `FireQuickTabs`, `FireSliderCard`, `FireToggleTile`, `FireQuickRow`, `FireSwitch`, `FireStepper`, `FireBarTrack`. |
 | `FireField.kt` | `FireField` (search, address, find), `FireKeyGrid`, `FireSearchScreen`. |
-| `FireGamePage.kt` | `FireGamePage`, held upright `FireGameUpright`, `FireGameWords` under the covers of Showcase held upright, `FireSidewaysVeil` over the picture held sideways, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
+| `FireGamePage.kt` | `FireGamePage`, held upright `FireGameUpright`, `FireGameWords` under the covers of Showcase held upright, `FireSidewaysVeil` over the picture held sideways with `onArt`, `FireArtLabel` and `fireHalos` for the words on it, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
 | `FireStarting.kt` | `FireStarting`: the Starting screen of the handover. |
 | `FireSounds.kt` | Not a drawing part: the sounds of all four apps, `FireSound`, `FireSounds.play`, the splash sounds. See "Sounds". |
 | `HearthFolder.kt` | Not a drawing part: the names of the one Hearth folder and the format of `suite.json`. See "The Hearth folder". |
@@ -302,8 +302,13 @@ settings.
 - **Home and lists:** as today, in Firelight's surfaces and focus. Hearth's Continue tile is the focused one at start.
 - **Game page:** artwork sharp, the game's logo (or the serif title), details, Play, Options, Favorite. No cover when
   there is artwork; the cover only stands in when there is none. The picture keeps its own colours (`FireBackdrop` with
-  `clear = true`: no even veil, no warm light); only what is behind the words is toned down (`FireSidewaysVeil`): the
-  corner with the logo, buttons and text, and the edges with the header and the hints.
+  `clear = true`: no even veil, no warm light); only what is behind the words is toned down (`FireSidewaysVeil`): one
+  soft fade from the bottom over the whole width that begins just above the name, 72 % at its strongest (76 % on Light).
+  Nothing is toned down at the top. Everything on the picture uses the palette `pal.onArt()` (denser glass, a darker
+  second text colour on Light). The platform's name and the clock with the battery each sit on a `FireArtLabel` beside
+  the round buttons. The name has a soft halo in the background's colour (`fireHalos`, drawn twice), a logo the same in
+  its own shape (Hearth: `HaloTransformation`). The words stand low: the line when it was last played is beside the hints
+  and ends before them. On a narrow screen (4:3), where the words begin right below the header, pass `tall = true`.
 - **Game page held upright** (`FireGameUpright`): the wide artwork would only show a narrow strip there, blown up until it
   is all pixels, so it is the soft background of Showcase and the start page (`FireBackdrop`, not `clear`, with the
   Background blur setting). In front the cover, 62.5 % of the screen's width and the same size for every game, with or

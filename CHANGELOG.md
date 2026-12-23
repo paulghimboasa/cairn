@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-rc5
+**Firelight:** more of the picture on a game's page. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
+
+- A game's page held sideways shows far more of its picture. There is only one soft fade, from the bottom up to the name; the dark strip at the top and the dark corner are gone. The platform's name and the clock have small labels of their own, and the words stand a little lower.
+- New: "Match the sticks" in Settings, Look and sound, below "Stick lights". If the right stick has another tint than the left, change its red, green and blue until both look the same. It then applies to every accent colour.
+
 ## 0.3.0-rc4
 **Firelight:** clearer sounds and the stick lights. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
 
