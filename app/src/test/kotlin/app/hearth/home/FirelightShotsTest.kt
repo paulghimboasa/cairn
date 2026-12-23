@@ -996,6 +996,8 @@ abstract class FirelightShotsTest {
         org.junit.Assert.assertTrue("still open after Remove", vm.dialog is Dlg.Cover)
         rule.runOnUiThread { vm.useArt(g, "cover", fresh) }; settle(300)
         rule.runOnUiThread { vm.dialog = null }; settle(500)
+        // it goes once everything is saved
+        for (i in 1..40) { if (!java.io.File(before).exists()) break; settle(200); Thread.sleep(50) }
         org.junit.Assert.assertFalse("the old one is gone with the window", java.io.File(before).exists())
         org.junit.Assert.assertTrue(java.io.File(fresh).exists())
         rule.runOnUiThread { vm.dialog = Dlg.Cover(g) }; settle(900)
