@@ -813,8 +813,8 @@ class FirelightShotsTest {
             sounds("its end", f["Edge"]!!) { press(right) }
             sounds("away again", f["Close"]!!) { ui { vm.back() } }
             sounds("something failed", f["Error"]!!) { ui { vm.fail("No") } }
-            sounds("the quick menu", f["Open"]!!) { ui { vm.set { it.copy(qam = true) }; vm.toggleQam() } }
-            sounds("and away", f["Close"]!!) { ui { vm.toggleQam() } }
+            sounds("the quick menu", f["Open"]!!) { ui { vm.qam = true } }
+            sounds("and away", f["Close"]!!) { ui { vm.qam = false } }
             ui { vm.toast = null; vm.goHome() }; settle(900)
         } finally { Sounds.heard = null }
     })
