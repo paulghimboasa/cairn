@@ -1,5 +1,6 @@
 package app.hearth.home
 
+import app.hearth.home.ui.firelight.FireSound
 import app.hearth.home.ui.firelight.HearthFolder
 import app.hearth.home.ui.firelight.FireQuickSlide
 import android.app.Application
@@ -68,7 +69,7 @@ sealed class Dlg {
     data class InstallEmulator(val emulatorId: String) : Dlg()
     data class SetupSystem(val systemId: String) : Dlg()
     data class Text(val title: String, val initial: String, val secret: Boolean = false, val onOk: (String) -> Unit) : Dlg()
-    data class Info(val title: String, val body: String) : Dlg()
+    data class Info(val title: String, val body: String, /** Says that something did not work. */ val bad: Boolean = false) : Dlg()
     /** The copyright, the third-party notices and the full licence text. */
     object Licences : Dlg()
     /** An emulator in Settings: what it is, where it comes from, and the launch command on request. */
@@ -102,7 +103,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         get() = dialogState
         set(v) {
             if (v != null && dialogState == null) { focusBeforeDialog = app.hearth.home.ui.LastFocus.current; screenBeforeDialog = stack.lastOrNull() }
+            if (v != null && dialogState == null) Sounds.play(if (v is Dlg.LaunchHelp || (v is Dlg.Info && v.bad)) FireSound.Error else FireSound.Open)
             if (v == null && dialogState != null) {
+                Sounds.play(FireSound.Close)
                 dialogClosedAt = System.currentTimeMillis()
                 // the focus goes back to the row that opened the dialog
                 val back = focusBeforeDialog
@@ -138,11 +141,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     /** A finished job in the Activity tab, told apart by its place, title and time. */
     fun jobKey(i: Int): String = finished.getOrNull(i)?.let { i.toString() + "|" + it.first + "|" + it.second } ?: ""
-    fun dismissJob(key: String) { finished = finished.filterIndexed { i, _ -> jobKey(i) != key } }
+    fun dismissJob(key: String) { Sounds.play(FireSound.Back); finished = finished.filterIndexed { i, _ -> jobKey(i) != key } }
     fun launchKey(e: LogEntry): String = e.time.toString() + "|" + e.game
-    fun dismissLaunch(key: String) = store.update { it.copy(log = it.log.filter { e -> launchKey(e) != key }) }
+    fun dismissLaunch(key: String) { Sounds.play(FireSound.Back); store.update { it.copy(log = it.log.filter { e -> launchKey(e) != key }) } }
     /** Clears the finished jobs and every launch Hearth remembers. What is still running stays. */
-    fun clearActivity() { finished = emptyList(); store.update { it.copy(log = emptyList()) } }
+    fun clearActivity() { Sounds.play(FireSound.Back); finished = emptyList(); store.update { it.copy(log = emptyList()) } }
     var launching by mutableStateOf<String?>(null)
     /** True while Hearth is not on screen (another app is in front). The Starting screen waits for it during a Cauldron handover. */
     var hostStopped by mutableStateOf(false)
@@ -168,6 +171,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         set(v) {
             // where the focus goes back to when the menu is closed again
             if (v && !qamUp) qamFrom = if (dialog == null) app.hearth.home.ui.LastFocus.current to stack.lastOrNull() else null
+            // the focus goes in when the menu stands, and that is not a move
+            if (v != qamWanted) if (v) Sounds.play(FireSound.Open, 500) else Sounds.play(FireSound.Close, 500)
             qamWanted = v
         }
     val qamSlide = FireQuickSlide()
@@ -315,7 +320,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- navigation ----------
 
     val current: Screen get() = stack.last()
-    fun open(s: Screen) { jumpToLast = false; if (s is Screen.Settings) settingsDetail = false; stack = stack + s }
+    fun open(s: Screen) { Sounds.play(FireSound.Select); jumpToLast = false; if (s is Screen.Settings) settingsDetail = false; stack = stack + s }
 
     /** Opens Settings right on one of its pages (see SettingsPages); B goes to the cards first, as if it was opened from them. */
     fun openSettingsPage(page: Int) { open(Screen.Settings); settingsPage = page; settingsDetail = true }
@@ -348,6 +353,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun stepPlatform(from: String, forward: Boolean) {
         val ids = cycleIds()
         val at = ids.indexOf(from)
+        val stay = if (at < 0) data.value.systems.isEmpty() && ids.isEmpty() else ids.size < 2
+        Sounds.play(if (stay) FireSound.Edge else FireSound.Tab)
         if (at < 0) (data.value.systems.firstOrNull()?.id ?: ids.firstOrNull())?.let { switchPlatform(it) }
         else if (ids.size > 1) switchPlatform(ids[(at + (if (forward) 1 else ids.size - 1)) % ids.size])
     }
@@ -395,9 +402,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    fun back(): Boolean {
+    fun back(): Boolean = Sounds.tap(FireSound.Back) { backOne() }
+
+    private fun backOne(): Boolean {
         jumpToLast = false
-        Sounds.back()
         if (stoppable) { stopFetch(); return true }
         if (reorderMode && !qamUp) { reorderMode = false; return true }
         val dlg = dialog
@@ -424,8 +432,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun canBack() = dialog != null || qamUp || reorderMode || (current is Screen.FirstRun && firstRunStep > 0) || stack.size > 1 || (settingsDetail && current is Screen.Settings) || (current is Screen.Platforms && launcherSystem() != null)
 
-    fun say(msg: String, ms: Long = 3000) {
+    /** A message that something did not work, or cannot be done. */
+    fun fail(msg: String, ms: Long = 3000) = say(msg, ms, FireSound.Error)
+
+    fun say(msg: String, ms: Long = 3000, sound: FireSound = FireSound.Notify) {
         toast = msg
+        Sounds.play(sound)
         viewModelScope.launch { delay(ms); if (toast == msg) toast = null }
     }
 
@@ -492,11 +504,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Moves a platform up or down in the order. The order also decides the L1 and R1 platform cycling. */
-    fun moveSystem(id: String, delta: Int) = store.update { d ->
-        val list = d.systems.toMutableList()
-        val at = list.indexOfFirst { it.id == id }
-        val to = (at + delta).coerceIn(0, list.lastIndex)
-        if (at < 0 || at == to) d else { list.add(to, list.removeAt(at)); d.copy(systems = list) }
+    fun moveSystem(id: String, delta: Int) {
+        val all = data.value.systems
+        Sounds.step(all.indexOfFirst { it.id == id } + delta in all.indices)
+        store.update { d ->
+            val list = d.systems.toMutableList()
+            val at = list.indexOfFirst { it.id == id }
+            val to = (at + delta).coerceIn(0, list.lastIndex)
+            if (at < 0 || at == to) d else { list.add(to, list.removeAt(at)); d.copy(systems = list) }
+        }
     }
 
     fun updateSystem(id: String, f: (SystemCfg) -> SystemCfg) =
@@ -608,7 +624,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val roms = withContext(Dispatchers.IO) { Suite.gamesOf(dir) }
             val none = withContext(Dispatchers.IO) { Suite.storageThere(roms.path) && Catalog.systems.none { Scanner.findFolder(roms.path, it) != null } }
             set { it.copy(suiteFolder = dir.path) }
-            if (none) createHearthFolders(roms.path).onFailure { say(it.message ?: "Could not create the folders") } else set { it.copy(romRoot = roms.path) }
+            if (none) createHearthFolders(roms.path).onFailure { fail(it.message ?: "Could not create the folders") } else set { it.copy(romRoot = roms.path) }
             ensureSuite()
             scanAll()
         }
@@ -639,7 +655,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // a little stays free, and a game that is moved needs its room twice until its copy is checked: it is on another storage, so that is the same sum
             if (need > 0 && need + 50_000_000L > free) {
                 busy = null
-                dialog = Dlg.Info("Not enough room", "The folder you want to keep has " + sizeText(free) + " left, and the games need " + sizeText(need) + ". Nothing was changed.")
+                dialog = Dlg.Info(bad = true, title = "Not enough room", body = "The folder you want to keep has " + sizeText(free) + " left, and the games need " + sizeText(need) + ". Nothing was changed.")
                 return@launch
             }
             var copied = 0
@@ -790,7 +806,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return allVisible().filter { it.title.lowercase().contains(t) }.sortedBy { it.title.lowercase() }.take(80)
     }
 
-    fun toggleFavorite(g: GameEntry) { editMeta(g.id) { it.copy(favorite = !it.favorite, favoriteAt = System.currentTimeMillis()) }; syncShared() }
+    fun toggleFavorite(g: GameEntry) { Sounds.play(if (data.value.meta[g.id]?.favorite == true) FireSound.Back else FireSound.Select); editMeta(g.id) { it.copy(favorite = !it.favorite, favoriteAt = System.currentTimeMillis()) }; syncShared() }
     /** Sets how often a game was played back to zero. When it was last played stays, so Recent and Continue do not change. */
     fun resetPlays(g: GameEntry) {
         editMeta(g.id) { it.copy(plays = 0) }
@@ -860,7 +876,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Opens the app itself. No emulator, no launch method. */
     private fun playApp(g: GameEntry) {
         val pkg = g.extra ?: return
-        if (ctx.packageManager.getLaunchIntentForPackage(pkg) == null) { say(g.title + " is not installed any more"); return }
+        if (ctx.packageManager.getLaunchIntentForPackage(pkg) == null) { fail(g.title + " is not installed any more"); return }
+        Sounds.play(FireSound.Launch)
         store.update { cur ->
             val m = cur.meta[g.id] ?: GameMeta()
             cur.copy(
@@ -921,6 +938,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 "hearth.accent" to hex(pal.accent), "hearth.dark" to pal.dark.toString(),
             )
         }
+        Sounds.play(FireSound.Launch)
         launching = g.title
         launchedSystem = g.systemId
         viewModelScope.launch {
@@ -977,7 +995,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun teachShortcut(g: GameEntry) {
         val emu = emulatorFor(g)
         val pkg = emu?.let { LaunchEngine.installedPackage(ctx, it) }
-        if (pkg == null) { say("The emulator is not installed."); return }
+        if (pkg == null) { fail("The emulator is not installed."); return }
         LearnState.pendingGameId = g.id
         ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {
             it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -1042,7 +1060,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * prompt and the list refreshes when Hearth is shown again.
      */
     fun uninstallApp(pkg: String) {
-        if (pkg == ctx.packageName) { say("Hearth cannot remove itself"); return }
+        if (pkg == ctx.packageName) { fail("Hearth cannot remove itself"); return }
         val name = apps.firstOrNull { it.pkg == pkg }?.label ?: pkg
         if (canUninstallSilently) {
             viewModelScope.launch {
@@ -1050,11 +1068,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val ok = withContext(Dispatchers.IO) { Root.uninstall(pkg) }
                 busy = null
                 refreshApps()
-                say(if (ok) "$name was uninstalled" else "Could not uninstall $name. System apps cannot be removed")
+                say(if (ok) "$name was uninstalled" else "Could not uninstall $name. System apps cannot be removed", sound = if (ok) FireSound.Notify else FireSound.Error)
             }
         } else {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                .onFailure { say("Could not start the uninstall") }
+                .onFailure { fail("Could not start the uninstall") }
         }
     }
 
@@ -1081,7 +1099,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val ok = withContext(Dispatchers.IO) { Root.grant() }
             busy = null
             set { it.copy(rootGranted = ok) }
-            say(if (ok) "Root access granted. The Switch button is on." else "Root was not granted")
+            say(if (ok) "Root access granted. The Switch button is on." else "Root was not granted", sound = if (ok) FireSound.Notify else FireSound.Error)
             onDone(ok)
         }
     }
@@ -1089,7 +1107,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun revokeRootButton() { set { it.copy(rootGranted = false) }; say("Switch button turned off") }
 
     fun openSwitcher() {
-        if (!data.value.settings.rootGranted) { say("Grant root first under Settings, System"); return }
+        if (!data.value.settings.rootGranted) { fail("Grant root first under Settings, System"); return }
         open(Screen.Switcher)
         loadRunning()
     }
@@ -1110,7 +1128,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (apps.none { it.pkg == a.pkg }) return
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) { Root.forceStop(a.pkg).also { Root.removeTask(a.taskId) } }
-            if (ok) { running = running.filterNot { it.pkg == a.pkg }; say("Closed " + a.label) } else say("Could not close " + a.label)
+            if (ok) { running = running.filterNot { it.pkg == a.pkg }; say("Closed " + a.label) } else fail("Could not close " + a.label)
         }
     }
 
@@ -1145,12 +1163,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!data.value.settings.rootGranted) return
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) { if (what == "wifi") Root.setWifi(on) else Root.setBluetooth(on) }
-            if (!ok) say("Could not switch " + (if (what == "wifi") "Wi-Fi" else "Bluetooth"))
+            if (!ok) fail("Could not switch " + (if (what == "wifi") "Wi-Fi" else "Bluetooth"))
         }
     }
 
     fun rootPower(reboot: Boolean) {
         if (!data.value.settings.rootGranted) return
+        Sounds.play(FireSound.Power)
         viewModelScope.launch(Dispatchers.IO) { if (reboot) Root.reboot() else Root.powerOff() }
     }
 
@@ -1243,7 +1262,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val ok = withContext(Dispatchers.IO) { runCatching { Net.download(url, dest) }.isSuccess }
             if (savingArt !== mine) { dest.delete(); return@launch }
             savingArt = null
-            if (!ok) { dest.delete(); say("Could not download the picture"); return@launch }
+            if (!ok) { dest.delete(); fail("Could not download the picture"); return@launch }
             useArt(g, kind, dest.path, url)
         }
     }
@@ -1262,7 +1281,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
             }.isSuccess
             withContext(Dispatchers.Main) {
-                if (ok) useArt(g, "cover", dest.path) else { dest.delete(); say("Could not read that image") }
+                if (ok) useArt(g, "cover", dest.path) else { dest.delete(); fail("Could not read that image") }
             }
         }
     }
@@ -1312,7 +1331,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (!quiet) {
             val detail = if (counts.isEmpty()) "" else " (" + counts.entries.joinToString(", ") { it.key + " " + it.value } + ")"
-            say(if (bad >= 4 && lastErr != null) "Stopped, every source failed: $lastErr" else "Found $done of ${list.size} covers$detail")
+            say(if (bad >= 4 && lastErr != null) "Stopped, every source failed: $lastErr" else "Found $done of ${list.size} covers$detail", sound = if (bad >= 4 && lastErr != null) FireSound.Error else FireSound.Notify)
         }
         return done
     }
@@ -1356,7 +1375,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Release date, genre, developer, publisher and summary for every game of a system that has none yet. TheGamesDB first, then IGDB, then ScreenScraper, using the ones with a key. Returns how many were found, or -1 without any key. */
     private suspend fun detailsPass(systemId: String, quiet: Boolean, force: Boolean = false): Int {
         val sources = detailSources()
-        if (sources.isEmpty()) { if (!quiet) say("Game details need a key for TheGamesDB, IGDB or ScreenScraper. Enter one in Settings, Artwork first."); return -1 }
+        if (sources.isEmpty()) { if (!quiet) fail("Game details need a key for TheGamesDB, IGDB or ScreenScraper. Enter one in Settings, Artwork first."); return -1 }
         val list = data.value.games[systemId].orEmpty().filter { g -> val m = data.value.meta[g.id]; force || (m?.summary == null && m?.released == null) }.map { named(it) }
         if (list.isEmpty()) { if (!quiet) say("Every game already has its details"); return 0 }
         var done = 0
@@ -1390,7 +1409,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val sources = detailSources()
             val art = what != 1
             val details = what != 0
-            if (details && sources.isEmpty() && !art) { say("Game details need a key. Enter one in Settings, Artwork first."); return@launch }
+            if (details && sources.isEmpty() && !art) { fail("Game details need a key. Enter one in Settings, Artwork first."); return@launch }
             var covers = 0
             var infos = 0
             var total = 0
@@ -1449,7 +1468,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 for (s in data.value.systems.map { it.id }) {
                     val r = detailsPass(s, true)
-                    if (r < 0) { say("Game details need a key. Enter one in Settings, Artwork first."); return@launch }
+                    if (r < 0) { fail("Game details need a key. Enter one in Settings, Artwork first."); return@launch }
                     n += r
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { say("Stopped. Found details for " + counted(n, "game")); throw e }
@@ -1517,7 +1536,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (ok != true) {
                 keyToRetry = key
                 if (ok == false) set { it.copy(steamGridBad = true) }
-                say(if (ok == false) "SteamGridDB did not accept this key" else "Could not reach SteamGridDB to check the key. Save it again when you are online")
+                fail(if (ok == false) "SteamGridDB did not accept this key" else "Could not reach SteamGridDB to check the key. Save it again when you are online")
                 return@launch
             }
             set { it.copy(steamGridBad = false) }
@@ -1590,7 +1609,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             keyArtRunning = false
         }
         // without an answer from any source (offline, say) the rest is tried again at the next start
-        if (bad >= 4) { say("Stopped, every source failed: " + (lastErr ?: "no answer")); return }
+        if (bad >= 4) { fail("Stopped, every source failed: " + (lastErr ?: "no answer")); return }
         set { it.copy(artPending = false) }
         say("Found " + counted(covers, "cover") + " and " + counted(arts, "background picture"))
     }
@@ -1629,7 +1648,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val dest = newArtFile(g, kind)
             val ok = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } } }.isSuccess
             withContext(Dispatchers.Main) {
-                if (!ok) { dest.delete(); say("Could not read that image"); return@withContext }
+                if (!ok) { dest.delete(); fail("Could not read that image"); return@withContext }
                 useArt(g, kind, dest.path)
             }
         }
@@ -1646,7 +1665,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val i = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (runCatching { ctx.startActivity(i) }.isFailure) {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                .onFailure { say("Could not open Google Play") }
+                .onFailure { fail("Could not open Google Play") }
         }
     }
 
@@ -1669,7 +1688,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             busy = "Downloading " + emu.name
             val res = withContext(Dispatchers.IO) { runCatching { Installer.download(ctx, rel, asset, emu) } }
             busy = null
-            res.onSuccess { Updater.install(ctx, it) }.onFailure { dialog = Dlg.Info("Could not install " + emu.name, it.message ?: "Something went wrong") }
+            res.onSuccess { Updater.install(ctx, it) }.onFailure { dialog = Dlg.Info("Could not install " + emu.name, it.message ?: "Something went wrong", bad = true) }
         }
     }
 
@@ -1771,7 +1790,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 else if (artMissing(data.value.meta[g.id])) artOk = fetchArt(g, onlyMissing = true)
                 if (mode != 0) {
                     val sources = detailSources()
-                    if (sources.isEmpty()) say("Game details need a key. Enter one in Settings, Artwork first.")
+                    if (sources.isEmpty()) fail("Game details need a key. Enter one in Settings, Artwork first.")
                     else {
                         val info = withContext(Dispatchers.IO) { lookUpDetails(named, sources) }
                         if (info != null) {
@@ -1832,7 +1851,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val r = runCatching { Backup.write(store, s.backupKeys, suiteDir()) }
             withContext(Dispatchers.Main) {
                 r.onSuccess { set { x -> x.copy(lastBackup = System.currentTimeMillis()) }; say(if (suiteMissing) "Hearth folder not found. Saved in Documents/Hearth instead" else "Saved " + it.name) }
-                    .onFailure { say("Backup failed: " + (it.message ?: "")) }
+                    .onFailure { fail("Backup failed: " + (it.message ?: "")) }
             }
         }
     }
@@ -1842,7 +1861,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val step = firstRunStep
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { Backup.restore(store, f) } }
-            r.onFailure { say("Restore failed: " + (it.message ?: "")); return@launch }
+            r.onFailure { fail("Restore failed: " + (it.message ?: "")); return@launch }
             if (setup) {
                 // the setup goes on with its next step; its end fetches the artwork
                 importedInSetup = true
@@ -1874,7 +1893,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             r.onSuccess { (d, res) ->
                 store.replace(d)
                 say("Imported " + res.favorites + " favorites, " + res.covers + " covers, " + res.commands + " launch commands")
-            }.onFailure { say("Import failed: " + (it.message ?: "")) }
+            }.onFailure { fail("Import failed: " + (it.message ?: "")) }
         }
     }
 
@@ -1884,7 +1903,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val r = withContext(Dispatchers.IO) { runCatching { Updater.check(data.value.settings) } }
             busy = null
             r.onSuccess { update = it; if (manual) say(if (it.newer) "Version " + it.version + " is available" else "You are up to date") }
-                .onFailure { if (manual) say(it.message ?: "Could not check") }
+                .onFailure { if (manual) fail(it.message ?: "Could not check") }
         }
     }
 
@@ -1894,7 +1913,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             busy = "Downloading and verifying"
             val r = withContext(Dispatchers.IO) { runCatching { Updater.download(ctx, u) } }
             busy = null
-            r.onSuccess { Updater.install(ctx, it) }.onFailure { say(it.message ?: "Update failed") }
+            r.onSuccess { Updater.install(ctx, it) }.onFailure { fail(it.message ?: "Update failed") }
         }
     }
 
@@ -1913,7 +1932,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (ok) {
                     data.value.settings.bgImage?.let { File(it).delete() }
                     set { it.copy(bgImage = dest.path) }
-                } else say("Could not read that image")
+                } else fail("Could not read that image")
             }
         }
     }
@@ -1934,7 +1953,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             busy = null
             r.onSuccess { list ->
-                if (list.isEmpty()) { say("No profiles found"); return@onSuccess }
+                if (list.isEmpty()) { fail("No profiles found"); return@onSuccess }
                 val summary = list.joinToString("\n") { e ->
                     "• " + e.name + ": " + (e.spec?.let { LaunchEngine.specToCommand(it) } ?: e.kind.name.lowercase())
                 }
@@ -1942,7 +1961,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     store.update { it.copy(onlineProfiles = list.map { e -> e.copy(verified = false) }) }
                     say("Profiles applied")
                 }
-            }.onFailure { say("Could not fetch profiles: " + (it.message ?: "")) }
+            }.onFailure { fail("Could not fetch profiles: " + (it.message ?: "")) }
         }
     }
 

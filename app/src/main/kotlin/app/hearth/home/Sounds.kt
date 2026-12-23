@@ -1,183 +1,98 @@
 package app.hearth.home
 
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.SoundPool
+import android.os.Handler
+import android.os.Looper
+import app.hearth.home.ui.firelight.FireSound
+import app.hearth.home.ui.firelight.FireSounds
 import java.io.File
-import java.io.RandomAccessFile
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.exp
-import kotlin.math.max
-import kotlin.math.sin
 
 /**
- * Short interface sounds. They are generated here as tiny tones, so the app ships no audio files, and played through
- * the system's interface-sound volume: silent mode and the volume keys apply as for any other app.
+ * When Hearth plays which of the Firelight sounds; the kit's FireSounds makes and plays them (docs/FIRELIGHT.md, "Sounds"). One press gives one
+ * sound: while it is dealt with ([tap]) everything asked for is collected, and only what says most is played. A menu entry that starts a game sounds like
+ * a start, not like a menu closing. The focus that jumps along when a dialog, a menu or another page appears stays silent.
  */
 object Sounds {
-    @Volatile var enabled = true
-    private var pool: SoundPool? = null
-    private val ids = HashMap<String, Int>()
-    private var last = 0L
+    private val main = Handler(Looper.getMainLooper())
+    private var asked: ArrayList<FireSound>? = null
+    private var quietUntil = 0L
+    private var lastEdge = 0L
+    private val hint = Runnable { play(FireSound.Select) }
 
-    /** 0 = Ember wood (soft knocks with a faint crackle), 1 = Hearth glow (warm rounded tones), 2 = Chime (airy bell tones). */
-    @Volatile var style = 0
+    /** Goes up with everything that was answered, also what stayed silent: a press after which it is the same led nowhere. */
+    var count = 0
+        private set
+    /** A text is being typed in a dialog: there the arrows move the cursor. */
+    var typing = false
+    /** Only for the tests: what is played. */
+    var heard: ((FireSound) -> Unit)? = null
 
-    private const val RATE = 44100
-    private fun key(style: Int, name: String) = "$style/$name"
-
-    fun init(ctx: Context) {
-        if (pool != null) return
-        val sp = SoundPool.Builder()
-            .setMaxStreams(3)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-            .build()
-        runCatching {
-            val dir = File(ctx.cacheDir, "sounds2").apply { mkdirs() }
-            for (st in 0..2) for (name in listOf("move", "select", "back", "crackle", "ignite")) {
-                val f = File(dir, "$st-$name.wav")
-                write(f, render(st, name))
-                ids[key(st, name)] = sp.load(f.path, 1)
-            }
-        }
-        pool = sp
+    fun init(context: Context) {
+        FireSounds.init(context)
+        // the files of the sounds from before Firelight
+        val old = listOf("sounds", "sounds2").map { File(context.cacheDir, it) }
+        Thread { old.forEach { runCatching { it.deleteRecursively() } } }.start()
     }
 
-    // ---- synthesis: small building blocks, mixed into one short mono clip ----
-
-    private fun lp(x: FloatArray, fc: Double): FloatArray {
-        val a = exp(-2 * PI * fc / RATE).toFloat()
-        var s = 0f
-        for (i in x.indices) { s = (1 - a) * x[i] + a * s; x[i] = s }
-        return x
+    /** What says most wins. Of two that say the same much, the one asked for last. */
+    private fun weight(s: FireSound): Int = when (s) {
+        FireSound.Move, FireSound.Edge -> 0
+        FireSound.Select, FireSound.Back -> 1
+        FireSound.Close -> 2
+        FireSound.Notify -> 3
+        FireSound.Open -> 4
+        FireSound.Tab, FireSound.ToggleOn, FireSound.ToggleOff -> 5
+        else -> 6
     }
 
-    private fun norm(x: FloatArray, gain: Double): FloatArray {
-        var m = 0f
-        for (v in x) m = max(m, abs(v))
-        if (m > 0f) for (i in x.indices) x[i] = x[i] / m * gain.toFloat()
-        return x
-    }
-
-    /** A hollow wood knock: three body modes and a very faint crackle, softened. */
-    private fun woodTap(f: Double, ms: Int, gain: Double, crackle: Double, rnd: java.util.Random): FloatArray {
-        val n = RATE * ms / 1000
-        val x = FloatArray(n)
-        val dec = 55.0
-        for (i in 0 until n) {
-            val t = i.toDouble() / RATE
-            var v = sin(2 * PI * f * t) * exp(-t * dec) + 0.45 * sin(2 * PI * f * 2.35 * t) * exp(-t * dec * 1.8) + 0.2 * sin(2 * PI * f * 4.1 * t) * exp(-t * dec * 3)
-            v += lp1(rnd.nextDouble() * 2 - 1) * exp(-t * 220) * crackle
-            x[i] = v.toFloat()
-        }
-        val k = (0.003 * RATE).toInt().coerceAtLeast(1)
-        for (i in 0 until k.coerceAtMost(n)) x[i] *= i.toFloat() / k
-        return norm(lp(x, 2600.0), gain)
-    }
-    private var crackleState = 0.0
-    private fun lp1(v: Double): Double { crackleState = 0.55 * crackleState + 0.45 * v; return crackleState }
-
-    /** A warm rounded tone with a slow, soft start. */
-    private fun warm(f: Double, ms: Int, gain: Double, dec: Double = 16.0): FloatArray {
-        val n = RATE * ms / 1000
-        val x = FloatArray(n)
-        for (i in 0 until n) {
-            val t = i.toDouble() / RATE
-            x[i] = ((sin(2 * PI * f * t) + 0.3 * sin(2 * PI * 2 * f * t) + 0.12 * sin(2 * PI * 3 * f * t)) * exp(-t * dec)).toFloat()
-        }
-        val k = (0.012 * RATE).toInt().coerceAtLeast(1)
-        for (i in 0 until k.coerceAtMost(n)) x[i] *= i.toFloat() / k
-        return norm(lp(x, 2200.0), gain)
-    }
-
-    /** An airy bell: a clean tone with two inharmonic partials that fade faster, and a soft tail. */
-    private fun chime(f: Double, ms: Int, gain: Double, dec: Double): FloatArray {
-        val n = RATE * ms / 1000
-        val x = FloatArray(n)
-        for (i in 0 until n) {
-            val t = i.toDouble() / RATE
-            val v = sin(2 * PI * f * t) + 0.35 * sin(2 * PI * f * 2.76 * t) * exp(-t * dec) + 0.15 * sin(2 * PI * f * 5.4 * t) * exp(-t * dec * 2)
-            x[i] = (v * exp(-t * dec * 0.6)).toFloat()
-        }
-        val k = (0.004 * RATE).toInt().coerceAtLeast(1)
-        for (i in 0 until k.coerceAtMost(n)) x[i] *= i.toFloat() / k
-        return norm(lp(x, 5000.0), gain)
-    }
-
-    /** A few tiny ember pops. */
-    private fun ember(ms: Int, gain: Double, rnd: java.util.Random): FloatArray {
-        val n = RATE * ms / 1000
-        val x = FloatArray(n)
-        repeat(3) {
-            val p = rnd.nextInt(n / 2)
-            val len = (0.004 * RATE).toInt()
-            for (i in 0 until len) if (p + i < n) x[p + i] += ((rnd.nextDouble() * 2 - 1) * exp(-i / (len / 4.0))).toFloat()
-        }
-        return norm(lp(x, 3000.0), gain)
-    }
-
-    private fun mix(a: FloatArray, b: FloatArray, offsetMs: Int): FloatArray {
-        val off = RATE * offsetMs / 1000
-        val o = FloatArray(max(a.size, off + b.size))
-        for (i in a.indices) o[i] += a[i]
-        for (i in b.indices) o[off + i] += b[i]
-        return o
-    }
-
-    private fun render(style: Int, name: String): FloatArray {
-        val rnd = java.util.Random(5)
-        // the setup splash: embers crackle as the fire is lit, then a warm tone opens up with the flame (same in both styles)
-        if (name == "crackle") return ember(380, 0.34, rnd)
-        if (name == "ignite") return mix(mix(warm(262.0, 900, 0.30, 3.2), warm(392.0, 1100, 0.24, 2.6), 260), ember(500, 0.16, rnd), 60)
-        if (style == 2) return when (name) {
-            "move" -> chime(1568.0, 90, 0.16, 45.0)
-            "select" -> mix(chime(784.0, 300, 0.26, 14.0), chime(1175.0, 420, 0.24, 10.0), 90)
-            else -> mix(chime(880.0, 260, 0.24, 16.0), chime(587.0, 380, 0.24, 12.0), 80)
-        }
-        return if (style == 0) when (name) {
-            "move" -> woodTap(330.0, 60, 0.22, 0.15, rnd)
-            "select" -> mix(woodTap(294.0, 110, 0.34, 0.25, rnd), woodTap(440.0, 150, 0.28, 0.10, rnd), 65)
-            else -> mix(woodTap(370.0, 100, 0.30, 0.20, rnd), woodTap(247.0, 140, 0.30, 0.15, rnd), 65)
-        } else when (name) {
-            "move" -> warm(330.0, 70, 0.20, 30.0)
-            "select" -> mix(mix(warm(330.0, 170, 0.32), warm(494.0, 230, 0.26), 60), ember(120, 0.12, rnd), 20)
-            else -> mix(warm(392.0, 140, 0.28), warm(262.0, 220, 0.28), 55)
-        }
-    }
-
-    private fun write(f: File, samples: FloatArray) {
-        val pcm = ByteArray(samples.size * 2)
-        for (i in samples.indices) {
-            val v = (samples[i] * 32767).toInt().coerceIn(-32768, 32767)
-            pcm[2 * i] = (v and 0xFF).toByte(); pcm[2 * i + 1] = ((v shr 8) and 0xFF).toByte()
-        }
-        RandomAccessFile(f, "rw").use { w ->
-            w.setLength(0)
-            fun le(x: Int) = byteArrayOf(x.toByte(), (x shr 8).toByte(), (x shr 16).toByte(), (x shr 24).toByte())
-            w.writeBytes("RIFF"); w.write(le(36 + pcm.size)); w.writeBytes("WAVEfmt "); w.write(le(16))
-            w.write(byteArrayOf(1, 0, 1, 0)); w.write(le(RATE)); w.write(le(RATE * 2)); w.write(byteArrayOf(2, 0, 16, 0))
-            w.writeBytes("data"); w.write(le(pcm.size)); w.write(pcm)
-        }
-    }
-
-    private fun play(name: String, minGapMs: Long) {
-        if (!enabled) return
+    /** [quiet]: how long the focus stays silent afterwards, in ms. */
+    fun play(s: FireSound, quiet: Long = if (weight(s) in 1..2 || weight(s) in 4..5) 250 else 0) {
+        if (Looper.myLooper() != Looper.getMainLooper()) { main.post { play(s, quiet) }; return }
+        count++
         val now = System.currentTimeMillis()
-        if (now - last < minGapMs) return
-        last = now
-        val id = ids[key(style, name)] ?: return
-        pool?.play(id, 1f, 1f, 1, 0, 1f)
+        quietUntil = maxOf(quietUntil, now + quiet)
+        val list = asked
+        if (list != null) { list += s; return }
+        if (weight(s) > 0) main.removeCallbacks(hint)
+        // held at the end of a list or a bar it does not go on and on
+        if (s == FireSound.Edge) { val again = now - lastEdge < 200; lastEdge = now; if (again) return }
+        heard?.invoke(s)
+        FireSounds.play(s)
     }
 
-    /** Focus moved to another item. */
-    fun move() = play("move", 60)
-    /** An item was activated. */
-    fun select() = play("select", 80)
-    /** One step back. */
-    fun back() = play("back", 80)
-    /** The setup splash: a stone is set, the embers crackle, the flame opens. */
-    fun stone() = play("move", 0)
-    fun crackle() = play("crackle", 0)
-    fun ignite() = play("ignite", 0)
+    /** Runs what a press does and plays one sound for all of it: what it asked for itself, else [or]. */
+    fun <T> tap(or: FireSound?, act: () -> T): T {
+        val outer = asked
+        val mine = ArrayList<FireSound>()
+        asked = mine
+        try { return act() } finally {
+            asked = outer
+            var best: FireSound? = null
+            for (s in mine) if (best == null || weight(s) >= weight(best)) best = s
+            (best?.takeIf { weight(it) > 0 } ?: or ?: best)?.let { play(it) }
+        }
+    }
+
+    /** An item got the focus. [then] may be more than that (another tab opens) and then sounds like it. */
+    fun focus(then: (() -> Unit)?) {
+        count++
+        if (asked != null) { then?.invoke(); return }
+        val silent = System.currentTimeMillis() < quietUntil
+        val until = quietUntil
+        val mine = ArrayList<FireSound>()
+        asked = mine
+        try { then?.invoke() } finally { asked = null }
+        // moving on may follow at once, so this leaves no silence behind
+        quietUntil = until
+        if (!silent) play(mine.maxByOrNull { weight(it) } ?: FireSound.Move, 0)
+    }
+
+    /** One step of a value or of a row that is a single item: [moved] false at its end. */
+    fun step(moved: Boolean) = play(if (moved) FireSound.Move else FireSound.Edge)
+
+    /** A finger on a button hint: what the button does has its own sound, nearly always. When nothing comes, this. */
+    fun hintTapped() { main.removeCallbacks(hint); main.postDelayed(hint, 80) }
+
+    /** A press did something that has no sound (a text scrolled). */
+    fun silent() { count++ }
 }

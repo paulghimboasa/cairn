@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireSound
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -221,7 +222,7 @@ fun PlatformTabs(vm: AppViewModel, systems: List<SystemCfg>, activeId: String) {
                     // the thin line between Recent and Favorites and the platforms
                     if (i > 0 && !tab.first.startsWith("__") && tabs[i - 1].first.startsWith("__")) Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(20.dp).background(p.line))
                     FocusBox(
-                        { vm.switchPlatform(tab.first) },
+                        { if (!on) app.hearth.home.Sounds.play(FireSound.Tab); vm.switchPlatform(tab.first) },
                         Modifier.height(36.dp).focusRequester(reqs[i]).focusProperties { left = next(i - 1); right = next(i + 1) }, RoundedCornerShape(50),
                         background = if (on) p.fire.text.copy(alpha = 0.14f) else null, contentAlignment = Alignment.Center,
                         onLongClick = { if (!tab.first.startsWith("__")) vm.open(Screen.SystemEdit(tab.first)) },

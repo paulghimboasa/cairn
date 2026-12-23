@@ -2,6 +2,7 @@
 
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireSound
 import app.hearth.home.ui.firelight.FireIcons
 import app.hearth.home.ui.firelight.fireFocusShare
 import app.hearth.home.ui.firelight.fireMix
@@ -288,10 +289,10 @@ fun FocusBox(
             .focusRequester(own)
             .onFocusChanged {
                 focused = it.isFocused
-                if (it.isFocused) { LastFocus.current = own; LastFocus.bounds = place.rect(); LongPress.current = held; app.hearth.home.Sounds.move(); onFocus?.invoke() } else if (LongPress.current === held) LongPress.current = null
+                if (it.isFocused) { LastFocus.current = own; LastFocus.bounds = place.rect(); LongPress.current = held; app.hearth.home.Sounds.focus(onFocus) } else if (LongPress.current === held) LongPress.current = null
             }
             // no indication: the kit draws the focus, and the default one laid a dark rectangle over the whole focused row
-            .combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = { app.hearth.home.Sounds.select(); onClick() }, onLongClick = held),
+            .combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = { app.hearth.home.Sounds.tap(FireSound.Select) { onClick() } }, onLongClick = held),
         contentAlignment = contentAlignment,
     ) {
         // on the cream fill the content reads a dark palette
@@ -415,7 +416,7 @@ fun SettingRow(
 @Composable
 fun ToggleRow(title: String, sub: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
     val about = LocalAbout.current
-    FocusBox({ onChange(!checked) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { about?.invoke(title, sub) }, contentAlignment = Alignment.CenterStart) {
+    FocusBox({ onChange(!checked); app.hearth.home.Sounds.play(if (checked) FireSound.ToggleOff else FireSound.ToggleOn) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { about?.invoke(title, sub) }, contentAlignment = Alignment.CenterStart) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Label(title, size = 16, weight = FontWeight.SemiBold)
@@ -519,7 +520,7 @@ private fun hintAction(key: String, inert: Boolean): (() -> Unit)? {
 /** For a finger only: the controller never stops here, it has the button itself. */
 @Composable
 private fun Modifier.fingerOnly(act: (() -> Unit)?): Modifier = if (act == null) this else
-    this.focusProperties { canFocus = false }.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { app.hearth.home.Sounds.select(); act() }
+    this.focusProperties { canFocus = false }.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { app.hearth.home.Sounds.hintTapped(); act() }
 
 @Composable
 fun HintBar(hints: List<Pair<String, String>>, inert: Set<String> = emptySet()) {

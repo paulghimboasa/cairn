@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireSound
 import app.hearth.home.ui.firelight.fireQuickPull
 import app.hearth.home.ui.firelight.fireQuickPlace
 import app.hearth.home.ui.firelight.FireQuickGrip
@@ -225,7 +226,7 @@ fun QamPanel(vm: AppViewModel) {
     LaunchedEffect(Unit) {
         InputBus.events.collect { pad ->
             val k = curKey
-            if (pad == Pad.X && curTab == "notifications" && (curKind == "row" || curKind == "x") && k != null) Notifs.dismiss(k)
+            if (pad == Pad.X && curTab == "notifications" && (curKind == "row" || curKind == "x") && k != null) { app.hearth.home.Sounds.play(FireSound.Back); Notifs.dismiss(k) }
             if (pad == Pad.X && curTab == "activity" && k != null) when (curKind) {
                 "launch", "launch-x" -> vm.dismissLaunch(k)
                 "job", "job-x" -> vm.dismissJob(k)
@@ -315,7 +316,7 @@ fun QamPanel(vm: AppViewModel) {
                         QamHeader(title, sub, Modifier.padding(start = FireQuickSpec.CONTENT_START, end = 14.dp, top = 8.dp, bottom = 8.dp))
                         QamContent(vm, d, tab, Modifier.weight(1f).tourTarget(vm, "qam-content"), leave, nAccess, onItem)
                         // a tap on the B hint closes the menu, or stops changing a slider
-                        val tapBack = { app.hearth.home.Sounds.back(); val stop = vm.qamCancel; if (stop != null) stop() else close() }
+                        val tapBack = { app.hearth.home.Sounds.tap(FireSound.Back) { val stop = vm.qamCancel; if (stop != null) stop() else close() } }
                         androidx.compose.runtime.CompositionLocalProvider(LocalBackTap provides tapBack, LocalBack provides (if (LocalBack.current != null) tapBack else null)) { Box(Modifier.offset(x = 4.dp)) { HintBar(hints) } } // in line with the content
                     }
                     Column(
@@ -358,7 +359,7 @@ private fun RailButton(vm: AppViewModel, id: String, active: Boolean, req: Focus
         FocusBox(
             { vm.qamTab = id; fm.moveFocus(if (compact) FocusDirection.Down else FocusDirection.Left) },
             Modifier.size(44.dp).focusRequester(req), CircleShape,
-            background = if (active) p.accent.copy(alpha = 0.22f) else p.btn, onFocus = { vm.qamTab = id },
+            background = if (active) p.accent.copy(alpha = 0.22f) else p.btn, onFocus = { if (vm.qamTab != id) app.hearth.home.Sounds.play(FireSound.Tab); vm.qamTab = id },
         ) {
             SvgIcon(QIcons.tab[id] ?: Icons.settings, Modifier.align(Alignment.Center), 20.dp, if (LocalItemFocused.current) p.fire.onFocusAccent else if (active) p.accent else p.sub, 2f)
         }
@@ -426,11 +427,14 @@ private fun QRow(
     }
 }
 
+/** The sound of a switch that is on or off now. */
+private fun switched(on: Boolean) = app.hearth.home.Sounds.play(if (on) FireSound.ToggleOn else FireSound.ToggleOff)
+
 /** A row with a switch at its end. */
 @Composable
 private fun QSwitch(title: String, on: Boolean, icon: List<String>? = null, onClick: () -> Unit) {
     val f = LocalPal.current.fire
-    FocusBox(onClick, Modifier.fillMaxWidth(), plain = true) {
+    FocusBox({ onClick(); switched(!on) }, Modifier.fillMaxWidth(), plain = true) {
         val focused = LocalItemFocused.current
         FireQuickRow(title, f, focused, icon = icon, animate = LocalAnim.current, trailing = { FireSwitch(on, f, onFocusFill = focused) })
     }
@@ -482,6 +486,7 @@ private fun LazyListScope.quickTab(vm: AppViewModel, d: AppData, ctx: Context) {
                 vm.set { x -> x.copy(theme = ThemeMode.values()[(x.theme.ordinal + 1) % ThemeMode.values().size]) }
             }
             Tile("Keep awake", if (d.settings.keepAwake) "On" else "Off", d.settings.keepAwake, QIcons.eye, Modifier.weight(1f)) {
+                switched(!d.settings.keepAwake)
                 vm.set { x -> x.copy(keepAwake = !x.keepAwake) }
             }
         }
@@ -547,7 +552,11 @@ private fun SliderRow(vm: AppViewModel, title: String, icon: List<String>, value
             .onPreviewKeyEvent { e ->
                 if (!editing) false
                 else if (e.key == Key.DirectionLeft || e.key == Key.DirectionRight) {
-                    if (e.type == KeyEventType.KeyDown) change((now + if (e.key == Key.DirectionRight) 5 else -5).coerceIn(0, 100))
+                    if (e.type == KeyEventType.KeyDown) {
+                        val to = (now + if (e.key == Key.DirectionRight) 5 else -5).coerceIn(0, 100)
+                        app.hearth.home.Sounds.step(to != now)
+                        change(to)
+                    }
                     true
                 } else e.key == Key.DirectionUp || e.key == Key.DirectionDown
             },
@@ -655,7 +664,7 @@ private fun WifiTile(vm: AppViewModel, root: Boolean, modifier: Modifier) {
     }
     val sub = if (!on) "Off" else if (linked) name ?: "Connected" else "On"
     Tile("Wi-Fi", sub, on, QIcons.wifi, modifier) {
-        if (root) { on = !on; vm.rootToggle("wifi", on) } else startIntent(ctx, Intent(android.provider.Settings.Panel.ACTION_WIFI))
+        if (root) { on = !on; switched(on); vm.rootToggle("wifi", on) } else startIntent(ctx, Intent(android.provider.Settings.Panel.ACTION_WIFI))
     }
 }
 
@@ -687,7 +696,7 @@ private fun BluetoothTile(vm: AppViewModel, root: Boolean, modifier: Modifier) {
     }
     val sub = if (!on) "Off" else names ?: "On"
     Tile("Bluetooth", sub, on, QIcons.bluetooth, modifier) {
-        if (root) { on = !on; vm.rootToggle("bt", on) } else startIntent(ctx, Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
+        if (root) { on = !on; switched(on); vm.rootToggle("bt", on) } else startIntent(ctx, Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))
     }
 }
 
@@ -699,6 +708,7 @@ private fun DndTile(ctx: Context, modifier: Modifier) {
     Tile("Do not disturb", if (!granted) "Allow first" else if (on) "On" else "Off", on && granted, QIcons.moon, modifier) {
         if (granted) {
             on = !on
+            switched(on)
             runCatching { nm.setInterruptionFilter(if (on) android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY else android.app.NotificationManager.INTERRUPTION_FILTER_ALL) }
         } else startIntent(ctx, Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
     }
@@ -712,6 +722,7 @@ private fun RotationTile(ctx: Context, modifier: Modifier) {
     Tile("Rotation lock", if (!allowed) "Allow first" else if (!auto) "On" else "Off", allowed && !auto, QIcons.lock, modifier) {
         if (allowed) {
             auto = !auto
+            switched(!auto) // the tile is the lock
             runCatching { android.provider.Settings.System.putInt(ctx.contentResolver, android.provider.Settings.System.ACCELEROMETER_ROTATION, if (auto) 1 else 0) }
         } else openWriteSettings(ctx)
     }
@@ -926,7 +937,7 @@ private fun NotifRow(n: NItem, close: () -> Unit, onItem: (String, String?) -> U
                 }
             }
         }
-        HButton({ Notifs.dismiss(n.key) }, icon = Icons.close, size = 40.dp, onFocus = { onItem("x", n.key) })
+        HButton({ app.hearth.home.Sounds.play(FireSound.Back); Notifs.dismiss(n.key) }, icon = Icons.close, size = 40.dp, onFocus = { onItem("x", n.key) })
     }
 }
 

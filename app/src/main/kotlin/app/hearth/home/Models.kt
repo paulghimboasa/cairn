@@ -141,10 +141,8 @@ data class Settings(
     val haptics: Boolean = true,
     val sounds: Boolean = false,
     val animations: Boolean = true,
-    /** Short tones when moving, selecting and going back. */
+    /** The Firelight sounds, see Sounds. */
     val uiSounds: Boolean = true,
-    /** 0 Ember wood (the default), 1 Hearth glow, 2 Chime. */
-    val uiSoundStyle: Int = 0,
     /** Old setting, no longer used. See [startScreen]. */
     val openAt: Int = 0,
     /** 0 platform chooser, 1 game launcher. B switches between the two. */

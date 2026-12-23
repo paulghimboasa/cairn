@@ -180,6 +180,23 @@ class MainActivity : ComponentActivity() {
             if (e.action == KeyEvent.ACTION_UP) vm.back()
             return true
         }
-        return super.dispatchKeyEvent(e)
+        return walk(e)
+    }
+
+    private var atEdge = false
+    /** The arrows, as ever. When a press led nowhere, neither to another item nor to anything that answered, it sounds like the end: once, also while it is held. */
+    private fun walk(e: KeyEvent): Boolean {
+        if (e.keyCode !in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT || e.action != KeyEvent.ACTION_DOWN) {
+            if (e.action == KeyEvent.ACTION_UP) atEdge = false
+            return super.dispatchKeyEvent(e)
+        }
+        val answered = Sounds.count
+        val at = app.hearth.home.ui.LastFocus.current
+        val used = super.dispatchKeyEvent(e)
+        // a dialog and the quick menu keep the focus inside and take the press for it
+        val nowhere = Sounds.count == answered && app.hearth.home.ui.LastFocus.current === at && (!used || ((vm.dialog != null || vm.qamUp) && !Sounds.typing))
+        if (nowhere && !atEdge) Sounds.play(app.hearth.home.ui.firelight.FireSound.Edge)
+        atEdge = nowhere
+        return used
     }
 }

@@ -1,5 +1,7 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireSounds
+import app.hearth.home.ui.firelight.FireSound
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.focusProperties
 import app.hearth.home.ui.firelight.fireBarFade
@@ -110,6 +112,7 @@ fun SettingsScreen(vm: AppViewModel) {
         when (it) {
             Pad.L1, Pad.R1 -> {
                 // from the cards they open the page that was open last
+                Sounds.play(FireSound.Tab)
                 vm.parkFocus()
                 if (vm.settingsDetail) vm.settingsPage = (page + (if (it == Pad.R1) 1 else settingsCards.size - 1)) % settingsCards.size
                 vm.settingsDetail = true
@@ -191,7 +194,7 @@ private fun SettingsDetail(vm: AppViewModel, page: Int) {
                 if (LocalController.current) FireHintKey("L1", p.fire, dim = true, size = FireSpec.HINT_KEY_COMPACT)
                 Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(scroll)) {
                     FireTabs(settingsCards.map { FireTab(it.title) }, page, p.fire, focused = false, keys = false, animate = LocalAnim.current, tabModifier = { i ->
-                        Modifier.pointerInput(i) { detectTapGestures { vm.parkFocus(); vm.settingsPage = i } }
+                        Modifier.pointerInput(i) { detectTapGestures { if (i != vm.settingsPage) Sounds.play(FireSound.Tab); vm.parkFocus(); vm.settingsPage = i } }
                     })
                 }
                 if (LocalController.current) FireHintKey("R1", p.fire, dim = true, size = FireSpec.HINT_KEY_COMPACT)
@@ -358,14 +361,7 @@ private fun LookPage(vm: AppViewModel) {
         }
         item { ToggleRow("Darken light icons", "In the light theme, icons that are white outlines are drawn dark so they stay visible", s.darkenIcons) { v -> vm.set { x -> x.copy(darkenIcons = v) } } }
         item { SectionTitle("Sound and feel") }
-        item { ToggleRow("Interface sounds", "Soft ticks when you move, select or go back. They follow your system volume", s.uiSounds) { v -> vm.set { x -> x.copy(uiSounds = v) } } }
-        item {
-            DropRow(vm, "Sound style", "Ember wood: soft knocks with a faint crackle. Hearth glow: warm, rounded tones. Chime: airy bell tones", listOf("Ember wood (default)", "Hearth glow", "Chime"), s.uiSoundStyle.coerceIn(0, 2)) { i ->
-                vm.set { x -> x.copy(uiSoundStyle = i) }
-                Sounds.style = i
-                Sounds.select()
-            }
-        }
+        item { ToggleRow("Interface sounds", "Soft notes when you move, select or go back. They follow your system volume", s.uiSounds) { v -> if (v) FireSounds.enabled = true; vm.set { x -> x.copy(uiSounds = v) } } }
         item { ToggleRow("Vibration", null, s.haptics) { v -> vm.set { x -> x.copy(haptics = v) } } }
         item { ToggleRow("Animations", "Short and simple. Turn off for instant changes", s.animations) { v -> vm.set { x -> x.copy(animations = v) } } }
     }
@@ -551,7 +547,7 @@ private fun EmulatorsPage(vm: AppViewModel) {
                 vm.dialog = Dlg.Text("Name,package.name", "") { v ->
                     val name = v.substringBefore(',').trim()
                     val pkg = v.substringAfter(',', "").trim()
-                    if (name.isBlank() || pkg.isBlank()) vm.say("Write it as Name,package.name")
+                    if (name.isBlank() || pkg.isBlank()) vm.fail("Write it as Name,package.name")
                     else vm.addCustomEmulator(EmulatorDef(id = "custom-" + pkg, name = name, packages = listOf(pkg), custom = true))
                 }
             }
@@ -618,7 +614,7 @@ private fun SystemPage(vm: AppViewModel) {
                 "Root access", "Optional. Adds a Switch button that lists running apps and closes them. Hearth only asks when you press this",
                 if (!vm.rootAvailable) "No root found" else if (s.rootGranted) "Granted" else "Not granted",
             ) {
-                if (!vm.rootAvailable) vm.say("This device has no su binary")
+                if (!vm.rootAvailable) vm.fail("This device has no su binary")
                 else if (s.rootGranted) vm.dialog = Dlg.Confirm("Turn the Switch button off?", "The button disappears. You can grant root again here at any time.", danger = false) { vm.revokeRootButton() }
                 else vm.requestRoot()
             }

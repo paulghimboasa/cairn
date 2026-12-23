@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireSound
 import app.hearth.home.ui.firelight.FireSplashSpec
 import app.hearth.home.ui.firelight.FireSplashFrame
 import androidx.compose.animation.core.LinearEasing
@@ -37,7 +38,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.hearth.home.Sounds
-import kotlinx.coroutines.delay
 
 /** One stone of the arch, as an SVG path in the 48 x 48 logo box. [group] is the order the stones are set in. */
 private class Stone(val d: String, val group: Int)
@@ -75,14 +75,8 @@ fun SetupSplash(vm: app.hearth.home.AppViewModel) {
     val flame = remember { PathParser().parsePathString(FLAME).toPath() }
     val heart = remember { PathParser().parsePathString(FLAME_HEART).toPath() }
     LaunchedEffect(Unit) { clock.animateTo(100f, tween(SPLASH_MS, easing = LinearEasing)); vm.endSetupSplash() }
-    // the sounds follow the same timeline as the picture (the splash is 52 ms per percent)
-    LaunchedEffect(Unit) {
-        var at = 0f
-        suspend fun cue(percent: Float, action: () -> Unit) { delay(((percent - at) * SPLASH_MS / 100f).toLong().coerceAtLeast(0)); at = percent; action() }
-        for (k in 0..4) cue((4 + 7 * k) * 0.8f + 1f) { Sounds.stone() }
-        cue(29f) { Sounds.crackle() }
-        cue(32f) { Sounds.ignite() }
-    }
+    // one sound for all of it: the stones and the flame are timed in it
+    LaunchedEffect(Unit) { Sounds.play(FireSound.SplashHearth) }
     val t = clock.value
     val flameScale = when {
         t < 29f -> 0.18f

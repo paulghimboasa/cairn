@@ -704,8 +704,8 @@ private fun GameCards(
                                 if (right) onFi(if (at < games.lastIndex) at + 1 else 0)
                                 if (left) onFi(if (at > 0) at - 1 else games.lastIndex)
                                 // the deck is one focus target, so the move sound is played here
-                                app.hearth.home.Sounds.move()
-                            }
+                                app.hearth.home.Sounds.step(true)
+                            } else app.hearth.home.Sounds.step(false)
                         }
                         true
                     },
@@ -1153,7 +1153,7 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
                     SettingRow("Edit command", "For example: am start -n pkg/.Activity -e ROM {file.path}", "Edit") {
                         vm.dialog = Dlg.Text("Launch command", LaunchEngine.specToCommand(base)) { text ->
                             val spec = LaunchEngine.parseCommand(text)
-                            if (spec == null) vm.say("No package found. Use -n package/activity or -p package.") else save(spec)
+                            if (spec == null) vm.fail("No package found. Use -n package/activity or -p package.") else save(spec)
                         }
                     }
                 }
@@ -1175,7 +1175,7 @@ fun LaunchEditScreen(vm: AppViewModel, id: String) {
                         vm.dialog = Dlg.Text("Extra as key=value", "") { v ->
                             val k = v.substringBefore('=').trim()
                             if (k.isNotBlank() && v.contains('=')) save(base.copy(extras = base.extras + app.hearth.home.Extra(k, v.substringAfter('=').trim())))
-                            else vm.say("Write it as key=value")
+                            else vm.fail("Write it as key=value")
                         }
                     }
                 }

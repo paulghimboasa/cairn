@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireSound
 import app.hearth.home.ui.firelight.FireEmberDot
 import java.io.File
 import app.hearth.home.ui.firelight.FirePictureTile
@@ -214,7 +215,7 @@ fun DialogHost(vm: AppViewModel) {
                 is Dlg.AddPcGame -> TextDialog(vm, "Add a PC game (title,steam app id)", "", false, false) { v ->
                     val title = v.substringBefore(',').trim()
                     val id = v.substringAfter(',', "").trim()
-                    if (title.isBlank() || id.toIntOrNull() == null) vm.say("Write it as Title,12345") else vm.addPcGame(title, id)
+                    if (title.isBlank() || id.toIntOrNull() == null) vm.fail("Write it as Title,12345") else vm.addPcGame(title, id)
                 }
             }
         }
@@ -423,7 +424,7 @@ private fun LongText(vm: AppViewModel, title: String, blocks: List<String>, size
             val up = e.key == androidx.compose.ui.input.key.Key.DirectionUp
             val down = e.key == androidx.compose.ui.input.key.Key.DirectionDown
             if (!up && !down) return@onPreviewKeyEvent false
-            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) steps.trySend(if (down) step else -step)
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) { app.hearth.home.Sounds.silent(); steps.trySend(if (down) step else -step) }
             true
         },
         page = true,
@@ -435,6 +436,7 @@ private fun TextDialog(vm: AppViewModel, title: String, initial: String, secret:
     val p = LocalPal.current
     val fr = rememberAutoFocus()
     var text by remember { mutableStateOf(initial) }
+    androidx.compose.runtime.DisposableEffect(Unit) { app.hearth.home.Sounds.typing = true; onDispose { app.hearth.home.Sounds.typing = false } }
     DTitle(title)
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(FireSpec.ROW_RADIUS)).background(p.text.copy(alpha = 0.08f)).border(2.dp, p.accent, RoundedCornerShape(FireSpec.ROW_RADIUS)).padding(horizontal = 16.dp, vertical = 12.dp)) {
         BasicTextField(
@@ -613,7 +615,7 @@ private fun CreateFolderDialog(vm: AppViewModel) {
             vm.dialog = null
             vm.createHearthFolders(choices[sel].second)
                 .onSuccess { n -> vm.say(if (n > 0) "Created $n folders. Copy your games in, then rescan." else "The folders already exist") }
-                .onFailure { vm.say(it.message ?: "Could not create the folders") }
+                .onFailure { vm.fail(it.message ?: "Could not create the folders") }
         }, primary = true)
     }
 }
@@ -729,7 +731,7 @@ private fun SliderDialog(vm: AppViewModel, d: Dlg.Slider) {
             val left = e.key == androidx.compose.ui.input.key.Key.DirectionLeft
             val right = e.key == androidx.compose.ui.input.key.Key.DirectionRight
             if (!left && !right) return@onPreviewKeyEvent false
-            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) v = (v + if (right) 1 else -1).coerceIn(d.min, d.max)
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) { val to = (v + if (right) 1 else -1).coerceIn(d.min, d.max); app.hearth.home.Sounds.step(to != v); v = to }
             true
         },
         RoundedCornerShape(50), contentAlignment = Alignment.CenterStart,
@@ -915,9 +917,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.CoverDialog(vm: AppVi
     androidx.compose.runtime.LaunchedEffect(artKind, current) { if (current != null && current !in had[artKind].orEmpty()) had[artKind] = had[artKind].orEmpty() + current }
 
     DTitle("Pictures for " + g.title)
-    Segmented(listOf("Cover", "Wide capsule", "Background", "Logo"), kind, { kind = it }, focus = fr, lit = listOf("cover", "wide", "hero", "logo").map { fileOfKind(it) != null })
+    Segmented(listOf("Cover", "Wide capsule", "Background", "Logo"), kind, { if (it != kind) app.hearth.home.Sounds.play(FireSound.Tab); kind = it }, focus = fr, lit = listOf("cover", "wide", "hero", "logo").map { fileOfKind(it) != null })
     Spacer(Modifier.height(6.dp))
-    Segmented(scrapers.map { it.name }, tab, { tab = it })
+    Segmented(scrapers.map { it.name }, tab, { if (it != tab) app.hearth.home.Sounds.play(FireSound.Tab); tab = it })
     Spacer(Modifier.height(4.dp))
     val r = results[key]
     val all = r?.getOrNull().orEmpty()

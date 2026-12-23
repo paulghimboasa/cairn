@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireSound
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
@@ -192,8 +193,8 @@ fun TourOverlay(vm: AppViewModel, cardMod: Modifier) {
         InputBus.events.collect { pad ->
             when (pad) {
                 Pad.START -> vm.endTour()
-                Pad.R1 -> demoSel = (demoSel + 1) % DEMO_SYSTEMS.size
-                Pad.L1 -> demoSel = (demoSel + DEMO_SYSTEMS.size - 1) % DEMO_SYSTEMS.size
+                Pad.R1 -> { app.hearth.home.Sounds.play(FireSound.Tab); demoSel = (demoSel + 1) % DEMO_SYSTEMS.size }
+                Pad.L1 -> { app.hearth.home.Sounds.play(FireSound.Tab); demoSel = (demoSel + DEMO_SYSTEMS.size - 1) % DEMO_SYSTEMS.size }
                 else -> {}
             }
         }

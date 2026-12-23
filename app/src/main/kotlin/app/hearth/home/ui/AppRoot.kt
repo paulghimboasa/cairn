@@ -109,7 +109,7 @@ fun AppRoot(vm: AppViewModel) {
             if (vm.suiteQuestion && vm.dialog == null) vm.dialog = app.hearth.home.Dlg.TwoFolders
         }
     }
-    LaunchedEffect(vm.suiteMissing, vm.splash) { if (vm.suiteMissing && !vm.splash) vm.say("Hearth folder not found. Nothing was deleted", 5000) }
+    LaunchedEffect(vm.suiteMissing, vm.splash) { if (vm.suiteMissing && !vm.splash) vm.fail("Hearth folder not found. Nothing was deleted", 5000) }
     // one-time tips: no artwork yet (after the covers had time to arrive), no emulator for a platform
     val tipIdle = vm.dialog == null && vm.busy == null && vm.launching == null && !vm.tourPending && !vm.setupSplash && !vm.splash
     LaunchedEffect(tipIdle, vm.emuChecked, vm.current, d.settings.tourDone, d.settings.tipArtDone, d.settings.tipEmuDone, vm.libraryEmpty()) {
@@ -130,8 +130,7 @@ fun AppRoot(vm: AppViewModel) {
             val widthPx = with(base) { maxWidth.toPx() }
             val ctxSnd = androidx.compose.ui.platform.LocalContext.current
             androidx.compose.runtime.LaunchedEffect(Unit) { Sounds.init(ctxSnd.applicationContext) }
-            Sounds.enabled = d.settings.uiSounds
-            Sounds.style = d.settings.uiSoundStyle.coerceIn(0, 2)
+            app.hearth.home.ui.firelight.FireSounds.enabled = d.settings.uiSounds
             // One layout unit is a fixed share of the SHORT side (about 1/420), so text and buttons keep the same
             // physical size in portrait and landscape. The result stays close to the device's own density.
             // The numbers live in ScaleSpec, which Cauldron shares.

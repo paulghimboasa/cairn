@@ -782,6 +782,36 @@ class FirelightShotsTest {
         rule.mainClock.autoAdvance = true
     })
 
+    /** One press, one sound: what it does decides which, and the focus that jumps along is silent. */
+    @Test fun onePressOneSound() = real("real_sounds", artLibrary(), then = { vm, settle ->
+        val heard = mutableListOf<app.hearth.home.ui.firelight.FireSound>()
+        fun sounds(what: String, vararg want: app.hearth.home.ui.firelight.FireSound, act: () -> Unit) {
+            Thread.sleep(600); settle(100); heard.clear()
+            act(); settle(100); Thread.sleep(60); settle(500)
+            org.junit.Assert.assertEquals(what, want.toList(), heard.toList())
+        }
+        fun ui(act: () -> Unit) = rule.runOnUiThread { act() }
+        val f = app.hearth.home.ui.firelight.FireSound.entries.associateBy { it.name }
+        Sounds.heard = { heard += it }
+        try {
+            sounds("a move", f["Move"]!!) { press(down) }
+            sounds("the Start menu", f["Open"]!!) { InputBus.events.tryEmit(Pad.START) }
+            sounds("B closes it", f["Close"]!!) { ui { vm.back() } }
+            ui { vm.openSettingsPage(0) }
+            sounds("R1 in Settings", f["Tab"]!!) { InputBus.events.tryEmit(Pad.R1) }
+            sounds("B to the cards", f["Back"]!!) { ui { vm.back() } }
+            ui { vm.openSettingsPage(3) }
+            sounds("a slider's window", f["Open"]!!) { ui { vm.dialog = Dlg.Slider("Test", 0, 1, 0, "") { } } }
+            sounds("a step", f["Move"]!!) { press(right) }
+            sounds("its end", f["Edge"]!!) { press(right) }
+            sounds("away again", f["Close"]!!) { ui { vm.back() } }
+            sounds("something failed", f["Error"]!!) { ui { vm.fail("No") } }
+            sounds("the quick menu", f["Open"]!!) { ui { vm.set { it.copy(qam = true) }; vm.toggleQam() } }
+            sounds("and away", f["Close"]!!) { ui { vm.toggleQam() } }
+            ui { vm.toast = null; vm.goHome() }; settle(900)
+        } finally { Sounds.heard = null }
+    })
+
     /** The controller has the buttons itself: it never stops on their hints. */
     @Test fun hintsAreForFingers() = real("real_hints", artLibrary(), then = { _, settle ->
         repeat(2) { press(down); settle(200) }

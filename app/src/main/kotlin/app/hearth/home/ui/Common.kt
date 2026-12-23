@@ -1,5 +1,6 @@
 package app.hearth.home.ui
 
+import app.hearth.home.ui.firelight.FireSound
 import app.hearth.home.ui.firelight.hearth.LocalItemFocused
 import app.hearth.home.ui.firelight.fireLightOutline
 import app.hearth.home.ui.firelight.fireInk
@@ -57,7 +58,7 @@ fun rememberAutoFocus(key: Any? = Unit): FocusRequester {
 fun PadEffect(vm: AppViewModel, onPad: (Pad) -> Unit) {
     val handler by rememberUpdatedState(onPad)
     LaunchedEffect(Unit) {
-        InputBus.events.collect { if (vm.dialog == null && vm.busy == null && vm.launching == null && !vm.qamUp) handler(it) }
+        InputBus.events.collect { if (vm.dialog == null && vm.busy == null && vm.launching == null && !vm.qamUp) app.hearth.home.Sounds.tap(null) { handler(it) } }
     }
 }
 
