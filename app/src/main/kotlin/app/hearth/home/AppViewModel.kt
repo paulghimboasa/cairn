@@ -24,6 +24,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import java.io.File
@@ -101,6 +103,7 @@ data class AppInfo(val label: String, val pkg: String)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val store = Store(app)
     val data = store.state
+    val pictureLog = PictureLog(File(app.filesDir, "pictures.log"))
 
     var stack by mutableStateOf<List<Screen>>(listOf(Screen.Platforms))
     private var dialogState by mutableStateOf<Dlg?>(null)
@@ -310,12 +313,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // Waits until this view model is complete: it is built on the main thread, so the main thread is free again only then. Without
             // this, refreshApps could set a value further down in this class before it exists, and Hearth crashed at start.
             withContext(Dispatchers.Main) { }
+            if (store.trouble.isNotBlank()) pictureLog.add("note:", "library", "Hearth", store.trouble)
+            // before anything else: pictures whose entry got lost are linked again
+            val lost = checkPictures()
             ensureSuite()
             runCatching { Backup.maybeWeekly(store, suiteDir()) }
             refreshApps()
             if (hasStorageAccess() && (data.value.systems.isNotEmpty() || data.value.settings.romRoot.isNotBlank())) scanAll(silent = true)
-            // an artwork search that was cut off by closing the app carries on
-            withContext(Dispatchers.Main) { data.value.settings.let { if (it.artPending && it.autoCover && it.firstRunDone) startMissingArt(null) } }
+            // an artwork search that was cut off by closing the app carries on; without one, only the pictures that are gone are fetched
+            withContext(Dispatchers.Main) { data.value.settings.let { if (it.autoCover && it.firstRunDone) { if (it.artPending) startMissingArt(null) else if (lost.isNotEmpty()) startMissingArt(null, lost) } } }
             if (s.autoUpdate) {
                 runCatching { Updater.check(data.value.settings) }.getOrNull()?.let { if (it.newer) update = it }
             }
@@ -1022,8 +1028,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (it.command.isNotBlank()) append("    ").append(it.command).append('\n')
             }
         }
+        val pics = pictureLog.last(80).let { if (it.isEmpty()) "" else "\nPictures\n" + it.joinToString("\n") + "\n" }
         val cm = ctx.getSystemService(ClipboardManager::class.java)
-        cm.setPrimaryClip(ClipData.newPlainText("Hearth launch log", text))
+        cm.setPrimaryClip(ClipData.newPlainText("Hearth launch log", text + pics))
         say("Launch log copied")
     }
 
@@ -1180,7 +1187,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- artwork ----------
 
-    fun coverOf(g: GameEntry): File? = data.value.meta[g.id]?.cover?.let { File(it) }?.takeIf { it.exists() }
+    fun coverOf(g: GameEntry): File? = data.value.meta[g.id]?.cover?.let { File(it) }?.takeIf { it.length() > 0 }
 
     fun currentScraper(): Scraper = Scrapers.all[data.value.settings.scraper.coerceIn(0, Scrapers.all.size - 1)]
 
@@ -1212,22 +1219,91 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private data class Saved(val source: String?, val error: String?, val answered: Boolean)
 
-    /** Tries each scraper of the chain until one gives a cover that downloads. An error counts as "try the next one". */
-    private suspend fun findAndSave(g: GameEntry): Saved {
+    /** Tries each scraper of the chain until one gives a cover that downloads. An error counts as "try the next one". One search per game at a time. */
+    private suspend fun findAndSave(g: GameEntry): Saved = lockOf(g.id + "/cover").withLock {
         var err: String? = null
         var answered = false
+        val before = data.value.meta[g.id]?.cover
         for (s in chain()) {
             val r = fetchCovers(g, s)
+            // nothing for this platform is no failure: with no other source there is simply no cover
+            if (r.exceptionOrNull() is NotForThis) continue
             if (r.isFailure) { err = s.name + ": " + (r.exceptionOrNull()?.message ?: "failed"); continue }
             answered = true
             for (c in r.getOrNull().orEmpty().take(3)) {
-                val dest = newArtFile(g, "cover")
-                val ok = withContext(Dispatchers.IO) { runCatching { Net.download(c.url, dest) }.isSuccess }
-                if (ok) { replaceCover(g, dest, c.url); return Saved(s.name, null, true) }
-                dest.delete()
+                val dest = download(g, "cover", c.url) ?: continue
+                // chosen or removed by the player while this was looking: theirs counts
+                if (data.value.meta[g.id]?.cover != before) { dest.delete(); return@withLock Saved(null, null, true) }
+                putArt(g, "cover", dest.path, c.url, "search, " + s.name)
+                return@withLock Saved(s.name, null, true)
             }
         }
-        return Saved(null, err, answered)
+        Saved(null, err, answered || err == null)
+    }
+
+    private val locks = HashMap<String, Mutex>()
+    private fun lockOf(key: String) = locks.getOrPut(key) { Mutex() }
+
+    /** Downloads a picture to a new file that is whole and safely on the disk, or gives null. */
+    private suspend fun download(g: GameEntry, kind: String, url: String): File? {
+        val dest = newArtFile(g, kind)
+        val r = withContext(Dispatchers.IO) { runCatching { Pictures.receive(dest) { Net.download(url, it) } } }
+        r.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it; pictureLog.add("not saved:", kind, g.title, Pictures.why(it)); return null }
+        return dest
+    }
+
+    /** Notes the file at [path] as the picture of [kind] on what is known now. The old file goes only after that is saved. */
+    private fun putArt(g: GameEntry, kind: String, path: String, url: String?, why: String, picked: Boolean = false) {
+        val old = Pictures.of(data.value.meta[g.id], kind)
+        editMeta(g.id) { m ->
+            var n = Pictures.put(m, kind, path)
+            if (picked) n = n.copy(userPicked = true, artTried = n.artTried || kind != "cover")
+            if (old != null && old != path && !artWindow) n = n.copy(artFrom = n.artFrom - File(old).name)
+            n.from(path, url)
+        }
+        if (old != path) { dropArt(old); pictureLog.add(if (old == null) "saved" else "replaced", kind, g.title, why) }
+    }
+
+    private val oldFiles = LinkedHashSet<String>()
+    private var oldFilesJob: kotlinx.coroutines.Job? = null
+    /** Deletes a file nobody needs any more, but only once what is known is safely on the disk and names it no longer. */
+    private fun deleteLater(path: String) {
+        oldFiles += path
+        if (oldFilesJob?.isActive == true) return
+        oldFilesJob = viewModelScope.launch {
+            while (oldFiles.isNotEmpty()) {
+                delay(500)
+                val batch = oldFiles.toList()
+                oldFiles.clear()
+                withContext(Dispatchers.IO) {
+                    if (!store.saveNow()) return@withContext // not saved: better one file too many
+                    val d = data.value
+                    val used = d.meta.values.flatMapTo(HashSet()) { listOfNotNull(it.cover, it.hero, it.logo, it.wide) }
+                    d.settings.bgImage?.let { used += it }
+                    batch.forEach { if (it !in used) File(it).delete() }
+                }
+            }
+        }
+    }
+
+    /** Compares what is noted with the files: links pictures again whose entry got lost. Returns the games that miss one whose file is really gone. */
+    private suspend fun checkPictures(): Set<String> {
+        val d = data.value
+        val r = withContext(Dispatchers.IO) { Pictures.check(d, coversDir) }
+        val titles by lazy { d.games.values.flatten().associate { it.id to (d.meta[it.id]?.titleOverride ?: it.title) } }
+        r.links.filter { l -> Pictures.of(data.value.meta[l.game], l.kind) == l.from }.forEach { l ->
+            editMeta(l.game) { m -> if (Pictures.of(m, l.kind) == l.from) Pictures.put(m, l.kind, l.to) else m }
+            pictureLog.add("linked again", l.kind, titles[l.game] ?: l.game, if (l.from == null) "the entry was lost, the file was there" else "the entry named a file that is gone")
+        }
+        val lost = LinkedHashSet<String>()
+        for ((id, kind) in r.lost) {
+            val g = titles[id]?.let { d.games.values.flatten().find { g -> g.id == id } } ?: continue
+            // an app's icon is not searched for, it is drawn again
+            if (kind == "cover" && isAppIcon(g)) { withContext(Dispatchers.IO) { saveAppIcon(g) }; continue }
+            pictureLog.add("lost", kind, titles[id] ?: id, if (File(Pictures.of(d.meta[id], kind).orEmpty()).name in r.broken) "the file was empty" else "the file is gone")
+            lost += id
+        }
+        return lost
     }
 
     /** Only for the picture tests, which have no network: the pictures a source offers. */
@@ -1243,12 +1319,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         artWindow = false
         val m = data.value.meta[id]
         val used = setOfNotNull(m?.cover, m?.hero, m?.logo, m?.wide)
-        (artOld - used).forEach { File(it).delete() }
+        (artOld - used).forEach { deleteLater(it) }
         artOld.clear()
         val names = used.map { File(it).name }.toSet()
         if (m != null && m.artFrom.keys.any { it !in names }) editMeta(id) { it.copy(artFrom = it.artFrom.filterKeys { n -> n in names }) }
     }
-    private fun dropArt(path: String?) { if (path == null) return; if (artWindow) artOld += path else File(path).delete() }
+    private fun dropArt(path: String?) { if (path == null) return; if (artWindow) artOld += path else deleteLater(path) }
 
     /** A short code of a picture's address, without the login some sources put into it. */
     fun artCode(url: String): String = java.security.MessageDigest.getInstance("SHA-1")
@@ -1263,30 +1339,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val mine = kind to url
         savingArt = mine
         viewModelScope.launch {
-            val dest = newArtFile(g, kind)
-            val ok = withContext(Dispatchers.IO) { runCatching { Net.download(url, dest) }.isSuccess }
-            if (savingArt !== mine) { dest.delete(); return@launch }
+            val dest = download(g, kind, url)
+            if (savingArt !== mine) { dest?.delete(); return@launch }
             savingArt = null
-            if (!ok) { dest.delete(); fail("Could not download the picture"); return@launch }
+            if (dest == null) { fail("Could not download the picture"); return@launch }
             useArt(g, kind, dest.path, url)
         }
     }
 
     /** Makes the file at [path] the picture of [kind]. */
     fun useArt(g: GameEntry, kind: String, path: String, url: String? = null) {
-        val old = artPath(data.value.meta[g.id], kind)
-        if (old != path) dropArt(old)
-        editMeta(g.id) { (if (kind == "cover") it.copy(cover = path, userPicked = true) else it.withArt(kind, path, true)).from(path, url) }
+        putArt(g, kind, path, url, "chosen by the player", picked = true)
     }
 
     fun setCoverFromUri(g: GameEntry, uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
             val dest = newArtFile(g, "cover")
-            val ok = runCatching {
-                ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
-            }.isSuccess
+            val ok = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { Pictures.receive(dest, it) } }.isSuccess
             withContext(Dispatchers.Main) {
-                if (ok) useArt(g, "cover", dest.path) else { dest.delete(); fail("Could not read that image") }
+                if (ok) useArt(g, "cover", dest.path) else fail("Could not read that image")
             }
         }
     }
@@ -1297,21 +1368,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A new file name every time, so the pictures on screen reload when a cover is replaced. */
     private fun newArtFile(g: GameEntry, kind: String) = File(coversDir, g.id + "-" + kind + "-" + System.currentTimeMillis() + ".img")
 
-    /** Makes [dest] the cover of the game and deletes the old file. */
-    private fun replaceCover(g: GameEntry, dest: File, url: String? = null) {
-        val old = data.value.meta[g.id]?.cover
-        editMeta(g.id) { it.copy(cover = dest.path, artFrom = if (old == null) it.artFrom else it.artFrom - File(old).name).from(dest.path, url) }
-        if (old != null && old != dest.path) File(old).delete()
-    }
+    fun clearCover(g: GameEntry) = clearArt(g, "cover")
 
-    fun clearCover(g: GameEntry) {
-        dropArt(coverOf(g)?.path)
-        editMeta(g.id) { it.copy(cover = null) }
-    }
+    private fun removed(g: GameEntry, kind: String) = kind in data.value.meta[g.id]?.artRemoved.orEmpty()
+    /** Set when a game got no answer from any source: then the search is not finished. */
+    private var unanswered = false
 
     /** Covers for every game of a platform that has none: the preferred scraper first, then the others one by one. Returns how many were found. */
-    private suspend fun coversPass(systemId: String, quiet: Boolean, force: Boolean = false): Int {
-        val list = data.value.games[systemId].orEmpty().filter { force || coverOf(it) == null || isAppIcon(it) }.map { named(it) }
+    private suspend fun coversPass(systemId: String, quiet: Boolean, force: Boolean = false, auto: Boolean = false): Int {
+        // by itself Hearth does not bring back a cover the player removed
+        val list = data.value.games[systemId].orEmpty().filter { force || (coverOf(it) == null && !(auto && removed(it, "cover"))) || isAppIcon(it) }.map { named(it) }
         if (list.isEmpty()) { if (!quiet) say("Every game already has a cover"); return 0 }
         var done = 0
         var bad = 0
@@ -1324,7 +1390,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 busy = "Artwork " + name + " " + (n + 1) + " of " + list.size
                 val r = findAndSave(g)
                 if (r.source != null) { done++; counts[r.source] = (counts[r.source] ?: 0) + 1; bad = 0 }
-                else if (!r.answered) { bad++; lastErr = r.error; if (bad >= 4) break }
+                else if (!r.answered) { bad++; unanswered = true; lastErr = r.error; if (bad >= 4) break }
                 else bad = 0
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1500,12 +1566,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var covers = 0
             var details = 0
             var noKey = false
+            unanswered = false
             try {
                 while (keyArtRunning) delay(500)
                 while (scrapeQueue.isNotEmpty()) {
                     val id = scrapeQueue.removeFirst()
                     if (systemCfg(id) == null) continue
-                    covers += coversPass(id, true)
+                    covers += coversPass(id, true, auto = true)
                     if (data.value.settings.gameStyle == 1) artPass(id, true, false)
                     val n = if (data.value.settings.autoDetails) detailsPass(id, true) else 0
                     if (n < 0) noKey = true else details += n
@@ -1515,6 +1582,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             }
             say("Artwork done: " + counted(covers, "cover") + if (details > 0) ", details for " + counted(details, "game") else if (noKey) ". Add a key in Settings, Artwork for game details" else "")
+            // no source answered for some of them: tried again once there is a connection
+            if (unanswered && !data.value.settings.artPending) startMissingArt(null)
         }
         scrapeJob = job
         fetchJob = job
@@ -1563,32 +1632,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Fetches every missing cover and background on all platforms, after any scan or artwork download that is running.
-     * During the first setup it only takes a note: [finishFirstRun] starts it.
+     * Fetches every missing cover and background on all platforms, after any scan or artwork download that is running. With [only] just what these games
+     * lost. During the first setup it only takes a note: [finishFirstRun] starts it. By itself (no [message]) it waits for a connection first.
+     * When no source answers it tries again a little later, and at the next start.
      */
-    private fun startMissingArt(message: String?) {
-        set { it.copy(artPending = true) }
+    private fun startMissingArt(message: String?, only: Set<String>? = null) {
+        if (only == null) set { it.copy(artPending = true) }
         if (!data.value.settings.firstRunDone) { if (message != null) say("$message. Artwork follows after the setup"); return }
         keyArtJob?.cancel()
         keyArtJob = viewModelScope.launch {
+            val me = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
             if (message != null) say(message)
-            while (keyArtRunning || busy != null || scrapeJob?.isActive == true || fetchJob?.isActive == true) delay(500)
-            missingArtPass(message)
+            var tries = 0
+            while (true) {
+                if (message == null || tries > 0) while (!Net.online(ctx)) delay(10_000)
+                while (keyArtRunning || busy != null || scrapeJob?.isActive == true || fetchJob?.let { it !== me && it.isActive } == true) delay(500)
+                if (missingArtPass(message.takeIf { tries == 0 }, only)) break
+                if (++tries > 4) break
+                delay(60_000L * tries)
+            }
         }
     }
 
-    private suspend fun missingArtPass(message: String?) {
-        fun needsCover(g: GameEntry) = coverOf(g) == null || isAppIcon(g)
-        fun needsArt(g: GameEntry) = canFetchArt() && artMissing(data.value.meta[g.id])
-        val list = data.value.systems.flatMap { data.value.games[it.id].orEmpty() }.filter { needsCover(it) || needsArt(it) }
+    /** Returns true when it is finished: every game got an answer from a source, also when that was "nothing". */
+    private suspend fun missingArtPass(message: String?, only: Set<String>?): Boolean {
+        val lost = checkPictures()
+        fun needsCover(g: GameEntry) = (coverOf(g) == null && !removed(g, "cover") && (only == null || data.value.meta[g.id]?.cover != null)) || (only == null && isAppIcon(g))
+        fun needsArt(g: GameEntry) = canFetchArt() && if (only == null) artMissing(data.value.meta[g.id]) else artGone(data.value.meta[g.id])
+        val list = data.value.systems.flatMap { data.value.games[it.id].orEmpty() }.filter { only == null || it.id in only || it.id in lost }.filter { needsCover(it) || needsArt(it) }
         if (list.isEmpty()) {
-            set { it.copy(artPending = false) }
+            if (only == null) set { it.copy(artPending = false) }
             if (message != null) say("$message. No artwork is missing")
-            return
+            return true
         }
         var covers = 0
         var arts = 0
         var bad = 0
+        var open = false
         var lastErr: String? = null
         keyArtRunning = true
         // a fetch started by hand cancels this one, as it does with every other fetch
@@ -1597,13 +1677,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             for ((n, g) in list.withIndex()) {
                 busy = "Artwork " + (n + 1) + " of " + list.size
+                var answered = true
                 if (needsCover(g)) {
                     val r = findAndSave(named(g))
                     if (r.source != null) covers++
-                    if (r.answered) bad = 0 else { bad++; lastErr = r.error }
-                    if (bad >= 4) break
+                    if (!r.answered) { answered = false; lastErr = r.error ?: lastErr } else if (r.source == null) forget(g, "cover")
                 }
-                if (needsArt(g) && fetchArt(g, onlyMissing = true)) arts++
+                if (needsArt(g)) {
+                    val r = lookUpArt(g, onlyMissing = true)
+                    if (r.found) arts++
+                    if (!r.answered) answered = false
+                }
+                if (answered) bad = 0 else { bad++; open = true }
+                if (bad >= 4) break
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             say("Stopped. Found " + counted(covers, "cover"))
@@ -1613,10 +1699,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             stoppable = false
             keyArtRunning = false
         }
-        // without an answer from any source (offline, say) the rest is tried again at the next start
-        if (bad >= 4) { fail("Stopped, every source failed: " + (lastErr ?: "no answer")); return }
-        set { it.copy(artPending = false) }
-        say("Found " + counted(covers, "cover") + " and " + counted(arts, "background picture"))
+        if (bad >= 4 && message != null) fail("Stopped, every source failed: " + (lastErr ?: "no answer"))
+        else if (only == null || covers + arts > 0) say("Found " + counted(covers, "cover") + " and " + counted(arts, "background picture"))
+        // without an answer (offline, say) the rest is tried again
+        if (open) return false
+        if (only == null) set { it.copy(artPending = false) }
+        return true
+    }
+
+    /** The file is gone and every source said it has none: the entry goes too, or it would be looked for at every start. */
+    private fun forget(g: GameEntry, kind: String) {
+        val p = Pictures.of(data.value.meta[g.id], kind) ?: return
+        if (Pictures.there(p)) return
+        editMeta(g.id) { if (Pictures.of(it, kind) == p) Pictures.put(it, kind, null) else it }
+        pictureLog.add("gone", kind, g.title, "no source has one")
     }
 
     // ---------- hero, logo and landscape art ----------
@@ -1624,19 +1720,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** SteamGridDB first (it has all three), then the rest of the chain. Only sources that can be tried. */
     private fun artChain(): List<Scraper> {
         val first = Scrapers.SteamGridDb
-        return (if (usable(first)) listOf(first) else emptyList()) + chain().filter { it !== first }
+        return ((if (usable(first)) listOf(first) else emptyList()) + chain().filter { it !== first }).filter { it.hasArt }
     }
 
     fun canFetchArt(): Boolean = artChain().isNotEmpty()
 
-    private suspend fun findArt(g: GameEntry): GameArt {
+    /** [answered]: a source could be asked. [sure]: all of them could, so what is not here does not exist. */
+    private class FoundArt(val art: GameArt, val answered: Boolean, val sure: Boolean)
+
+    private suspend fun findArt(g: GameEntry, want: List<String>): FoundArt {
         var got = GameArt(null, null, null)
+        var answered = false
+        var sure = true
         for (s in artChain()) {
-            if (got.hero != null && got.logo != null && got.wide != null) break
+            if (want.all { got.of(it) != null }) break
             val r = withContext(Dispatchers.IO) { runCatching { s.art(g, systemCfg(g.systemId)?.catalogId ?: g.systemId, keyFor(s)) } }
-            r.getOrNull()?.let { got = got.or(it) }
+            val a = r.getOrNull()
+            if (a == null) { sure = false; continue }
+            got = got.or(a)
+            answered = answered || a.sure || !a.isEmpty()
+            sure = sure && a.sure
         }
-        return got
+        return FoundArt(got, answered, sure)
     }
 
     /** [kind] is "wide", "hero" or "logo". */
@@ -1644,23 +1749,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { s.artCandidates(named(g), systemCfg(g.systemId)?.catalogId ?: g.systemId, keyFor(s), kind) }
     }
     private fun artOf(m: GameMeta?, kind: String): String? = when (kind) { "wide" -> m?.wide; "logo" -> m?.logo; else -> m?.hero }
-    private fun GameMeta.withArt(kind: String, path: String?, picked: Boolean): GameMeta {
-        val c = when (kind) { "wide" -> copy(wide = path); "logo" -> copy(logo = path); else -> copy(hero = path) }
-        return if (picked) c.copy(artTried = true, userPicked = true) else c
-    }
     fun setArtFromUri(g: GameEntry, uri: Uri, kind: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val dest = newArtFile(g, kind)
-            val ok = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } } }.isSuccess
+            val ok = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { Pictures.receive(dest, it) } }.isSuccess
             withContext(Dispatchers.Main) {
-                if (!ok) { dest.delete(); fail("Could not read that image"); return@withContext }
+                if (!ok) { fail("Could not read that image"); return@withContext }
                 useArt(g, kind, dest.path)
             }
         }
     }
+    /** The player removes a picture: Hearth does not bring it back by itself. */
     fun clearArt(g: GameEntry, kind: String) {
-        dropArt(artOf(data.value.meta[g.id], kind))
-        editMeta(g.id) { it.withArt(kind, null, false) }
+        val old = Pictures.of(data.value.meta[g.id], kind)
+        editMeta(g.id) { Pictures.put(it, kind, null).let { m -> m.copy(artRemoved = m.artRemoved + kind) } }
+        dropArt(old)
+        if (old != null) pictureLog.add("removed", kind, g.title, "by the player")
     }
 
     // ---------- emulator install ----------
@@ -1697,51 +1801,50 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Downloads [url] to a new file. Returns its path, or [old] when there is nothing new or the download fails. The old file goes only when the new one is saved. */
-    private suspend fun saveArt(url: String?, g: GameEntry, kind: String, old: String?): String? {
-        if (url == null) return old
-        val dest = newArtFile(g, kind)
-        val ok = withContext(Dispatchers.IO) { runCatching { Net.download(url, dest) }.isSuccess }
-        if (!ok) { dest.delete(); return old }
-        if (old != null && old != dest.path) File(old).delete()
-        return dest.path
-    }
+    private class ArtResult(val found: Boolean, val answered: Boolean)
 
     /** Looks up hero, logo and landscape art of one game and stores what it finds. Returns true when something was found. */
-    suspend fun fetchArt(g0: GameEntry, onlyMissing: Boolean = false): Boolean {
+    suspend fun fetchArt(g: GameEntry, onlyMissing: Boolean = false): Boolean = lookUpArt(g, onlyMissing).found
+
+    /** One search per game at a time. It changes only the kinds it found something for. */
+    private suspend fun lookUpArt(g0: GameEntry, onlyMissing: Boolean): ArtResult = lockOf(g0.id).withLock {
         val g = named(g0)
-        val m = data.value.meta[g.id]
-        // a picture that is there stays, also one the player chose
-        fun stays(path: String?) = onlyMissing && path != null && File(path).exists()
-        val art = findArt(g).let { GameArt(it.hero.takeIf { !stays(m?.hero) }, it.logo.takeIf { !stays(m?.logo) }, it.wide.takeIf { !stays(m?.wide) }) }
-        val hero = saveArt(art.hero, g, "hero", m?.hero)
-        val logo = saveArt(art.logo, g, "logo", m?.logo)
-        val wide = saveArt(art.wide, g, "wide", m?.wide)
-        editMeta(g.id) {
-            // only what is new gets a new code; a download that failed leaves the old picture and its code
-            var n = it.copy(hero = hero, logo = logo, wide = wide, artTried = true)
-            if (hero != m?.hero) n = n.from(hero, art.hero)
-            if (logo != m?.logo) n = n.from(logo, art.logo)
-            if (wide != m?.wide) n = n.from(wide, art.wide)
-            n
+        val before = data.value.meta[g.id]
+        // a picture that is there stays, also one the player chose, and one that was removed does not come back by itself
+        val want = Pictures.KINDS.filter { it != "cover" }.filter { k -> !onlyMissing || (!removed(g, k) && !Pictures.there(Pictures.of(before, k))) }
+        if (want.isEmpty()) return@withLock ArtResult(false, true)
+        val r = findArt(g, want)
+        var found = false
+        var failed = false
+        for (k in want) {
+            val url = r.art.of(k)
+            if (url == null) { if (r.sure && r.answered) forget(g, k); continue }
+            val dest = download(g, k, url)
+            if (dest == null) { failed = true; continue }
+            // chosen or removed by the player while this was looking: theirs counts
+            if (Pictures.of(data.value.meta[g.id], k) != Pictures.of(before, k) || (onlyMissing && removed(g, k))) { dest.delete(); continue }
+            putArt(g, k, dest.path, url, "search")
+            found = true
         }
-        return !art.isEmpty()
+        if (r.answered && !failed) editMeta(g.id) { it.copy(artTried = true) }
+        ArtResult(found, r.answered)
     }
 
-    /** No background yet, or a picture whose file is gone: a restored backup knows where the pictures were, but does not bring them. */
-    private fun artMissing(m: GameMeta?): Boolean = m?.hero == null || listOfNotNull(m.hero, m.logo, m.wide).any { !File(it).exists() }
+    /** A picture that is noted, but its file is gone: a restored backup knows where the pictures were, but does not bring them. */
+    private fun artGone(m: GameMeta?): Boolean = m != null && listOfNotNull(m.hero, m.logo, m.wide).any { !Pictures.there(it) }
+    /** No background yet, or a picture whose file is gone. */
+    private fun artMissing(m: GameMeta?): Boolean = (m?.hero == null && "hero" !in m?.artRemoved.orEmpty()) || artGone(m)
 
     private val artBusy = HashSet<String>()
     private val artLooked = HashSet<String>()
 
-    /** Showcase and the game page call this for the game on screen: it looks once, in the background. */
+    /** Showcase and the game page call this for the game on screen: it looks once, in the background. Without an answer it looks again the next time. */
     fun ensureArt(g: GameEntry) {
         val m = data.value.meta[g.id]
         // looks once per game and session whenever there is no background yet, however the game got its other pictures
-        if (g.id in artBusy || g.id in artLooked || !artMissing(m) || !canFetchArt()) return
-        artLooked.add(g.id)
+        if (g.id in artBusy || g.id in artLooked || !artMissing(m) || !canFetchArt() || !Net.online(ctx)) return
         artBusy.add(g.id)
-        viewModelScope.launch { try { fetchArt(g, onlyMissing = true) } finally { artBusy.remove(g.id) } }
+        viewModelScope.launch { try { if (lookUpArt(g, onlyMissing = true).answered) artLooked.add(g.id) } finally { artBusy.remove(g.id) } }
     }
 
     private suspend fun artPass(systemId: String, quiet: Boolean, force: Boolean): Int {
@@ -1924,19 +2027,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setBackground(uri: Uri?) {
         if (uri == null) {
-            data.value.settings.bgImage?.let { File(it).delete() }
+            val old = data.value.settings.bgImage
             set { it.copy(bgImage = null) }
+            old?.let { deleteLater(it) }
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
             val dest = File(ctx.filesDir, "background-" + System.currentTimeMillis() + ".img")
-            val ok = runCatching {
-                ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
-            }.isSuccess
+            val ok = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { Pictures.receive(dest, it) } }.isSuccess
             withContext(Dispatchers.Main) {
                 if (ok) {
-                    data.value.settings.bgImage?.let { File(it).delete() }
+                    val old = data.value.settings.bgImage
                     set { it.copy(bgImage = dest.path) }
+                    old?.let { deleteLater(it) }
                 } else fail("Could not read that image")
             }
         }
@@ -1981,6 +2084,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             append(s.name).append(": ").append(e?.name ?: "none").append(if (e != null && isInstalled(e)) " (installed)" else " (missing)")
                 .append(", ").append(counted(data.value.games[s.id].orEmpty().size, "game")).append("\n")
         }
+        val games = data.value.games.values.flatten()
+        fun count(kind: String) = games.count { Pictures.there(Pictures.of(data.value.meta[it.id], kind)) }
+        append("Pictures: ").append(count("cover")).append(" covers, ").append(count("hero")).append(" backgrounds, ").append(count("logo")).append(" logos, ").append(count("wide")).append(" wide, of ").append(counted(games.size, "game")).append('\n')
+        val gone = games.sumOf { g -> Pictures.KINDS.count { k -> Pictures.of(data.value.meta[g.id], k).let { it != null && !Pictures.there(it) } } }
+        append("Pictures noted but gone: ").append(gone).append('\n')
+        pictureLog.last(8).let { if (it.isNotEmpty()) append("Last changes:\n").append(it.joinToString("\n")).append('\n') }
     }
 
     fun isHome(): Boolean {

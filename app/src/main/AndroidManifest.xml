@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Missing artwork is fetched only when there is a connection. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Reads ROM folders by real path, which most emulators need. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />

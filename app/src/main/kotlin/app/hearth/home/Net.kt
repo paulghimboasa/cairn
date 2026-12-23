@@ -7,6 +7,16 @@ import java.net.URL
 import java.security.MessageDigest
 
 object Net {
+    /** Only for the tests, which have no network: what an address answers. */
+    var testAnswer: ((String) -> ByteArray)? = null
+    var testOnline: Boolean? = null
+
+    /** The device has a network with internet. Not whether a source can be reached. */
+    fun online(ctx: android.content.Context): Boolean = testOnline ?: runCatching {
+        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }.getOrDefault(true)
+
     private fun open(url: String, headers: Map<String, String>): HttpURLConnection {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15000
@@ -17,6 +27,7 @@ object Net {
     }
 
     fun get(url: String, headers: Map<String, String> = emptyMap()): String {
+        testAnswer?.let { return String(it(url)) }
         val c = open(url, headers)
         try {
             if (c.responseCode !in 200..299) throw IOException("HTTP " + c.responseCode)
@@ -40,14 +51,13 @@ object Net {
         }
     }
 
-    /** True when the address answers a HEAD request with success. */
+    /** True when the address answers a HEAD request with success. Throws when there is no answer at all: that does not say it isn't there. */
     fun exists(url: String): Boolean {
+        testAnswer?.let { a -> return try { a(url); true } catch (e: IOException) { if (e.message == "HTTP 404") false else throw e } }
         val c = open(url, emptyMap())
         return try {
             c.requestMethod = "HEAD"
             c.responseCode in 200..299
-        } catch (e: IOException) {
-            false
         } finally {
             c.disconnect()
         }
@@ -55,6 +65,7 @@ object Net {
 
     /** Downloads to [dest] and returns the SHA-256 of what was written. */
     fun download(url: String, dest: File, headers: Map<String, String> = emptyMap()): String {
+        testAnswer?.let { dest.parentFile?.mkdirs(); dest.writeBytes(it(url)); return "" }
         val c = open(url, headers)
         try {
             if (c.responseCode !in 200..299) throw IOException("HTTP " + c.responseCode)

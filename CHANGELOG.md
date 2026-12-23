@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0-rc2
+**Firelight:** pictures that stay, and new menu sounds. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
+
+Pictures
+- Covers, backgrounds, logos and wide pictures no longer get lost, also when the device switches off while Hearth is saving. The old picture goes only when the new one is safely saved.
+- At every start Hearth checks its pictures. One it lost track of is linked again without the internet; one that is really gone is fetched again by itself once there is a connection (with "Pick covers automatically" on).
+- No answer from a source no longer counts as "nothing found": Hearth tries again later.
+- A picture you removed stays removed until you pick a new one or fetch the artwork again yourself.
+- Hearth keeps a copy of its library and uses it when the file is damaged.
+- "Copy launch log" and "Diagnostics" say what happened to your pictures, without web addresses.
+
+Sounds
+- New menu sounds: small, dark snaps, pops and ticks. A new favorite has its own sound.
+- They follow the media volume, so the volume keys change them. "Sound volume" in Settings, Look and sound sets how loud they are next to your games.
+- A sounds like going forward, also on "Save". B, "Cancel" and removing something sound like going back.
+
 ## 0.3.0-rc1
 **Firelight:** Hearth has a new look, a new sound, and one folder for all its apps. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
 

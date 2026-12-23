@@ -97,6 +97,8 @@ data class GameMeta(
     val wide: String? = null,
     /** True once Hearth looked for hero, logo and landscape art, so it does not ask again and again. Resync clears it. */
     val artTried: Boolean = false,
+    /** Kinds of pictures the player removed ("cover", "hero", "logo", "wide"). Hearth does not bring them back by itself. */
+    val artRemoved: Set<String> = emptySet(),
     /** Where a picture came from: its file name to a short code of its web address, so the window of pictures can mark it. Never the address itself, it can hold a login. */
     val artFrom: Map<String, String> = emptyMap(),
     /** A picture the player chose or uploaded. Replacing artwork leaves these alone unless asked. */

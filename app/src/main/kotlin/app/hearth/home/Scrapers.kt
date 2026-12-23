@@ -20,14 +20,21 @@ data class CoverCandidate(val url: String, val thumb: String, val source: String
 data class GameInfo(val released: String?, val genre: String?, val developer: String?, val publisher: String?, val summary: String?)
 
 /** Wide pictures of a game: a background (hero), a logo and a landscape card. Any can be missing. */
-data class GameArt(val hero: String?, val logo: String?, val wide: String?) {
+/** [sure]: false when the source could not be asked for all of them, so one that is missing here may still exist. */
+data class GameArt(val hero: String?, val logo: String?, val wide: String?, val sure: Boolean = true) {
     fun isEmpty() = hero == null && logo == null && wide == null
     /** Keeps what this one has and fills the gaps from [o]. */
     fun or(o: GameArt) = GameArt(hero ?: o.hero, logo ?: o.logo, wide ?: o.wide)
+    fun of(kind: String) = when (kind) { "wide" -> wide; "logo" -> logo; else -> hero }
 }
+
+/** The source has nothing for this platform at all. That is an answer, not a failure. */
+class NotForThis(message: String) : IOException(message)
 
 interface Scraper {
     val name: String
+    /** It can give backgrounds, logos or wide capsules. */
+    val hasArt: Boolean get() = false
     fun needsKey(): Boolean
     /** Returns covers, most popular first. Throws [IOException] when offline or when the key is rejected. */
     fun search(title: String, ratio: String, key: String): List<CoverCandidate>
@@ -52,6 +59,7 @@ object Scrapers {
 
     object SteamGridDb : Scraper {
         override val name = "SteamGridDB"
+        override val hasArt = true
         override fun needsKey() = true
 
         /** Tries the key with a small search. False when it is refused. Throws [IOException] when SteamGridDB cannot be reached. */
@@ -115,12 +123,14 @@ object Scrapers {
             val h = mapOf("Authorization" to "Bearer $key")
             val found = parse(Net.get("https://www.steamgriddb.com/api/v2/search/autocomplete/" + enc(g.title), h)).jsonObject
             val id = found["data"]?.jsonArray?.firstOrNull()?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull ?: return GameArt(null, null, null)
-            fun list(path: String): JsonArray? = runCatching { parse(Net.get("https://www.steamgriddb.com/api/v2/$path", h)).jsonObject["data"]?.jsonArray }.getOrNull()
+            var sure = true
+            fun list(path: String): JsonArray? = runCatching { parse(Net.get("https://www.steamgriddb.com/api/v2/$path", h)).jsonObject["data"]?.jsonArray }
+                .onFailure { if (it.message != "HTTP 404") sure = false }.getOrNull()
             return GameArt(
                 hero = best(list("heroes/game/$id?types=static")),
                 logo = best(list("logos/game/$id?types=static")),
                 wide = best(list("grids/game/$id?dimensions=460x215,920x430&types=static")),
-            )
+            ).copy(sure = sure)
         }
     }
 
@@ -130,6 +140,7 @@ object Scrapers {
      */
     object ScreenScraper : Scraper {
         override val name = "ScreenScraper"
+        override val hasArt = true
         override fun needsKey() = true
 
         private val ids = mapOf(
@@ -177,7 +188,7 @@ object Scrapers {
             val dev = p.getOrElse(0) { "" }
             val devPass = p.getOrElse(1) { "" }
             if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them in Settings, Artwork")
-            val sid = ids[systemId] ?: throw IOException("ScreenScraper has no id for this platform in Hearth")
+            val sid = ids[systemId] ?: throw NotForThis("ScreenScraper has no id for this platform in Hearth")
             val user = p.getOrElse(2) { "" }
             val pass = p.getOrElse(3) { "" }
             val rom = java.io.File(g.path).name.ifBlank { g.title }
@@ -217,6 +228,7 @@ object Scrapers {
     /** IGDB (Twitch). The key string is "clientId:clientSecret" of a free Twitch developer application. */
     object Igdb : Scraper {
         override val name = "IGDB"
+        override val hasArt = true
         override fun needsKey() = true
 
         private var token: String? = null
@@ -302,7 +314,7 @@ object Scrapers {
             throw IOException("Libretro needs the platform, so it works through the cover picker of a game")
 
         override fun searchFor(g: GameEntry, systemId: String?, ratio: String, key: String): List<CoverCandidate> {
-            val folder = folders[systemId] ?: throw IOException("Libretro has no cover set for this platform")
+            val folder = folders[systemId] ?: throw NotForThis("Libretro has no cover set for this platform")
             val stem = java.io.File(g.path).nameWithoutExtension
             // the server swaps these characters for an underscore
             fun clean(s: String) = s.replace(Regex("[&*/:`<>?\\\\|]"), "_")
