@@ -286,7 +286,7 @@ private fun ViewsPage(vm: AppViewModel) {
         item {
             DropRow(vm, "Game screen style", "Classic shows lists, grids and cards. Showcase shows a large background picture and a row of covers. Showcase looks best with a SteamGridDB key", listOf("Classic", "Showcase"), s.gameStyle.coerceIn(0, 1)) { i -> vm.set { x -> x.copy(gameStyle = i) } }
         }
-        if (s.gameStyle == 1) item { ToggleRow("Open game page first", "A on a game opens its page. Turn off to start the game directly. Hold A for the game menu. Classic always starts the game", s.gamePageFirst) { v -> vm.set { x -> x.copy(gamePageFirst = v) } } }
+        if (s.gameStyle == 1) item { ToggleRow("Open game page first", "Held sideways, A on a game opens its page. Turn off to start the game directly. Held upright everything is on one screen and A starts the game. Hold A for the game menu", s.gamePageFirst) { v -> vm.set { x -> x.copy(gamePageFirst = v) } } }
         item { ChoiceRow("Platforms", null, view, if (s.platformGrid) 1 else 0) { i -> vm.set { x -> x.copy(platformGrid = i == 1) } } }
         item {
             ChoiceRow("Games", "The button in the bottom bar switches between them", listOf("List", "Grid", "Cards"), if (s.gameCards) 2 else if (s.gameGrid) 1 else 0) { i ->

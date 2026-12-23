@@ -1,5 +1,8 @@
 package app.hearth.home.ui
 
+import androidx.compose.foundation.combinedClickable
+import app.hearth.home.ui.firelight.FireLogoSpec
+import app.hearth.home.ui.firelight.FireGameWords
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.text.style.TextOverflow
@@ -110,6 +113,17 @@ internal fun Backdrop(hero: File?, blur: Int, /** The game page: the picture in 
 
 // ======================= game page =======================
 
+/** "Played 2 h ago · 3 times · Cauldron" */
+private fun playedLine(vm: AppViewModel, g: GameEntry, m: app.hearth.home.GameMeta?): String {
+    val last = m?.lastPlayed?.takeIf { it > 0 }?.let { agoText(it) }
+    val times = m?.plays ?: 0
+    return listOfNotNull(
+        if (last != null) "Played $last" else "Not played yet", if (times > 1) "$times times" else null,
+        vm.emulatorFor(g)?.name ?: (if (g.systemId == "android") "Android app" else "No emulator"),
+        if (g.discs > 1) g.discs.toString() + " discs" else null,
+    ).joinToString("  ·  ")
+}
+
 /** The page of one game: hero art, logo, Play, details. A opens it from every list. */
 @Composable
 fun GamePageScreen(vm: AppViewModel, id: String) {
@@ -140,10 +154,6 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
         }
     }
 
-    val info = listOfNotNull(
-        vm.emulatorFor(g)?.name ?: (if (g.systemId == "android") "Android app" else "No emulator"),
-        if (g.discs > 1) g.discs.toString() + " discs" else null,
-    ).joinToString("  ·  ")
     val meta = listOfNotNull(
         m?.released?.let { "Release date" to it }, m?.genre?.let { "Genre" to it },
         m?.developer?.let { "Developer" to it }, m?.publisher?.let { "Publisher" to it },
@@ -162,8 +172,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
             headerCenter = { SubLabel(sys?.name ?: "", size = 15, maxLines = 1) }, status = !upright(), hasTrailing = false,
         ) {
             val fav = m?.favorite == true
-            val times = m?.plays ?: 0
-            val played = listOfNotNull(if (last != null) "Played " + last else "Not played yet", if (times > 1) "$times times" else null, info).joinToString("  ·  ")
+            val played = playedLine(vm, g, m)
             @Composable
             fun Title() {
                 if (logo != null) {
@@ -335,7 +344,7 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
 
     val showFav = g != null && d.meta[g.id]?.favorite == true
     val hints = buildList {
-        add("A" to (if (d.settings.gamePageFirst) "Open" else "Play")); add("X" to "Options")
+        add("A" to (if (d.settings.gamePageFirst && !upright()) "Open" else "Play")); add("X" to "Options")
         if (g != null) add("Y" to (if (showFav) "~Favorite" else "Favorite"))
         add("B" to "Systems"); add("Start" to "Menu")
     }
@@ -372,22 +381,6 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
             }
         }
     }
-}
-
-private fun regionOfPath(path: String): String? {
-    if (path.startsWith("manual:")) return null
-    val name = File(path).nameWithoutExtension
-    val known = listOf("USA", "Europe", "Japan", "World", "Korea", "China", "Australia", "Brazil", "France", "Germany", "Spain", "Italy", "Asia", "Canada")
-    return Regex("\\(([^)]*)\\)").findAll(name).flatMap { it.groupValues[1].split(',').map { x -> x.trim() } }.firstOrNull { it in known }
-}
-
-private fun fileLine(path: String): String? {
-    if (path.startsWith("manual:")) return null
-    val f = File(path)
-    if (!f.isFile) return null
-    val mb = f.length() / (1024.0 * 1024.0)
-    val size = if (mb >= 1024) String.format("%.1f GB", mb / 1024) else if (mb >= 10) String.format("%.0f MB", mb) else String.format("%.1f MB", mb)
-    return f.extension.uppercase() + " · " + size
 }
 
 @Composable
@@ -505,7 +498,10 @@ private fun ShowcaseLandscape(
     }
 }
 
-/** Portrait: a carousel of covers. The focused one is large in the middle, the next ones peek out dimmed. */
+/**
+ * Portrait: a carousel of covers and the game's page in one. The focused cover is large in the middle, the next ones peek out dimmed, and
+ * below it stands all there is about the game (the kit's FireGameWords). So A, or a tap on the cover in the middle, starts it.
+ */
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ShowcasePortrait(
@@ -528,21 +524,19 @@ private fun ShowcasePortrait(
             try { if (kotlin.math.abs(pager.currentPage - at) > 2) pager.scrollToPage(at) else pager.animateScrollToPage(at) } finally { jumping = false }
         }
     }
-    val meta = listOfNotNull(
-        vm.emulatorFor(g)?.name, regionOfPath(g.path), if (g.discs > 1) g.discs.toString() + " discs" else null, fileLine(g.path)?.takeIf { !isPcGame(vm, g) },
-    )
+    val facts = listOfNotNull(m?.released, m?.genre, m?.developer).filter { it.isNotBlank() }.joinToString("  ·  ")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxW = this.maxWidth
         // On a phone the cover takes the room there is and Play sits at the bottom, near the thumb. The room for the words is a fixed amount,
         // so the cover keeps its size from game to game. A short screen keeps the smaller cover and scrolls.
         val tall = this.maxHeight >= 560.dp
-        val coverH = if (tall) minOf(this.maxHeight - 320.dp, boxW * 0.72f / ratioValue(ratio)) else (this.maxHeight * 0.40f).coerceIn(190.dp, 340.dp)
+        val coverH = if (tall) minOf(this.maxHeight - FireLogoSpec.WORDS - 126.dp, boxW * FireLogoSpec.SHOWCASE_COVER / ratioValue(ratio)) else (this.maxHeight * 0.40f).coerceIn(190.dp, 340.dp)
         val coverW = coverH * ratioValue(ratio)
         Column((if (tall) Modifier.fillMaxSize() else Modifier.fillMaxSize().verticalScroll(rememberScrollState())).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (tall) Spacer(Modifier.weight(1f))
             FocusBox(
-                { vm.openGame(g) },
+                { vm.play(g) },
                 Modifier.fillMaxWidth().focusRequester(fr).onPreviewKeyEvent { e ->
                     val left = e.key == Key.DirectionLeft
                     val right = e.key == Key.DirectionRight
@@ -567,34 +561,25 @@ private fun ShowcasePortrait(
                     val off = ((pager.currentPage - page) + pager.currentPageOffsetFraction).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
                     Box(
                         (if (page == at) Modifier.tourTarget(vm, "game") else Modifier).graphicsLayer { val sc = 1f - 0.14f * off; scaleX = sc; scaleY = sc; alpha = 1f - 0.45f * off }
-                            .clickable {
-                                // a cover at the side only comes to the middle; the one resting in the middle opens its game
-                                if (page != at) onAt(page)
-                                else if (pager.currentPage == page && !pager.isScrollInProgress) vm.openGame(x)
+                            // a cover at the side only comes to the middle; the one resting in the middle starts its game, and held it opens the game's menu
+                            .combinedClickable(onLongClick = { if (page == at) vm.dialog = Dlg.GameMenu(x) else onAt(page) }) {
+                                if (page != at) { app.hearth.home.Sounds.step(true); onAt(page) }
+                                else if (pager.currentPage == page && !pager.isScrollInProgress) vm.play(x)
                             },
                     ) {
-                        CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(coverH), radius = 14.dp)
+                        CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(coverH), radius = FireSpec.TILE_RADIUS)
                         if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(8.dp))
                     }
                 }
             }
             if (tall) Spacer(Modifier.weight(1f))
-            // dots for the games around the focused one
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                val from = (at - 3).coerceAtLeast(0)
-                val to = (at + 3).coerceAtMost(games.lastIndex)
-                for (i in from..to) FireEmberDot(i == at, p.fire, size = if (i == at) 8.dp else 6.dp)
-            }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Label(g.title, size = 22, weight = FontWeight.SemiBold, maxLines = 2)
-                SubLabel((at + 1).toString() + " / " + games.size, Modifier.padding(top = 2.dp), 13, 1)
-                if (meta.isNotEmpty()) {
-                    FlowRowChips(meta)
-                }
-                val summary = m?.summary
-                if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = 10.dp), 15, LocalPal.current.text.copy(alpha = 0.88f), maxLines = 3)
+            FireGameWords(
+                g.title, at, games.size, playedLine(vm, g, m), facts, m?.summary, p.fire, Modifier.padding(horizontal = 28.dp),
+                lit = (m?.lastPlayed ?: 0L) > 0,
+            )
+            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 10.dp)) {
                 Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HButton({ vm.play(g) }, Modifier.weight(1f), label = "Play", kind = BtnKind.Page, size = 50.dp)
+                    HButton({ vm.play(g) }, Modifier.weight(1f), icon = FireIcons.play, iconFilled = true, label = "Play", kind = BtnKind.Page, size = 50.dp)
                     HButton({ vm.toggleFavorite(g) }, icon = Icons.star, iconFilled = fav, iconColor = if (fav) favColor() else null, size = 50.dp)
                     HButton({ vm.dialog = Dlg.GameMenu(g) }, icon = Icons.more, size = 50.dp)
                 }
@@ -602,15 +587,6 @@ private fun ShowcasePortrait(
         }
     }
 }
-
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun FlowRowChips(items: List<String>) {
-    androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        items.forEach { Pill(it) }
-    }
-}
-
 
 /**
  * A real blur at the picture's own size: the picture is shrunk a little, blurred with three box passes (close to a Gaussian)

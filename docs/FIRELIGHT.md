@@ -49,7 +49,7 @@ decides where focus goes. Each app passes `focused` and puts its own focus handl
 | `FireCards.kt` | `FireCard`, `FireSettingsHome` (the first page of Settings), `FireSettingsBottomRow`. |
 | `FireQuick.kt` | `FireQuickPanel`, its movement (`FireQuickSlide`, `FireQuickMotion`, `fireQuickPlace`, `fireQuickPull`, `FireQuickGrip`), `FireQuickTabs`, `FireSliderCard`, `FireToggleTile`, `FireQuickRow`, `FireSwitch`, `FireStepper`, `FireBarTrack`. |
 | `FireField.kt` | `FireField` (search, address, find), `FireKeyGrid`, `FireSearchScreen`. |
-| `FireGamePage.kt` | `FireGamePage`, held upright `FireGameUpright`, `FireSidewaysVeil` over the picture held sideways, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
+| `FireGamePage.kt` | `FireGamePage`, held upright `FireGameUpright`, `FireGameWords` under the covers of Showcase held upright, `FireSidewaysVeil` over the picture held sideways, `FireLogoBox` with `FireLogoSpec`, `FireBigCover`, `FireFact`. |
 | `FireStarting.kt` | `FireStarting`: the Starting screen of the handover. |
 | `FireSounds.kt` | Not a drawing part: the sounds of all four apps, `FireSound`, `FireSounds.play`, the splash sounds. See "Sounds". |
 | `HearthFolder.kt` | Not a drawing part: the names of the one Hearth folder and the format of `suite.json`. See "The Hearth folder". |
@@ -190,8 +190,8 @@ Hearth moved first. What it found that holds for every app:
   folder" once it exists); **no game logo right above its own cover** (show the name as text; the logo stays on the
   game page and the pause menu).
 - **Taps on touch:** held sideways, one tap on a game selects and opens it. In Showcase held upright a tap on a cover at
-  the side only brings it to the middle; a tap on the cover resting in the middle opens its game. The controller path is
-  untouched. Cauldron's library stays as it is (Paul's decision): there the first tap selects a game and the second
+  the side only brings it to the middle; a tap on the cover resting in the middle starts its game, as A does there, and
+  holding it opens the game's menu. In Cauldron's Showcase the same. Cauldron's library stays as it is (Paul's decision): there the first tap selects a game and the second
   starts it, so a wrong tap never starts a game.
 - **After a dialog** the focus goes straight back to the item that opened it, without stopping on the first item. The
   dialog has to let go of the focus before it is given back (Hearth: `dialogLetsGo`). The same goes for a screen that
@@ -309,8 +309,15 @@ settings.
   their logo already, so the logo only appears when there is no cover, and without a logo the name. Only on a screen too
   short for the cover and all of the text the cover gets smaller, for every game alike. Near the thumb Play as wide as it
   gets, the star and the menu, at the same height as in Showcase, so they stay in place when the page opens.
-- **Showcase and card view held upright:** the cover takes the room there is and keeps its size from game to game; Play,
-  the star and the menu are at the bottom, near the thumb (Hearth: `ShowcasePortrait`, `GameCards`).
+- **Showcase held upright is the game's page too** (Hearth: `ShowcasePortrait`): below the covers stands all there is about
+  the one in the middle (`FireGameWords`): the dots with its number, the name, the line when it was last played, release
+  date, genre and developer in one line, and up to three lines of the summary. The cover in the middle is 70 % of the
+  screen's width, with the corners of the tiles. Swiping from game to game moves neither the cover nor the name, whatever
+  a game has: the words always have the same room. So there is no page to open: A, or a tap on the cover in the middle,
+  starts the game. Play, the star and the menu are at the bottom, near the thumb. The game page held upright stays for
+  the ways in from another screen (the search, Continue). Held sideways Showcase and the game page stay two screens.
+- **Card view held upright:** the cover takes the room there is and keeps its size from game to game; Play, the star and
+  the menu are at the bottom, near the thumb (Hearth: `GameCards`).
 - **Game logos** sit in a fixed box, bottom-left (held upright, without a cover, in the middle, at most 420 × 130), trimmed of their margins: 520 × 120 on the game page (as wide as the
   Play row), 420 × 56 in the pause menu. A logo narrower than about 2.5 times its height shows the serif title in the
   pause menu instead. The box keeps its height with or without a logo, so nothing below it moves.

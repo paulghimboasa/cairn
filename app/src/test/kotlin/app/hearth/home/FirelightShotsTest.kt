@@ -617,17 +617,21 @@ abstract class FirelightShotsTest {
     @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realHomeArt43() = real("real_home_art_43", artLibrary())
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneHome() = real("real_phone_home", artLibrary { it.copy(controllerMode = 2) })
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcase() = real("real_phone_showcase", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }, open = snes)
-    // a finger: a cover at the side only comes to the middle, the one in the middle opens its game's page
+    // a finger: a cover at the side only comes to the middle, the one in the middle starts its game
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcaseSide() {
         var v: AppViewModel? = null
         real("real_phone_showcase_side", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }, taps = listOf(0.97f to 0.35f)) { vm -> v = vm; snes(vm) }
         org.junit.Assert.assertTrue("a tap at the side must not open a game: " + v!!.current, v!!.current is Screen.Games)
         org.junit.Assert.assertNotEquals("the cover at the side comes to the middle", "snes-2", v!!.focusMemory["snes"])
     }
+    /** From a game with everything to one with nothing: the cover and the name stay where they are. */
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcasePlain() = real("real_phone_showcase_plain", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }.let { d -> d.copy(meta = d.meta + ("snes-2" to GameMeta(cover = d.meta["snes-2"]!!.cover, hero = d.meta["snes-2"]!!.hero))) }, open = snes)
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcaseLongName() = real("real_phone_showcase_long", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }.let { d -> d.copy(meta = d.meta + ("snes-2" to d.meta["snes-2"]!!.copy(titleOverride = "The Legend of the Lantern Keepers and the Long Winter Road", summary = "A boy, his bat and three friends set out to stop a star that fell on a quiet town. On the way they meet strange people, stranger animals and a very old machine that remembers all of them."))) }, open = snes)
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcaseOpen() {
-        var v: AppViewModel? = null
-        real("real_phone_showcase_open", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }, taps = listOf(0.97f to 0.35f, 0.5f to 0.35f)) { vm -> v = vm; snes(vm) }
-        org.junit.Assert.assertTrue("a tap in the middle opens the game: " + v!!.current, v!!.current is Screen.Game)
+        val heard = mutableListOf<app.hearth.home.ui.firelight.FireSound>()
+        Sounds.heard = { heard += it }
+        try { real("real_phone_showcase_open", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }, taps = listOf(0.97f to 0.35f, 0.5f to 0.35f), open = snes) } finally { Sounds.heard = null }
+        org.junit.Assert.assertTrue("a tap in the middle starts the game: $heard", app.hearth.home.ui.firelight.FireSound.Launch in heard)
     }
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneGamePage() = real("real_phone_game_page", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }.withLogo()) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneGamePageLight() = real("real_phone_game_page_light", artLibrary { it.copy(controllerMode = 2, gameStyle = 1, theme = ThemeMode.LIGHT) }) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }

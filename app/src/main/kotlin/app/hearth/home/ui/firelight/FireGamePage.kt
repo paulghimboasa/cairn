@@ -49,6 +49,10 @@ object FireLogoSpec {
     val UPRIGHT_W = 420.dp
     val UPRIGHT_H = 130.dp
     const val UPRIGHT_SHARE = 0.76f
+    /** The height of the words under the cover of Showcase held upright ([FireGameWords]). */
+    val WORDS = 180.dp
+    /** The cover in the middle of Showcase held upright, by the width of the screen. */
+    const val SHOWCASE_COVER = 0.7f
     /** The cover of a game page held upright, by the width of the screen. */
     const val UPRIGHT_COVER = 0.625f
     /** The room kept free for the text below that cover: name, status, four facts, three lines. */
@@ -176,6 +180,47 @@ fun FireSidewaysVeil(pal: FirePal, wide: Boolean, modifier: Modifier = Modifier)
         withTransform({ scale(w / r, 1f, corner) }) {
             drawRect(Brush.radialGradient(0f to veil(k + 0.06f), (if (wide) 0.62f else 0.5f) to veil(k - 0.08f), 1f to veil(0f), center = corner, radius = r), size = size)
         }
+    }
+}
+
+/**
+ * The words under the cover in the middle of Showcase held upright, which is the game's page there too: the dots with the
+ * game's number, the name, when it was last played ([status]), its facts in [line], up to three lines of the [summary],
+ * all centred. It is always [FireLogoSpec.WORDS] high, whatever a game has, so neither the cover above it nor the name
+ * moves from game to game. A name of two lines takes its room from the summary.
+ */
+@Composable
+fun FireGameWords(
+    title: String,
+    /** The place of the game in its list, from 0, and how many there are. */
+    at: Int,
+    count: Int,
+    status: String,
+    line: String?,
+    summary: String?,
+    pal: FirePal,
+    modifier: Modifier = Modifier,
+    /** The ember of the status line: lit when the game was played. */
+    lit: Boolean = true,
+) {
+    Column(modifier.fillMaxWidth().height(FireLogoSpec.WORDS), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.height(20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            for (i in (at - 3).coerceAtLeast(0)..(at + 3).coerceAtMost(count - 1)) FireEmberDot(i == at, pal, size = if (i == at) 8.dp else 6.dp)
+            BasicText("${at + 1} / $count", Modifier.padding(start = 8.dp), style = fireText(FireType.SMALL, pal.sub), maxLines = 1)
+        }
+        BasicText(
+            title, Modifier.padding(top = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            style = fireTitle(26.sp, pal.text).copy(lineHeight = 30.sp, textAlign = TextAlign.Center),
+        )
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FireEmberDot(lit, pal)
+            BasicText(status, style = fireText(FireType.SMALL, pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (!line.isNullOrBlank()) BasicText(line, Modifier.padding(top = 8.dp), style = fireText(14.sp, pal.text, FontWeight.Medium).copy(textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!summary.isNullOrBlank()) BasicText(
+            summary, Modifier.padding(top = 8.dp).weight(1f, fill = false), maxLines = 3, overflow = TextOverflow.Ellipsis,
+            style = fireText(14.5f.sp, pal.text.copy(alpha = 0.88f), FontWeight.Normal).copy(lineHeight = 20.5f.sp, textAlign = TextAlign.Center),
+        )
     }
 }
 
