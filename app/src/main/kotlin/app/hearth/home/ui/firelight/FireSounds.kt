@@ -11,13 +11,15 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.tanh
 
 // Firelight kit: the sounds. Not a drawing part. Same file in all four apps and checked like the kit, see FireSpec.kt;
 // the rules are in docs/FIRELIGHT.md, "Sounds". The listening page is the artifact "Firelight sounds":
 // https://claude.ai/artifact/TrjTxRMD94F94g3YR1mUu2 (opens for its owner).
 //
 // The menu sounds are small, dark snaps, pops and ticks, in the spirit of a console's menu: the ones you hear all the time
-// are barely there, and only starting something and power off ring out. Up for forward (A), down for back (B). Each app's
+// are the shortest, and starting something and power off are A's and B's sound with one short note behind them. All of them
+// are equally loud (see [FireLoud]). Up for forward (A), down for back (B). Each app's
 // splash, Cauldron's handover and Ember's keys keep their own voice: a soft, dark marimba in D major. Everything shares one
 // small, close room. They are made here in code when the app starts, so no app ships audio files, and they play through the
 // media volume (USAGE_GAME), so the volume keys change them, as on a console; many handhelds have no separate volume for
@@ -33,7 +35,7 @@ import kotlin.math.sin
 enum class FireSound(val file: String) {
     /** Focus moves, in lists, grids, menus and sliders: the smallest tick. */
     Move("move"),
-    /** Focus can't go further: a soft, low double bump. */
+    /** Focus can't go further: a soft double bump, just high enough for small speakers. */
     Edge("edge"),
     /** L1/R1, switching tabs, pages or systems: two quick ticks, the second higher. */
     Tab("tab"),
@@ -55,9 +57,9 @@ enum class FireSound(val file: String) {
     Notify("notify"),
     /** Plays the same as [Notify]. */
     Error("error"),
-    /** A game or app starts: two pops rising into a warm chord that rings out. Also Hearth's part of the handover. */
+    /** A game or app starts: A's pop with one short note behind it. Also Hearth's part of the handover. */
     Launch("launch"),
-    /** Power off or reboot: two pops falling into a low chord that fades. */
+    /** Power off or reboot: B's pop with one short, low note behind it. */
     Power("power"),
     /** Ember: a key typed. */
     Key("key"),
@@ -88,6 +90,16 @@ enum class FireSound(val file: String) {
  */
 private class FireNote(val at: Int, val hz: Double, val ms: Int, val gain: Double, val decay: Double, val rise: Double = 1.0)
 
+/**
+ * Every sound is equally loud to the ear on a handheld's small speakers, not equally high: a tiny tick needs a much higher peak
+ * than a note that rings. The number behind each sound is its peak before [soften], measured so that all of them come out the
+ * same. A new or changed sound has to be measured again.
+ */
+private object FireLoud {
+    /** Peaks above 0.55 are rounded off instead of cut, so a short sound can be strong without crackling. Never above 0.95. */
+    fun soften(v: Double): Double { val a = abs(v); return if (a <= 0.55) v else (0.55 + 0.4 * tanh((a - 0.55) / 0.4)) * (if (v < 0) -1 else 1) }
+}
+
 /** The notes and loudness of the marimba sounds: the splashes, Cauldron's handover and Ember's keys. */
 private object FireScore {
     const val D3 = 146.83; const val A3 = 220.0; const val B3 = 246.94; const val D4 = 293.66; const val E4 = 329.63
@@ -107,15 +119,15 @@ private object FireScore {
     }
 
     fun of(s: FireSound): Pair<List<FireNote>, Double> = when (s) {
-        FireSound.Key -> listOf(n(0, A4, 80, 1.0, 22.0)) to 0.11
-        FireSound.KeyDelete -> listOf(n(0, Fs4, 70, 1.0, 24.0)) to 0.10
-        FireSound.KeySpace -> listOf(n(0, D4, 110, 1.0, 18.0)) to 0.12
-        FireSound.KeyEnter -> listOf(n(0, A4, 90, 1.0, 18.0), n(45, D5, 160, 1.0, 14.0)) to 0.15
+        FireSound.Key -> listOf(n(0, A4, 80, 1.0, 22.0)) to 0.67
+        FireSound.KeyDelete -> listOf(n(0, Fs4, 70, 1.0, 24.0)) to 1.10
+        FireSound.KeySpace -> listOf(n(0, D4, 110, 1.0, 18.0)) to 1.60
+        FireSound.KeyEnter -> listOf(n(0, A4, 90, 1.0, 18.0), n(45, D5, 160, 1.0, 14.0)) to 0.50
         FireSound.SplashHearth -> (
             listOf(A3, B3, D4, E4, Fs4).mapIndexed { k, f -> n(pc((4 + 7 * k) * 0.8 + 1), f, 170, 0.55 + 0.08 * k, 12.0) } +
                 listOf(D3 to 0.9, A3 to 0.8, D4 to 0.7, Fs4 to 0.45).map { (f, g) -> n(pc(29.0), f, 2600, g * 0.9, 1.6) } +
                 n(pc(29.0) + 180, A4, 2400, 0.35 * 0.9, 1.7)
-            ) to 0.36
+            ) to 1.66
         FireSound.SplashWildfire -> (
             listOf(11.0 to (D4 to A4), 19.0 to (A3 to E4), 27.0 to (A4 to E5)).flatMap { (p, fifth) ->
                 listOf(n(pc(p), fifth.first, 260, 0.6, 9.0), n(pc(p), fifth.second, 260, 0.6, 9.0))
@@ -128,9 +140,9 @@ private object FireScore {
                 listOf(D4, Fs4, A4, D5).mapIndexed { i, f -> bubble(1600 + i * 55, f, 240, 0.6, 11.0, 1.12) } +
                 listOf(D4 to 0.8, A4 to 0.6, Fs5 to 0.35).map { (f, g) -> n(1830, f, 1600, g * 0.75, 2.4) } +
                 listOf(bubble(3490, Fs5, 120, 0.22, 20.0), bubble(4290, D5, 120, 0.22, 20.0))
-            ) to 0.34
-        FireSound.OpenCauldron -> listOf(bubble(710, A4, 170, 0.7, 15.0), bubble(860, D5, 220, 0.75, 13.0)) to 0.22
-        FireSound.AnswerCauldron -> listOf(1400 to A4, 1600 to D5, 1800 to B4).map { (t, f) -> bubble(t, f, 160, 1.0, 16.0) } to 0.16
+            ) to 0.62
+        FireSound.OpenCauldron -> listOf(bubble(710, A4, 170, 0.7, 15.0), bubble(860, D5, 220, 0.75, 13.0)) to 0.33
+        FireSound.AnswerCauldron -> listOf(1400 to A4, 1600 to D5, 1800 to B4).map { (t, f) -> bubble(t, f, 160, 1.0, 16.0) } to 0.36
         else -> error("$s is a menu sound, made by FireSnaps")
     }
 }
@@ -141,7 +153,7 @@ private object FireScore {
  */
 object FireSounds {
     /** Raise when a sound changes, so the files made by an older version are made again. */
-    const val VERSION = 3
+    const val VERSION = 4
     private const val RATE = 44100
 
     @Volatile var enabled = true
@@ -235,7 +247,7 @@ object FireSounds {
         }
         var peak = 0.0
         for (v in y) peak = max(peak, abs(v))
-        if (peak > 0) for (i in y.indices) y[i] = y[i] / peak * level
+        if (peak > 0) for (i in y.indices) y[i] = FireLoud.soften(y[i] / peak * level)
         // cut the silent tail, with a short fade
         var end = y.size - 1
         while (end > 0 && abs(y[end]) <= 0.001) end--
@@ -319,30 +331,22 @@ object FireSounds {
  */
 private object FireSnaps {
     private const val R = 44100
-    private const val D3 = 146.83; private const val Fs3 = 185.0; private const val A3 = 220.0; private const val D4 = 293.66
+    private const val D4 = 293.66
     private const val Fs4 = 369.99; private const val A4 = 440.0; private const val D5 = 587.33; private const val Fs5 = 739.99
 
     /** The samples of a menu sound, or null for the marimba sounds. */
     fun render(s: FireSound): FloatArray? = when (s) {
-        FireSound.Move -> finish(dark(tick(500.0, 26), 1500.0), 0.13)
-        FireSound.Edge -> finish(dark(mix(0 to pop(260.0, 180.0, 90, 45.0, 0.012, 0.2), 55 to scaled(pop(220.0, 160.0, 80, 55.0, 0.012, 0.15), 0.45)), 1400.0), 0.17)
+        FireSound.Move -> finish(dark(tick(500.0, 26), 1500.0), 1.12)
+        FireSound.Edge -> finish(dark(mix(0 to pop(520.0, 390.0, 90, 45.0, 0.012, 0.35), 60 to scaled(pop(440.0, 330.0, 85, 50.0, 0.012, 0.35), 0.7)), 1600.0), 1.09)
         FireSound.Select, FireSound.ToggleOn, FireSound.Open ->
-            finish(dark(mix(0 to pop(330.0, 660.0, 110, 32.0), 0 to scaled(tick(900.0, 18), 0.25))), 0.27)
+            finish(dark(mix(0 to pop(330.0, 660.0, 110, 32.0), 0 to scaled(tick(900.0, 18), 0.25))), 0.67)
         FireSound.Back, FireSound.ToggleOff, FireSound.Close ->
-            finish(dark(mix(0 to pop(620.0, 330.0, 110, 32.0), 0 to scaled(tick(700.0, 18), 0.2))), 0.24)
-        FireSound.Tab -> finish(dark(mix(0 to tick(440.0, 30), 45 to scaled(tick(580.0, 34), 0.9)), 1600.0), 0.16)
-        FireSound.Favorite -> finish(dark(mix(0 to pop(400.0, 800.0, 100, 32.0), 70 to scaled(chime(D5, 380, 9.0), 0.45), 140 to scaled(chime(Fs5, 500, 8.0), 0.35))), 0.25)
-        FireSound.Notify, FireSound.Error -> finish(dark(mix(0 to chime(A4, 700, 5.0), 130 to scaled(chime(D5, 900, 4.5), 0.75)), 2000.0), 0.24)
-        FireSound.Launch -> finish(dark(mix(
-            0 to pop(250.0, 500.0, 140, 24.0), 90 to scaled(pop(370.0, 740.0, 140, 24.0), 0.8),
-            190 to scaled(chime(D4, 1700, 2.4), 0.8), 190 to scaled(chime(Fs4, 1700, 2.4), 0.55),
-            190 to scaled(chime(A4, 1700, 2.4), 0.5), 190 to scaled(chime(D5, 1700, 2.6), 0.35),
-        ), 2000.0), 0.36)
-        FireSound.Power -> finish(dark(mix(
-            0 to pop(600.0, 300.0, 160, 22.0), 110 to scaled(pop(400.0, 200.0, 180, 20.0), 0.8),
-            230 to scaled(chime(D4, 1900, 2.1), 0.7), 230 to scaled(chime(A3, 1900, 2.1), 0.6),
-            230 to scaled(chime(Fs3, 1900, 2.1), 0.4), 500 to scaled(chime(D3, 1800, 2.0), 0.5),
-        ), 1700.0), 0.30)
+            finish(dark(mix(0 to pop(620.0, 330.0, 110, 32.0), 0 to scaled(tick(700.0, 18), 0.2))), 0.94)
+        FireSound.Tab -> finish(dark(mix(0 to tick(440.0, 30), 45 to scaled(tick(580.0, 34), 0.9)), 1600.0), 0.79)
+        FireSound.Favorite -> finish(dark(mix(0 to pop(400.0, 800.0, 100, 32.0), 70 to scaled(chime(D5, 380, 9.0), 0.45), 140 to scaled(chime(Fs5, 500, 8.0), 0.35))), 0.42)
+        FireSound.Notify, FireSound.Error -> finish(dark(mix(0 to chime(A4, 700, 5.0), 130 to scaled(chime(D5, 900, 4.5), 0.75)), 2000.0), 0.35)
+        FireSound.Launch -> finish(dark(mix(0 to pop(330.0, 660.0, 110, 32.0), 0 to scaled(tick(900.0, 18), 0.25), 60 to scaled(chime(D5, 420, 9.0), 0.5))), 0.55)
+        FireSound.Power -> finish(dark(mix(0 to pop(620.0, 330.0, 110, 32.0), 0 to scaled(tick(700.0, 18), 0.2), 60 to scaled(chime(D4, 420, 9.0), 0.6))), 0.86)
         else -> null
     }
 
@@ -420,7 +424,7 @@ private object FireSnaps {
         var peak = 0.0
         for (v in z) peak = max(peak, abs(v))
         var last = 0
-        for (i in z.indices) { z[i] = z[i] / peak * level; if (abs(z[i]) > 0.0008) last = i }
+        for (i in z.indices) { z[i] = FireLoud.soften(z[i] / peak * level); if (abs(z[i]) > 0.0008) last = i }
         val n = (last + (0.008 * R).toInt()).coerceAtMost(z.size)
         val out = FloatArray(n) { z[it].toFloat() }
         val k = minOf((0.01 * R).toInt(), n / 4)
