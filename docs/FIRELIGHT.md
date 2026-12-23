@@ -198,7 +198,8 @@ Hearth moved first. What it found that holds for every app:
   focus back.
 - **Swapping a page** (Settings with L1/R1, a card that opens a page): when the row with the focus goes away with its page,
   Android puts the focus on the first thing of the screen, the back arrow, until the new page asks for it. Before the
-  swap, move the focus to an unseen place of its own (Hearth: `parkFocus`), then straight to the new page's first row.
+  swap, move the focus to an unseen place of its own, and for a moment let nothing in the header take it (Hearth:
+  `parkFocus`, `LocalHeaderShut`); then it goes straight to the new page's first row.
 - **A card that changes** (tours, dialogs with steps): its buttons stay and only change their words and what they do. With
   another button for every step, the one with the focus goes away, and for a moment the item the tour marks takes the
   focus: it flashes.

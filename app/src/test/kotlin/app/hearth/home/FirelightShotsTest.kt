@@ -763,13 +763,12 @@ class FirelightShotsTest {
         rule.runOnUiThread { vm.openSettingsPage(0) }; step(900)
         fun swap(what: String, act: () -> Unit) {
             val before = app.hearth.home.ui.LastFocus.current
-            vm.parkTrace.clear()
             rule.runOnUiThread { act() }
             val seen = mutableListOf<Pair<Int, Any?>>()
             val where = mutableListOf<String>()
             repeat(40) { i -> step(16); val f = app.hearth.home.ui.LastFocus.current; if (seen.lastOrNull()?.second !== f) { seen += i to f; where += "$i " + app.hearth.home.ui.LastFocus.bounds } }
             val steps = seen.filter { it.second !== before }
-            org.junit.Assert.assertTrue("$what: straight to one new item: $where ${vm.parkTrace}", steps.size <= 1)
+            org.junit.Assert.assertTrue("$what: straight to one new item: $where", steps.size <= 1)
             org.junit.Assert.assertTrue("$what: not in the header: $where", app.hearth.home.ui.LastFocus.bounds!!.top > 80f)
             org.junit.Assert.assertFalse("$what: the focus is on the page", vm.focusParked)
         }
