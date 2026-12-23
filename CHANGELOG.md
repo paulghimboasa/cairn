@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-rc3
+**Firelight:** all sounds equally loud. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
+
+- All sounds are now equally loud and clearly stronger. "Sound volume" in Settings, Look and sound still turns them up and down.
+- Starting a game and power off have new, short sounds that fit the others.
+- The sound at the end of a list is a little higher, so small speakers can play it.
+
 ## 0.3.0-rc2
 **Firelight:** pictures that stay, and new menu sounds. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
 
