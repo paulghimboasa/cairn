@@ -308,7 +308,8 @@ settings.
   second text colour on Light). The platform's name and the clock with the battery each sit on a `FireArtLabel` beside
   the round buttons. The name has a soft halo in the background's colour (`fireHalos`, drawn twice), a logo the same in
   its own shape (Hearth: `HaloTransformation`). The words stand low: the line when it was last played is beside the hints
-  and ends before them. On a narrow screen (4:3), where the words begin right below the header, pass `tall = true`.
+  and ends before them. The fade begins just above the name wherever that is (`nameTop`): a name of two lines, a high
+  logo or a narrow screen (4:3) takes it up, a low name never pulls it down.
 - **Game page held upright** (`FireGameUpright`): the wide artwork would only show a narrow strip there, blown up until it
   is all pixels, so it is the soft background of Showcase and the start page (`FireBackdrop`, not `clear`, with the
   Background blur setting). In front the cover, 62.5 % of the screen's width and the same size for every game, with or

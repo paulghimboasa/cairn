@@ -1,6 +1,5 @@
 package app.hearth.home.ui.firelight
 
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
@@ -166,22 +165,21 @@ fun FireGamePage(
 /**
  * The veil over the picture of a game page held sideways: one fade from the bottom over the whole width, light enough for
  * the picture to show through, that begins just above the name. It has no visible start or end, and there is nothing at
- * the top: the header's words sit on labels of their own ([FireArtLabel]). [tall] when the words begin right below the
- * header (a narrow screen): the fade then reaches up to there.
+ * the top: the header's words sit on labels of their own ([FireArtLabel]). [nameTop] is where the name begins, as a share
+ * of the screen's height: a name of two lines or a high logo takes the fade up with it, a low one never pulls it down.
  */
 @Composable
-fun FireSidewaysVeil(pal: FirePal, modifier: Modifier = Modifier, tall: Boolean = false) {
-    val most = (if (pal.isDark) 0.72f else 0.76f) + if (tall) 0.08f else 0f
-    val from = if (tall) -0.30f else 0.24f
-    val to = if (tall) 0.30f else 0.72f
-    val stops = remember(pal, tall) {
-        Array(26) { i ->
+fun FireSidewaysVeil(pal: FirePal, modifier: Modifier = Modifier, nameTop: () -> Float = { 0.46f }) {
+    val most = if (pal.isDark) 0.72f else 0.76f
+    Canvas(modifier.fillMaxSize()) {
+        val from = nameTop().coerceIn(0f, 0.46f) - 0.22f
+        val stops = Array(26) { i ->
             val y = i / 25f
-            val x = ((y - from) / (to - from)).coerceIn(0f, 1f)
+            val x = ((y - from) / 0.48f).coerceIn(0f, 1f)
             y to pal.bg.copy(alpha = most * x * x * x * (x * (x * 6f - 15f) + 10f))
         }
+        drawRect(Brush.verticalGradient(*stops))
     }
-    Canvas(modifier.fillMaxSize()) { drawRect(Brush.verticalGradient(*stops)) }
 }
 
 /**

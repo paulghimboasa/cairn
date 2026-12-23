@@ -69,6 +69,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -147,6 +150,9 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
     // held sideways the words lie right on the sharp picture
     val onArt = hero != null && !upright()
     val p = remember(room, onArt) { if (onArt) room.onArt() else room }
+    // where the name or the logo begins, as a share of the height: the fade over the picture starts just above it
+    var nameTop by remember(g.id) { mutableStateOf(0.46f) }
+    val atName = Modifier.onGloballyPositioned { nameTop = it.positionInRoot().y / it.findRootCoordinates().size.height.coerceAtLeast(1) }
     val logo = remember(m?.logo) { fileOf(m?.logo) }
     val cover = remember(m?.cover) { vm.coverOf(g) }
     val sys = vm.systemCfg(g.systemId)
@@ -174,7 +180,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
         if (upright()) Backdrop(hero, d.settings.bgBlur) else {
             // held sideways it is sharp and in its own colours, toned down only behind the words
             Backdrop(hero, 0, clear = true)
-            if (hero != null) FireSidewaysVeil(p.fire, tall = compact)
+            if (hero != null) FireSidewaysVeil(p.fire, nameTop = { nameTop })
         }
         Frame(
             "", listOf("A" to "Play", "Y" to (if (m?.favorite == true) "~Favorite" else "Favorite"), "B" to "Back"),
@@ -197,7 +203,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
                     val edge = 7f
                     val w = (h * ratio).coerceAtMost(actionsDp + 2 * edge)
                     val ctx = androidx.compose.ui.platform.LocalContext.current
-                    Box(Modifier.offset(x = (-edge).dp).height((w / ratio).dp).width(w.dp), contentAlignment = Alignment.Center) {
+                    Box(atName.offset(x = (-edge).dp).height((w / ratio).dp).width(w.dp), contentAlignment = Alignment.Center) {
                         // the same soft halo as behind a written name, in the logo's own shape
                         if (onArt) {
                             val lh = w / ratio
@@ -216,7 +222,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
                 else {
                     val size = if (compact) 28 else 44
                     val halos = if (onArt) fireHalos(p.fire) else null
-                    Box {
+                    Box(atName) {
                         if (halos != null) Label(g.title, Modifier.clearAndSetSemantics { }, size, weight = FontWeight.SemiBold, maxLines = 2, shadow = halos.first)
                         Label(g.title, size = size, weight = FontWeight.SemiBold, maxLines = 2, shadow = halos?.second)
                     }

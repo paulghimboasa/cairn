@@ -1046,7 +1046,7 @@ abstract class FirelightShotsTest {
         android.provider.Settings.System.putString(cr, StickLights.ENABLED, "1,1")
         vm.syncSticks(); vm.openSettingsPage(3)
     }
-    @Test fun realSetMatchRow() = real("real_set_match_row", sticksOn(StickTune(green = -30)), then = { _, settle -> repeat(9) { press(down); settle(60) }; settle(600) }) { vm -> lightsHere(vm) }
+    @Test fun realSetMatchRow() = real("real_set_match_row", sticksOn(StickTune(green = -30)), then = { _, settle -> repeat(7) { press(down); settle(60) }; settle(600) }) { vm -> lightsHere(vm) }
     @Test fun realSetMatch() = real("real_set_match", sticksOn(), then = { vm, settle ->
         fun open() { rule.runOnUiThread { vm.dialog = Dlg.MatchSticks }; settle(500) }
         fun tune() = vm.data.value.settings.stickTune
