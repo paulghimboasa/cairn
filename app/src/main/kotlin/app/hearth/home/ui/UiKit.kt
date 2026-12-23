@@ -162,6 +162,8 @@ fun cameraStart(): Dp = LocalCameraSides.current.calculateStartPadding(androidx.
 @Composable
 fun cameraEnd(): Dp = LocalCameraSides.current.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
 
+/** True for a moment while a page is swapped: then the header's buttons cannot take the focus (see AppViewModel.parkFocus). */
+val LocalHeaderShut = staticCompositionLocalOf<() -> Boolean> { { false } }
 /** For the pictures of the tests, which run on the standard edition: shows the Quick Access Menu's button there too. */
 val LocalFakeQam = staticCompositionLocalOf { false }
 /** Only for the picture tests: the camera's space at the left and the right of a screen held sideways, in units. */
@@ -579,7 +581,8 @@ fun Frame(
     val side = if (compact) 16.dp else 28.dp
     Column(Modifier.fillMaxSize()) {
         CameraStrip()
-        Row(Modifier.fillMaxWidth().padding(sides).height(FireSpec.HEADER).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
+        val shut = LocalHeaderShut.current
+        Row(Modifier.fillMaxWidth().focusProperties { if (shut()) canFocus = false }.padding(sides).height(FireSpec.HEADER).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
                 HButton(back, icon = Icons.back, size = 44.dp)
                 Spacer(Modifier.width(12.dp))

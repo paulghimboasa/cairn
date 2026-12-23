@@ -762,10 +762,15 @@ class FirelightShotsTest {
     @Test fun settingsPagesKeepTheFocus() = real("real_settings_pages", library(), then = { vm, _ ->
         rule.runOnUiThread { vm.openSettingsPage(0) }; step(900)
         fun swap(what: String, act: () -> Unit) {
-            val seen = mutableSetOf<androidx.compose.ui.geometry.Rect?>()
+            val before = app.hearth.home.ui.LastFocus.current
+            vm.parkTrace.clear()
             rule.runOnUiThread { act() }
-            repeat(40) { step(16); seen += app.hearth.home.ui.LastFocus.bounds }
-            org.junit.Assert.assertTrue("$what: never on the back arrow: $seen", seen.all { it != null && it.top > 80f })
+            val seen = mutableListOf<Pair<Int, Any?>>()
+            val where = mutableListOf<String>()
+            repeat(40) { i -> step(16); val f = app.hearth.home.ui.LastFocus.current; if (seen.lastOrNull()?.second !== f) { seen += i to f; where += "$i " + app.hearth.home.ui.LastFocus.bounds } }
+            val steps = seen.filter { it.second !== before }
+            org.junit.Assert.assertTrue("$what: straight to one new item: $where ${vm.parkTrace}", steps.size <= 1)
+            org.junit.Assert.assertTrue("$what: not in the header: $where", app.hearth.home.ui.LastFocus.bounds!!.top > 80f)
             org.junit.Assert.assertFalse("$what: the focus is on the page", vm.focusParked)
         }
         for (i in 1..8) swap("R1 $i") { InputBus.events.tryEmit(Pad.R1) }

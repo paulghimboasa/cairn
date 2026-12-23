@@ -242,12 +242,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun parkFocus() {
         focusParkOn = true
-        runCatching { focusPark.requestFocus() }
+        headerShut = true
+        headerJob?.cancel()
+        headerJob = viewModelScope.launch { delay(300); headerShut = false }
+        parkTrace += "park " + runCatching { focusPark.requestFocus() } + " parked=" + focusParked + " on=" + focusParkOn
         // whether it worked is told a little later. By touch nothing has the focus, so there is nothing to keep: then it closes again
         viewModelScope.launch { delay(600); if (!focusParked) focusParkOn = false }
     }
     /** Only then the unseen place can take the focus, so the D-pad never finds it. */
     var focusParkOn = false
+    /** While a page is swapped, the buttons of the header cannot take the focus: Android would put it on the first of them. */
+    var headerShut by mutableStateOf(false)
+    private var headerJob: kotlinx.coroutines.Job? = null
+    val parkTrace = ArrayList<String>()
     private var focusBeforeDialog: androidx.compose.ui.focus.FocusRequester? = null
     private var screenBeforeDialog: Screen? = null
 

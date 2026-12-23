@@ -121,7 +121,7 @@ fun SettingsScreen(vm: AppViewModel) {
         if (vm.settingsDetail) SettingsDetail(vm, page) else SettingsHome(vm, page)
         // where the focus waits while one page is swapped for another
         androidx.compose.foundation.layout.Box(
-            Modifier.focusRequester(vm.focusPark).onFocusChanged { vm.focusParked = it.isFocused; if (!it.isFocused) vm.focusParkOn = false }
+            Modifier.focusRequester(vm.focusPark).onFocusChanged { vm.parkTrace += "focus " + it; vm.focusParked = it.isFocused; if (!it.isFocused) vm.focusParkOn = false }
                 .focusProperties { canFocus = vm.focusParkOn }.focusable(),
         )
     }

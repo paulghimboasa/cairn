@@ -163,6 +163,7 @@ fun AppRoot(vm: AppViewModel) {
             CompositionLocalProvider(
                 LocalDensity provides scaled, LocalCompact provides compact, LocalQamOpen provides qamOpen,
                 LocalUpright provides upright,
+                LocalHeaderShut provides androidx.compose.runtime.remember(vm) { { vm.headerShut } },
                 LocalDarkenIcons provides d.settings.darkenIcons,
                 LocalTourMark provides androidx.compose.runtime.remember(vm) { { key: String -> Modifier.tourTarget(vm, key) } },
                 LocalController provides controller,
