@@ -243,6 +243,8 @@ object Catalog {
                     extras = listOf(
                         x("path", "{file.path}"), x("hearthBg", "{hearth.bg}"), x("hearthText", "{hearth.text}"), x("hearthSub", "{hearth.sub}"),
                         x("hearthAccent", "{hearth.accent}"), x("hearthDark", "{hearth.dark}"),
+                        // since 0.3.0: the name as Hearth shows it, the whole look, and how loud (0: Hearth's sounds are off)
+                        x("title", "{game.title}"), x("hearthMode", "{hearth.mode}"), x("hearthAccentBase", "{hearth.accentBase}"), x("hearthVolume", "{hearth.volume}"),
                     ),
                 ),
                 systems = listOf("nes", "snes", "n64", "gb", "gbc", "gba", "nds", "psx", "psp", "md", "sms", "gg", "saturn", "dc", "pce", "a2600", "lynx", "ngp", "ws", "arcade"),

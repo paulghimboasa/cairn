@@ -5,6 +5,7 @@
 
 - The sounds are clearer and no longer sound distorted.
 - New: "Stick lights" in Settings, Look and sound. The lights around the thumb sticks follow the accent colour, also during games. Only on devices that have such lights, and it needs root. Off brings your own colour back.
+- Starting a game with Cauldron: Hearth sends the game's name, the look and the sound volume along, so a new Cauldron can match it.
 
 ## 0.3.0-rc3
 **Firelight:** all sounds equally loud. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.

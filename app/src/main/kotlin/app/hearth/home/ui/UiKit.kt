@@ -101,11 +101,14 @@ class Pal(
     val fire: FirePal,
 )
 
+/** The accent a palette is made from: a little darker on the light theme. */
+fun accentFor(mode: ThemeMode, base: Color): Color = if (mode == ThemeMode.LIGHT) androidx.compose.ui.graphics.lerp(base, Color.Black, 0.22f) else base
+
 /** Hearth's palette in Firelight's colours: warm, glass over the app's own screens, solid dialogs. */
 private fun firePalette(mode: ThemeMode, base: Color): Pal {
     val f = firePal(
         when (mode) { ThemeMode.LIGHT -> FireMode.Light; ThemeMode.AMOLED -> FireMode.Amoled; else -> FireMode.Dark },
-        if (mode == ThemeMode.LIGHT) androidx.compose.ui.graphics.lerp(base, Color.Black, 0.22f) else base,
+        accentFor(mode, base),
     )
     val raised = when (f.mode) {
         FireMode.Light -> f.tint(Color(0xFFE8DCCF))

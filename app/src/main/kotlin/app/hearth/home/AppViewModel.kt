@@ -947,10 +947,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             LaunchEngine.themeVars = mapOf(
                 "hearth.bg" to hex(pal.bg), "hearth.text" to hex(pal.text), "hearth.sub" to hex(pal.sub),
                 "hearth.accent" to hex(pal.accent), "hearth.dark" to pal.dark.toString(),
+                // what the kit makes its colours from: "light", "dark" or "amoled" (System is one of the first two by now), and the accent for firePal()
+                "hearth.mode" to (if (d.settings.theme == ThemeMode.SYSTEM) (if (pal.dark) ThemeMode.DARK else ThemeMode.LIGHT) else d.settings.theme).name.lowercase(),
+                "hearth.accentBase" to hex(app.hearth.home.ui.accentFor(if (pal.dark) ThemeMode.DARK else ThemeMode.LIGHT, app.hearth.home.ui.accentColors[d.settings.accent.coerceIn(0, app.hearth.home.ui.accentColors.lastIndex)])),
+                "hearth.volume" to (if (d.settings.uiSounds) d.settings.uiVolume.coerceIn(0, 100) else 0).toString(),
             )
         }
         Sounds.play(FireSound.Launch)
-        launching = g.title
+        // the same name goes along to Cauldron, so the words do not change when it takes over
+        launching = named(g).title
         launchedSystem = g.systemId
         viewModelScope.launch {
             if (d.settings.animations) delay(350)

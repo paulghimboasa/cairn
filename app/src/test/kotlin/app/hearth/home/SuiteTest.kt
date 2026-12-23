@@ -402,4 +402,12 @@ class SuiteTest {
             assertTrue(c.moveToFirst()); assertEquals(35, c.getInt(c.getColumnIndexOrThrow("soundVolume")))
         }
     }
+
+    /** What goes along when Hearth starts a game in Cauldron. An older Cauldron ignores what it does not know. */
+    @Test fun cauldronGetsNameLookAndVolume() {
+        val x = Catalog.emulators.first { it.id == "cauldron" }.spec!!.extras.associate { it.key to it.value }
+        assertEquals("{game.title}", x["title"])
+        assertEquals("{hearth.mode}", x["hearthMode"]); assertEquals("{hearth.accentBase}", x["hearthAccentBase"]); assertEquals("{hearth.volume}", x["hearthVolume"])
+        for (old in listOf("path", "hearthBg", "hearthText", "hearthSub", "hearthAccent", "hearthDark")) assertTrue(old, old in x)
+    }
 }

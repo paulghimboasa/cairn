@@ -79,7 +79,7 @@ enum class FireSound(val file: String) {
     SplashCauldron("splash_cauldron"),
     /** Cauldron's short splash each time it opens: two bubbles. */
     OpenCauldron("open_cauldron"),
-    /** The handover: Cauldron answers Hearth's launch with three soft bubbles as its pot lands. Play it when the animation starts. */
+    /** The handover: Cauldron answers Hearth's launch with three soft bubbles, the first as its pot lands (0.95 s). Play it when the animation starts. */
     AnswerCauldron("answer_cauldron"),
 }
 
@@ -138,7 +138,7 @@ private object FireScore {
                 listOf(bubble(3490, Fs5, 120, 0.22, 20.0), bubble(4290, D5, 120, 0.22, 20.0))
             ) to 0.54
         FireSound.OpenCauldron -> listOf(bubble(710, A4, 170, 0.7, 15.0), bubble(860, D5, 220, 0.75, 13.0)) to 0.30
-        FireSound.AnswerCauldron -> listOf(1400 to A4, 1600 to D5, 1800 to B4).map { (t, f) -> bubble(t, f, 160, 1.0, 16.0) } to 0.33
+        FireSound.AnswerCauldron -> listOf(950 to A4, 1150 to D5, 1350 to B4).map { (t, f) -> bubble(t, f, 160, 1.0, 16.0) } to 0.33
         else -> error("$s is a menu sound, made by FireSnaps")
     }
 }
@@ -165,7 +165,15 @@ object FireSounds {
     private val last = ConcurrentHashMap<FireSound, Long>()
     private val streams = ConcurrentHashMap<FireSound, Int>()
 
-    fun init(context: Context) {
+    /** Sounds that go with a picture and may be asked for before they are loaded, when the app has only just started. */
+    private val waiting = ConcurrentHashMap<FireSound, Long>()
+    private fun waits(s: FireSound) = when (s) {
+        FireSound.SplashHearth, FireSound.SplashWildfire, FireSound.SplashCauldron, FireSound.OpenCauldron, FireSound.AnswerCauldron -> true
+        else -> false
+    }
+
+    /** Call once when the app starts. [first] is loaded before the others: the sound a start needs at once, for Cauldron [FireSound.AnswerCauldron] when Hearth starts a game. */
+    fun init(context: Context, first: FireSound? = null) {
         if (pool != null) return
         val sp = SoundPool.Builder()
             .setMaxStreams(5)
@@ -177,18 +185,24 @@ object FireSounds {
             )
             .build()
         pool = sp
+        sp.setOnLoadCompleteListener { _, id, status ->
+            val s = synchronized(ids) { ids.entries.find { it.value == id }?.key } ?: return@setOnLoadCompleteListener
+            val asked = waiting.remove(s) ?: return@setOnLoadCompleteListener
+            // later than this it would no longer fit its picture
+            if (status == 0 && System.currentTimeMillis() - asked < 400) start(s)
+        }
         val dir = File(context.cacheDir, "firelight-sounds-$VERSION")
         Thread {
             runCatching {
                 dir.mkdirs()
-                for (s in FireSound.entries) {
+                for (s in listOfNotNull(first) + (FireSound.entries - setOfNotNull(first))) {
                     val f = File(dir, "${s.file}.wav")
                     if (!f.exists() || f.length() < 64) {
                         val tmp = File(dir, "${s.file}.tmp")
                         writeWav(tmp, render(s))
                         tmp.renameTo(f)
                     }
-                    ids[s] = sp.load(f.path, 1)
+                    synchronized(ids) { ids[s] = sp.load(f.path, 1) }
                 }
             }
         }.apply { name = "FireSounds"; isDaemon = true }.start()
@@ -200,21 +214,30 @@ object FireSounds {
         val now = System.currentTimeMillis()
         if (now - (last[sound] ?: 0L) < minGapMs) return
         last[sound] = now
-        val id = ids[sound] ?: return
+        if (waits(sound)) waiting[sound] = now
+        if (start(sound)) waiting.remove(sound)
+    }
+
+    /** False when it isn't loaded yet. */
+    private fun start(sound: FireSound): Boolean {
         val v = volume.coerceIn(0f, 1f)
-        if (v <= 0f) return
+        if (!enabled || v <= 0f) return true
+        val id = ids[sound] ?: return false
         val stream = pool?.play(id, v, v, 1, 0, 1f) ?: 0
         if (stream != 0) streams[sound] = stream
+        return stream != 0
     }
 
     /** Stops [sound] if it is still playing, for example a splash's sound when the splash is skipped. */
     fun stop(sound: FireSound) {
+        waiting.remove(sound)
         val stream = streams.remove(sound) ?: return
         pool?.stop(stream)
     }
 
     /** Stops every sound that is still playing. */
     fun stopAll() {
+        waiting.clear()
         for (s in streams.keys.toList()) stop(s)
     }
 
