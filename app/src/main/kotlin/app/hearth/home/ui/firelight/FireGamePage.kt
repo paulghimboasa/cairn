@@ -212,6 +212,7 @@ fun FireGameUpright(
     Column(modifier.fillMaxSize().padding(bottom = bottom)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val room = maxHeight
+            val logoW = minOf(maxWidth * FireLogoSpec.UPRIGHT_SHARE, FireLogoSpec.UPRIGHT_W)
             // sized for 2:3 and for all the text there can be, so it is the same whatever a game has
             val coverW = minOf(maxWidth * FireLogoSpec.UPRIGHT_COVER, (room - FireLogoSpec.UPRIGHT_TEXT).coerceAtLeast(150.dp) * (2f / 3f), 380.dp)
             Column(
@@ -225,7 +226,7 @@ fun FireGameUpright(
                         title, Modifier.padding(top = 20.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
                         style = fireTitle(30.sp, pal.text).copy(lineHeight = 34.sp, textAlign = TextAlign.Center),
                     )
-                } else logoBox(minOf(maxWidth * FireLogoSpec.UPRIGHT_SHARE, FireLogoSpec.UPRIGHT_W), FireLogoSpec.UPRIGHT_H)
+                } else logoBox(logoW, FireLogoSpec.UPRIGHT_H)
                 if (status != null) Row(Modifier.padding(top = if (cover != null) 12.dp else 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FireEmberDot(lit, pal)
                     BasicText(status, style = fireText(FireType.SMALL, pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
