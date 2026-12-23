@@ -1030,7 +1030,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         val pics = pictureLog.last(80).let { if (it.isEmpty()) "" else "\nPictures\n" + it.joinToString("\n") + "\n" }
         val cm = ctx.getSystemService(ClipboardManager::class.java)
-        cm.setPrimaryClip(ClipData.newPlainText("Hearth launch log", text + pics))
+        cm.setPrimaryClip(ClipData.newPlainText("Hearth launch log", text + pics + lightsText()))
         say("Launch log copied")
     }
 
@@ -2104,14 +2104,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun lightsText() = "Stick lights: " + (if (stickLightsFound) (if (data.value.settings.stickLights) "found, follow the accent" else "found") else "not found") + "\n" +
+        lightNames?.takeIf { it.isNotBlank() }?.let { "Lights of this device:\n$it\n" }.orEmpty()
+
     fun diagnostics(): String = buildString {
         append("Hearth ").append(BuildConfig.VERSION_NAME).append('\n')
         append("Android ").append(Build.VERSION.RELEASE).append(" / ").append(Build.MODEL).append('\n')
         append("All files access: ").append(if (hasStorageAccess()) "yes" else "no").append('\n')
         append("Home app: ").append(if (isHome()) "yes" else "no").append('\n')
         append("Root: ").append(if (!rootAvailable) "no su found" else if (data.value.settings.rootGranted) "granted" else "not asked").append('\n')
-        append("Stick lights: ").append(if (stickLightsFound) (if (data.value.settings.stickLights) "found, follow the accent" else "found") else "not found").append('\n')
-        lightNames?.takeIf { it.isNotBlank() }?.let { append("Lights of this device:\n").append(it).append('\n') }
+        append(lightsText())
         data.value.systems.forEach { s ->
             val e = allEmulators().find { it.id == s.emulatorId }
             append(s.name).append(": ").append(e?.name ?: "none").append(if (e != null && isInstalled(e)) " (installed)" else " (missing)")

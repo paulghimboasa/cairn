@@ -613,7 +613,8 @@ make one.
 - **Holding a direction** doesn't pile taps up: the same sound within 40 ms (taps) or 70 ms (the rest) is skipped.
 - **All equally loud.** No sound sticks out: every one is equally loud to the ear on a handheld's small speakers, the splashes
   and longer sounds a touch softer. That is not the same as equally high peaks, so a new or changed sound is measured before it
-  goes in (`FireLoud` in `FireSounds.kt`). The apps never make a single sound louder or softer; there is only "Sound volume".
+  goes in ("How loud" in `FireSounds.kt`). No peak goes above 0.85 and nothing is pushed beyond it: that only makes a sound rough,
+  so a few low ones (space, Hearth's splash) stay a little softer. The apps never make a single sound louder or softer; there is only "Sound volume".
 - **No long chords in the menu.** `Launch` and `Power` are made from the same parts as `Select` and `Back` and last half a
   second. Only the splashes ring out.
 - **A change to a sound** goes in `FireSounds.kt` in Hearth first, with `FireSounds.VERSION` raised, so the apps make the
