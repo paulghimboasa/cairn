@@ -575,8 +575,8 @@ private fun ControlsPage(vm: AppViewModel) {
     Page {
         item { SectionTitle("Buttons") }
         item {
-            ChoiceRow(
-                "Controller", "Auto shows the button hints and says Press A when a controller is found. Switch it on or off if Hearth guesses wrong. It changes hints and wording, not the layout",
+            DropRow(
+                vm, "Controller", "Auto shows the button hints and says Press A when a controller is found. Switch it on or off if Hearth guesses wrong. It changes hints and wording, not the layout",
                 listOf("Auto", "On", "Off"), s.controllerMode.coerceIn(0, 2),
             ) { i -> vm.set { x -> x.copy(controllerMode = i) } }
         }
