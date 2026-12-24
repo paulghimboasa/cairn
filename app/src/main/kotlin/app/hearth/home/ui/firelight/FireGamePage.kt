@@ -3,8 +3,8 @@ package app.hearth.home.ui.firelight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -178,9 +178,10 @@ fun FireGamePage(
 fun FireBanner(modifier: Modifier = Modifier, nameTop: () -> Float = { FireBannerSpec.NAME }, picture: @Composable BoxScope.() -> Unit) {
     Box(
         modifier.fillMaxWidth().fillMaxHeight(FireBannerSpec.SHARE)
-            // a layer of its own, so the fade takes away the picture and not what is behind it
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
+                // a layer of its own, so the fade takes away the picture and not what is behind it
+                val canvas = drawContext.canvas
+                canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
                 drawContent()
                 val from = nameTop().coerceIn(0f, FireBannerSpec.NAME) - 0.225f
                 val stops = Array(26) { i ->
@@ -189,6 +190,7 @@ fun FireBanner(modifier: Modifier = Modifier, nameTop: () -> Float = { FireBanne
                     y to Color.Black.copy(alpha = 1f - x * x * x * (x * (x * 6f - 15f) + 10f))
                 }
                 drawRect(Brush.verticalGradient(*stops), blendMode = BlendMode.DstIn)
+                canvas.restore()
             },
         content = picture,
     )

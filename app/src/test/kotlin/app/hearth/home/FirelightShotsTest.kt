@@ -681,6 +681,8 @@ abstract class FirelightShotsTest {
     private val show: (Settings) -> Settings = { it.copy(gameStyle = 1) }
     @Test fun realShowcase() = real("real_showcase", artLibrary(show), open = snes)
     @Test fun realShowcaseLight() = real("real_showcase_light", artLibrary { show(it).copy(theme = ThemeMode.LIGHT) }, open = snes)
+    /** The wide tile of the game played last, a favourite: its marks sit as on every cover. */
+    @Test fun realShowcaseLast() = real("real_showcase_last", artLibrary { show(it).copy(lastGameId = "snes-2") }.let { d -> d.copy(meta = d.meta + ("snes-2" to d.meta["snes-2"]!!.copy(favorite = true))) }, open = snes)
     @Test fun realShowcaseHome() = real("real_showcase_home", artLibrary(show))
     @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realShowcaseUpright() = real("real_showcase_upright", artLibrary { show(it).copy(controllerMode = 2) }, open = snes)
     @Test fun realGamePage() = real("real_game_page", artLibrary(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
@@ -698,6 +700,8 @@ abstract class FirelightShotsTest {
     @Test fun realGamePageFull() = pageFull("real_game_page_full", ThemeMode.DARK)
     @Test fun realGamePageFullLight() = pageFull("real_game_page_full_light", ThemeMode.LIGHT)
     @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realGamePageFull43() = pageFull("real_game_page_full_43", ThemeMode.DARK)
+    /** A background as wide as SteamGridDB's (about 3.1:1): three quarters of it show. */
+    @Test fun realGamePageBanner() = real("real_game_page_banner", artLibrary(show).let { d -> d.copy(meta = d.meta + ("snes-2" to d.meta["snes-2"]!!.copy(hero = picture("banner", 1920, 620, 0xFF6E8FB5)))) }) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
     @Test fun realGamePageNoText() = real("real_game_page_no_text", artLibrary(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-3")) }
     @Test fun realShowcaseLongName() = real("real_showcase_long_name", artLibrary(show).let { d -> d.copy(meta = d.meta + ("snes-2" to d.meta["snes-2"]!!.copy(titleOverride = "The Legend of the Lantern Keepers and the Long Winter Road to the Northern Sea"))) }, open = snes)
     @Test fun realGamePageNoArt() = real("real_game_page_no_art", library(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
