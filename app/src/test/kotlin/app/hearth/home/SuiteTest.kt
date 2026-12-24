@@ -403,6 +403,30 @@ class SuiteTest {
         }
     }
 
+    /** Cauldron takes the covers' shapes over from Hearth, and hears of a change. */
+    @Test fun otherAppsReadTheCoverShapes() {
+        val roms = File(inner, "Hearth/Roms"); file(roms, "snes/one.sfc")
+        val vm = hearth(library(roms))
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val provider = org.robolectric.Robolectric.setupContentProvider(ThemeProvider::class.java)
+        fun answer() = provider.query(ThemeShare.uri(context), null, null, null, null)!!.use { c ->
+            assertTrue(c.moveToFirst()); assertEquals("the format stays", 1, c.getInt(c.getColumnIndexOrThrow("format")))
+            c.getString(c.getColumnIndexOrThrow("coverShapes")).split(",")
+        }
+        wait("the systems") { "snes=2:3" in answer() }
+        assertEquals("favorites=2:3", answer().last())
+        assertEquals(vm.data.value.systems.map { it.id } + "favorites", answer().map { it.substringBefore("=") })
+        var told = 0
+        context.contentResolver.registerContentObserver(ThemeShare.uri(context), false, object : android.database.ContentObserver(null) { override fun onChange(selfChange: Boolean) { told++ } })
+        vm.updateSystem("snes") { it.copy(artRatio = "4:3") }
+        wait("the new shape, announced") { "snes=4:3" in answer() && told > 0 }
+        vm.set { it.copy(favCoverShape = "16:9") }
+        wait("Favorites") { answer().last() == "favorites=16:9" }
+        // the note of an older Hearth has no shapes: they come from the app's own data, not empty
+        context.getSharedPreferences("shared-look", android.content.Context.MODE_PRIVATE).edit().remove("shapes").commit()
+        wait("the saved data") { answer().last().startsWith("favorites=") }
+    }
+
     /** What goes along when Hearth starts a game in Cauldron. An older Cauldron ignores what it does not know. */
     @Test fun cauldronGetsNameLookAndVolume() {
         val x = Catalog.emulators.first { it.id == "cauldron" }.spec!!.extras.associate { it.key to it.value }
