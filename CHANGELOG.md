@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0-rc6
+**Firelight:** a new picture on the game's page and a new cover shape. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
+
+- A game's page held sideways shows its picture as a big banner that melts into the warm background. More of the picture is visible, and the words stand on a calm ground.
+- New cover shape 4:3, for wide boxes such as those of the SNES and the N64 in the US and Europe. Choose it in a platform's settings, or for Favorites and Recent in Settings, Home and layout. Covers you already have are cropped until you get new ones.
+- Favorites and Recent: wide pictures fill 16:9 and 4:3 covers, and Showcase held upright shows square and wide covers whole, like the grid.
+- Showcase: "Last played" is always at the bottom left of a cover and the star of a favorite at the top right, held upright too.
+- Hearth tells Cauldron the shape of each platform's covers, for a coming version of Cauldron.
+
 ## 0.3.0-rc5
 **Firelight:** more of the picture on a game's page. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
 

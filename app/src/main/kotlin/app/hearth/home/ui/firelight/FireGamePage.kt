@@ -2,8 +2,13 @@ package app.hearth.home.ui.firelight
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Brush
@@ -105,10 +110,10 @@ data class FireFact(val label: String, val value: String)
 /**
  * A game's page: the header (back, logo, what list it is in), the logo box, the facts, the summary, the buttons (Play,
  * Options, Favorite), a status line with an ember, and the cover at the right. The picture behind it is the app's, sharp
- * (FireBackdrop with the artwork unblurred). With artwork and no need for the cover, pass [cover] null: the text gets
+ * ([FireBanner]). With artwork and no need for the cover, pass [cover] null: the text gets
  * the room. Hints: A Play, X Options, Y Favorite, B Back.
  *
- * This is the page held sideways; over its picture (FireBackdrop with clear = true) goes [FireSidewaysVeil], and it is drawn in the palette [onArt]. Held upright it is [FireGameUpright] below the same header.
+ * This is the page held sideways; its picture is a [FireBanner] on a plain FireBackdrop, and it is drawn in the palette [onArt]. Held upright it is [FireGameUpright] below the same header.
  */
 @Composable
 fun FireGamePage(
@@ -163,23 +168,39 @@ fun FireGamePage(
 }
 
 /**
- * The veil over the picture of a game page held sideways: one fade from the bottom over the whole width, light enough for
- * the picture to show through, that begins just above the name. It has no visible start or end, and there is nothing at
- * the top: the header's words sit on labels of their own ([FireArtLabel]). [nameTop] is where the name begins, as a share
- * of the screen's height: a name of two lines or a high logo takes the fade up with it, a low one never pulls it down.
+ * The wide picture of a game page held sideways: over the whole width from the very top, [FireBannerSpec.SHARE] of the screen's height,
+ * in its own colours. Its lower part melts into the warm room behind it (a plain FireBackdrop), without a visible start
+ * or end, so the words below stand on a calm ground. It begins to melt just above the name. [nameTop] is where the name
+ * begins, as a share of the screen's height: a name of two lines or a high logo takes that up, a low one never pulls it
+ * down. [picture] fills the box with ContentScale.Crop and [FireBannerSpec.ALIGN].
  */
 @Composable
-fun FireSidewaysVeil(pal: FirePal, modifier: Modifier = Modifier, nameTop: () -> Float = { 0.46f }) {
-    val most = if (pal.isDark) 0.72f else 0.76f
-    Canvas(modifier.fillMaxSize()) {
-        val from = nameTop().coerceIn(0f, 0.46f) - 0.22f
-        val stops = Array(26) { i ->
-            val y = i / 25f
-            val x = ((y - from) / 0.48f).coerceIn(0f, 1f)
-            y to pal.bg.copy(alpha = most * x * x * x * (x * (x * 6f - 15f) + 10f))
-        }
-        drawRect(Brush.verticalGradient(*stops))
-    }
+fun FireBanner(modifier: Modifier = Modifier, nameTop: () -> Float = { FireBannerSpec.NAME }, picture: @Composable BoxScope.() -> Unit) {
+    Box(
+        modifier.fillMaxWidth().fillMaxHeight(FireBannerSpec.SHARE)
+            // a layer of its own, so the fade takes away the picture and not what is behind it
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val from = nameTop().coerceIn(0f, FireBannerSpec.NAME) - 0.225f
+                val stops = Array(26) { i ->
+                    val y = i / 25f
+                    val x = ((y * FireBannerSpec.SHARE - from) / 0.514f).coerceIn(0f, 1f)
+                    y to Color.Black.copy(alpha = 1f - x * x * x * (x * (x * 6f - 15f) + 10f))
+                }
+                drawRect(Brush.verticalGradient(*stops), blendMode = BlendMode.DstIn)
+            },
+        content = picture,
+    )
+}
+
+object FireBannerSpec {
+    /** The picture's share of the screen's height. */
+    const val SHARE = 0.778f
+    /** Where the name begins at the lowest, as a share of the screen's height. */
+    const val NAME = 0.458f
+    /** A picture that is not that wide loses more at the bottom than at the top, where the heads are. */
+    val ALIGN: Alignment = BiasAlignment(0f, -0.5f)
 }
 
 /**
@@ -253,7 +274,7 @@ fun FireGameWords(
  * same size for every game, with or without details ([FireLogoSpec.UPRIGHT_COVER] of the width); only on a screen too short for the
  * cover and all the text it is smaller, and then for every game. The buttons (Play as wide as it gets, the star, the
  * menu) are near the thumb, at the same height as in Showcase. A cover carries the game's logo already, so [logoBox] is
- * only drawn without one. Behind it goes the picture as everywhere else, blurred and toned down (FireBackdrop, not clear).
+ * only drawn without one. Behind it goes the picture as everywhere else, blurred and toned down (FireBackdrop).
  *
  * [cover] fills what it is given. [logoBox] gets the width and height of the logo box: a [FireLogoBox] with center = true.
  */

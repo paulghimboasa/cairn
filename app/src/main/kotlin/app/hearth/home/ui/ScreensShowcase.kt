@@ -8,7 +8,8 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.BasicText
 import app.hearth.home.ui.firelight.fireTitle
-import app.hearth.home.ui.firelight.FireSidewaysVeil
+import app.hearth.home.ui.firelight.FireBanner
+import app.hearth.home.ui.firelight.FireBannerSpec
 import app.hearth.home.ui.firelight.FireArtLabel
 import app.hearth.home.ui.firelight.fireHalos
 import app.hearth.home.ui.firelight.hearth.LocalFire
@@ -99,7 +100,7 @@ internal fun fileOf(path: String?): File? = path?.let { File(it) }?.takeIf { it.
 
 /** The picture behind a screen: a hero (or the cover when there is no hero), blurred or sharp, with a scrim so text stays readable. */
 @Composable
-internal fun Backdrop(hero: File?, blur: Int, /** The game page: the picture in its own colours, toned down only behind the words. */ clear: Boolean = false) {
+internal fun Backdrop(hero: File?, blur: Int) {
     val p = LocalPal.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // Without a picture this is the plain warm room. The picture keeps its own resolution (no shrinking to a small size). The blur setting
@@ -114,9 +115,8 @@ internal fun Backdrop(hero: File?, blur: Int, /** The game page: the picture in 
                 modifier = Modifier.fillMaxSize(),
             )
             // one even veil over the whole picture, so text reads on any artwork
-            if (!clear) Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.42f else 0.72f)))
+            Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.42f else 0.72f)))
         }),
-        clear = clear,
     )
 }
 
@@ -150,7 +150,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
     // held sideways the words lie right on the sharp picture
     val onArt = hero != null && !upright()
     val p = remember(room, onArt) { if (onArt) room.onArt() else room }
-    // where the name or the logo begins, as a share of the height: the fade over the picture starts just above it
+    // where the name or the logo begins, as a share of the height: the picture begins to melt just above it
     var nameTop by remember(g.id) { mutableStateOf(0.46f) }
     val atName = Modifier.onGloballyPositioned { nameTop = it.positionInRoot().y / it.findRootCoordinates().size.height.coerceAtLeast(1) }
     val logo = remember(m?.logo) { fileOf(m?.logo) }
@@ -178,9 +178,17 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
     androidx.compose.runtime.CompositionLocalProvider(LocalPal provides p, LocalFire provides p.fire) { Box(Modifier.fillMaxSize()) {
         // held upright only a narrow strip of the wide picture would show, far too big: there it is the soft one of Showcase and the start page
         if (upright()) Backdrop(hero, d.settings.bgBlur) else {
-            // held sideways it is sharp and in its own colours, toned down only behind the words
-            Backdrop(hero, 0, clear = true)
-            if (hero != null) FireSidewaysVeil(p.fire, nameTop = { nameTop })
+            // held sideways it is sharp and in its own colours at the top, and melts into the warm room behind the words
+            Backdrop(null, 0)
+            if (hero != null) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                FireBanner(nameTop = { nameTop }) {
+                    AsyncImage(
+                        remember(hero) { coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(coil.size.Size.ORIGINAL).build() }, null, Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop, alignment = FireBannerSpec.ALIGN, filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                    )
+                }
+            }
         }
         Frame(
             "", listOf("A" to "Play", "Y" to (if (m?.favorite == true) "~Favorite" else "Favorite"), "B" to "Back"),
