@@ -519,8 +519,8 @@ private fun ShowcaseLandscape(
                             // the wide capsule of the game played last
                             Box((if (on) Modifier.tourTarget(vm, "game") else Modifier).height(rowH).aspectRatio(WIDE).then(ring).clip(shape).background(p.solid).then(tap)) {
                                 WidePicture(vm, x, ratio, Modifier.fillMaxSize())
-                                LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(10.dp))
-                                if (xm?.favorite == true) FavStar(Modifier.align(Alignment.TopEnd).padding(10.dp), 20.dp)
+                                LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(8.dp))
+                                if (xm?.favorite == true) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp), 18.dp)
                             }
                         } else {
                             Box((if (on) Modifier.tourTarget(vm, "game") else Modifier).height(rowH).then(ring).clip(shape).then(tap)) {
