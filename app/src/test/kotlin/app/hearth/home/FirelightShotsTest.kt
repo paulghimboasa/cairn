@@ -624,6 +624,8 @@ abstract class FirelightShotsTest {
         org.junit.Assert.assertTrue("a tap at the side must not open a game: " + v!!.current, v!!.current is Screen.Games)
         org.junit.Assert.assertNotEquals("the cover at the side comes to the middle", "snes-2", v!!.focusMemory["snes"])
     }
+    /** A favourite that was also played last: the star at the top right of the cover, the chip at the bottom left. */
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcaseLast() = real("real_phone_showcase_last", artLibrary { it.copy(controllerMode = 2, gameStyle = 1, lastGameId = "snes-2") }.let { d -> d.copy(meta = d.meta + ("snes-2" to d.meta["snes-2"]!!.copy(favorite = true))) }, open = snes)
     /** From a game with everything to one with nothing: the cover and the name stay where they are. */
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcasePlain() = real("real_phone_showcase_plain", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }.let { d -> d.copy(meta = d.meta + ("snes-2" to GameMeta(cover = d.meta["snes-2"]!!.cover, hero = d.meta["snes-2"]!!.hero))) }, open = snes)
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcaseLongName() = real("real_phone_showcase_long", artLibrary { it.copy(controllerMode = 2, gameStyle = 1) }.let { d -> d.copy(meta = d.meta + ("snes-2" to d.meta["snes-2"]!!.copy(titleOverride = "The Legend of the Lantern Keepers and the Long Winter Road", summary = "A boy, his bat and three friends set out to stop a star that fell on a quiet town. On the way they meet strange people, stranger animals and a very old machine that remembers all of them."))) }, open = snes)

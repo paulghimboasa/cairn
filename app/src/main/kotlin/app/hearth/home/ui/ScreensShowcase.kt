@@ -606,7 +606,9 @@ private fun ShowcasePortrait(
                             },
                     ) {
                         CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(coverH), radius = FireSpec.TILE_RADIUS)
-                        if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(8.dp))
+                        // the same places as held sideways: the chip at the bottom left, the star at the top right
+                        if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(8.dp))
+                        if (d.meta[x.id]?.favorite == true) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp), 18.dp)
                     }
                 }
             }
