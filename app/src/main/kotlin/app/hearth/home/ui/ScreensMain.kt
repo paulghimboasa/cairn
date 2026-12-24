@@ -1075,7 +1075,7 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
             item { SettingRow("Hidden games", if (hiddenN == 0) "None" else "$hiddenN hidden", "Show") { vm.open(Screen.Games(id, true)) } }
 
             item { SectionTitle("Artwork") }
-            item { ChoiceRow("Box art shape", "Used for covers on this platform", ratios, ratios.indexOf(sys.artRatio).coerceAtLeast(0)) { i -> vm.updateSystem(id) { it.copy(artRatio = ratios[i]) } } }
+            item { DropRow(vm, "Box art shape", "Used for covers on this platform", ratios, ratios.indexOf(sys.artRatio).coerceAtLeast(0)) { i -> vm.updateSystem(id) { it.copy(artRatio = ratios[i]) } } }
             item {
                 DropRow(vm, "Resync artwork", "Fetches everything again from the sources and replaces the old pictures. Keeps the old one where nothing new is found", listOf("Covers only", "Details only", "Covers and details"), -1) { i -> vm.resyncSystem(id, if (i == 0) 0 else if (i == 1) 1 else 2) }
             }
