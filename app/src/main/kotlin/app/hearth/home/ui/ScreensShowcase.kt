@@ -284,7 +284,8 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
                 }
             } else {
                 Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Bottom) {
-                    if (hero == null) CoverArt(cover, g.title, sys?.artRatio ?: "2:3", Modifier.fillMaxHeight(0.8f).align(Alignment.Bottom), radius = 20.dp)
+                    // a 4:3 cover stays lower, so the words beside it keep their room
+                    if (hero == null) CoverArt(cover, g.title, sys?.artRatio ?: "2:3", Modifier.fillMaxHeight(if (sys?.artRatio == "4:3") 0.62f else 0.8f).align(Alignment.Bottom), radius = 20.dp)
                     // on a picture the words stand lower, down to the height of the hints, so more of it stays free
                     Column(Modifier.weight(1f).offset(y = if (onArt) 36.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Title()

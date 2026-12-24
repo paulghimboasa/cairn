@@ -596,6 +596,22 @@ abstract class FirelightShotsTest {
     private val snes: (AppViewModel) -> Unit = { vm -> vm.focusMemory["snes"] = "snes-2"; vm.open(Screen.Games("snes")) }
     @Test fun realGames() = real("real_games", artLibrary(), open = snes)
     @Test fun realGamesLight() = real("real_games_light", artLibrary { it.copy(theme = ThemeMode.LIGHT) }, open = snes)
+    /** SNES with 4:3 covers: some are box art close to that shape, some SteamGridDB's wide pictures, cropped from the centre. */
+    private fun covers43(settings: (Settings) -> Settings) = artLibrary(settings).let { d -> d.copy(
+        systems = d.systems.map { if (it.id == "snes") it.copy(artRatio = "4:3") else it },
+        meta = d.meta + (0..8).associate { i -> "snes-$i" to (d.meta["snes-$i"] ?: GameMeta()).copy(cover = if (i % 2 == 0) picture("box$i", 512, 373, hues[i]) else picture("grid$i", 460, 215, hues[i])) },
+    ) }
+    @Test fun realGamesGrid43() = real("real_games_grid_43", covers43 { it.copy(gameGrid = true) }, open = snes)
+    /** Favorites in 4:3: box art, a wide picture (both fill the shape), a square one (fitted) and a tall one (cropped). */
+    @Test fun realFavorites43() = real("real_favorites_43", covers43 { it.copy(gameGrid = true, favCoverShape = "4:3") }.let { d -> d.copy(meta = d.meta + listOf(
+        "snes-0" to picture("fav0", 512, 373, hues[0]), "snes-1" to picture("fav1", 460, 215, hues[1]), "snes-2" to picture("fav2", 512, 512, hues[2]), "snes-3" to picture("fav3", 600, 900, hues[3]),
+    ).associate { (id, c) -> id to d.meta[id]!!.copy(cover = c, favorite = true) }) }) { vm -> vm.open(Screen.Games("__fav")) }
+    @Test fun coverShapes() {
+        org.junit.Assert.assertEquals(listOf("2:3", "3:4", "1:1", "4:3", "16:9"), COVER_SHAPES)
+        org.junit.Assert.assertEquals("2:3", SystemCfg("snes", "SNES", "", emptyList(), "").artRatio)
+        org.junit.Assert.assertEquals("460x215,920x430", Scrapers.SteamGridDb.sizes("4:3"))
+        org.junit.Assert.assertEquals("600x900,342x482,660x930", Scrapers.SteamGridDb.sizes("3:4"))
+    }
     @Test fun realGamesGrid() = real("real_games_grid", artLibrary { it.copy(gameGrid = true) }, open = snes)
     @Test fun realGamesCards() = real("real_games_cards", artLibrary { it.copy(gameCards = true) }, open = snes)
     @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realGames43() = real("real_games_43", artLibrary(), open = snes)

@@ -916,7 +916,7 @@ private fun SetupSystemDialog(vm: AppViewModel, id: String) {
     LazyColumn(Modifier.heightIn(max = bodyMax)) {
         item { SectionTitle("Cover format") }
         item {
-            val shapes = listOf("2:3", "3:4", "1:1", "16:9")
+            val shapes = app.hearth.home.COVER_SHAPES
             DropRow(vm, "Cover format", "2:3 is the usual box art shape. Changeable later in the platform's settings", shapes, shapes.indexOf(sys.artRatio).coerceAtLeast(0)) { i -> vm.updateSystem(id) { it.copy(artRatio = shapes[i]) } }
         }
         item { SectionTitle(if (isPc) "GameNative export folder" else "Where are the games?") }
@@ -1015,7 +1015,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.CoverDialog(vm: AppVi
         }
     }
     LazyVerticalGrid(
-        GridCells.Adaptive(if (ratio == "16:9") 190.dp else 100.dp),
+        GridCells.Adaptive(coverColumn(ratio, 100.dp, 140.dp, 190.dp)),
         // as high as there is room; the buttons below always stay in view
         Modifier.weight(1f, fill = false).heightIn(max = if (LocalCompact.current) 560.dp else 260.dp), state = gridState,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(FireSpec.EDGE),

@@ -69,9 +69,12 @@ fun ratioValue(r: String): Float {
     return if (h == 0f) 0.75f else w / h
 }
 
+/** The least width of a column of covers in a grid: [tall] for the tall and square shapes, [landscape] for 4:3, [wide] for 16:9. */
+fun coverColumn(ratio: String, tall: Dp, landscape: Dp, wide: Dp): Dp = when (ratio) { "16:9" -> wide; "4:3" -> landscape; else -> tall }
+
 /**
  * A cover in a box of the given shape. With [uniform] the box shape wins over the picture: portrait pictures are cropped to fill it,
- * wide and square ones are fitted inside so nothing important is cut off.
+ * wide and square ones are fitted inside so nothing important is cut off. A 4:3 box also crops wide ones: SteamGridDB has no 4:3 pictures.
  */
 @Composable
 fun CoverArt(
@@ -85,7 +88,7 @@ fun CoverArt(
         contentAlignment = Alignment.Center,
     ) {
         if (file != null) {
-            val fit = uniform && imgRatio > 0.95f && kotlin.math.abs(imgRatio - ratioValue(ratio)) > 0.12f
+            val fit = uniform && imgRatio > 0.95f && !(ratio == "4:3" && imgRatio > 1.2f) && kotlin.math.abs(imgRatio - ratioValue(ratio)) > 0.12f
             AsyncImage(
                 model = file, contentDescription = title,
                 contentScale = if (fit) ContentScale.Fit else ContentScale.Crop,

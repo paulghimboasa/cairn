@@ -73,17 +73,19 @@ object Scrapers {
             }
         }
 
+        /** The sizes to ask for. There is no 4:3 one, so 4:3 takes the wide ones; they are shown cropped from the centre. */
+        fun sizes(ratio: String): String = when (ratio) {
+            "1:1" -> "512x512,1024x1024"
+            "4:3", "16:9" -> "460x215,920x430"
+            else -> "600x900,342x482,660x930"
+        }
+
         override fun search(title: String, ratio: String, key: String): List<CoverCandidate> {
             if (key.isBlank()) throw IOException("No API key")
             val h = mapOf("Authorization" to "Bearer $key")
             val found = parse(Net.get("https://www.steamgriddb.com/api/v2/search/autocomplete/" + enc(title), h)).jsonObject
             val id = found["data"]?.jsonArray?.firstOrNull()?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull ?: return emptyList()
-            val dims = when (ratio) {
-                "1:1" -> "512x512,1024x1024"
-                "16:9" -> "460x215,920x430"
-                else -> "600x900,342x482,660x930"
-            }
-            val grids = parse(Net.get("https://www.steamgriddb.com/api/v2/grids/game/$id?dimensions=$dims&types=static", h)).jsonObject
+            val grids = parse(Net.get("https://www.steamgriddb.com/api/v2/grids/game/$id?dimensions=${sizes(ratio)}&types=static", h)).jsonObject
             val arr: JsonArray = grids["data"]?.jsonArray ?: return emptyList()
             return arr.mapNotNull { e ->
                 val o: JsonObject = e.jsonObject

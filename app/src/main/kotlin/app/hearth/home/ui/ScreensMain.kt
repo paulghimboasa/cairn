@@ -548,7 +548,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             GameCards(vm, games, ratio, special, fi, { fi = it }, reqs, rowState) { i -> scope.launch { focusIdx(i) } }
         } else if (grid) {
             LazyVerticalGrid(
-                GridCells.Adaptive(if (ratio == "16:9") 200.dp else 120.dp), Modifier.fillMaxSize().fireBarFade(), state = gridState,
+                GridCells.Adaptive(coverColumn(ratio, 120.dp, 160.dp, 200.dp)), Modifier.fillMaxSize().fireBarFade(), state = gridState,
                 contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
                 horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
             ) {
@@ -1036,7 +1036,7 @@ fun SystemEditScreen(vm: AppViewModel, id: String) {
     val emu = Catalog.all(d).find { it.id == sys.emulatorId }
     val games = d.games[id].orEmpty()
     val folderOk = sys.folder.isNotBlank() && File(sys.folder).let { it.isDirectory && it.canRead() }
-    val ratios = listOf("1:1", "3:4", "2:3", "16:9")
+    val ratios = app.hearth.home.COVER_SHAPES
     val hiddenN = vm.gamesOf(id, true).size
 
     Frame(

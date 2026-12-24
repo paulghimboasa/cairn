@@ -42,6 +42,9 @@ data class EmulatorDef(
 /** One way to start a game with an emulator. The list of variants of an emulator is built in code, only the chosen id is saved. */
 data class LaunchVariant(val id: String, val label: String, val kind: LaunchKind, val spec: LaunchSpec?, val hint: String = "")
 
+/** The shapes a platform's covers can have, and those of Favorites and Recent: from tall to wide, in this order everywhere. */
+val COVER_SHAPES = listOf("2:3", "3:4", "1:1", "4:3", "16:9")
+
 @Serializable
 data class SystemCfg(
     val id: String,

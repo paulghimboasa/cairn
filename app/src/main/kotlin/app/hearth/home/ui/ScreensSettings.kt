@@ -295,7 +295,7 @@ private fun ViewsPage(vm: AppViewModel) {
             }
         }
         item {
-            val shapes = listOf("2:3", "3:4", "1:1", "16:9")
+            val shapes = app.hearth.home.COVER_SHAPES
             DropRow(vm, "Favorites and Recent cover shape", "One shape for the grid and card views of these lists. The list view keeps each platform's own shape", shapes, shapes.indexOf(s.favCoverShape).coerceAtLeast(0)) { i -> vm.set { x -> x.copy(favCoverShape = shapes[i]) } }
         }
         item { ChoiceRow("Apps", null, view, if (s.appsGrid) 1 else 0) { i -> vm.set { x -> x.copy(appsGrid = i == 1) } } }
