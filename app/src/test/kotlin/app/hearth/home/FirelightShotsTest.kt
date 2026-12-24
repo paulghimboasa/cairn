@@ -702,6 +702,15 @@ abstract class FirelightShotsTest {
     @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realGamePageFull43() = pageFull("real_game_page_full_43", ThemeMode.DARK)
     /** A background as wide as SteamGridDB's (about 3.1:1): three quarters of it show. */
     @Test fun realGamePageBanner() = real("real_game_page_banner", artLibrary(show).let { d -> d.copy(meta = d.meta + ("snes-2" to d.meta["snes-2"]!!.copy(hero = picture("banner", 1920, 620, 0xFF6E8FB5)))) }) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
+    @Test fun glowStaysReadable() {
+        fun of(c: Int, dark: Boolean) = app.hearth.home.ui.firelight.fireGlow(android.graphics.Bitmap.createBitmap(300, 100, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(c) }, dark).getPixel(32, 18)
+        val white = of(android.graphics.Color.WHITE, true); val black = of(android.graphics.Color.BLACK, false)
+        org.junit.Assert.assertTrue("white gets darker: " + Integer.toHexString(white), android.graphics.Color.red(white) in 170..185)
+        org.junit.Assert.assertTrue("black gets lighter: " + Integer.toHexString(black), android.graphics.Color.red(black) in 95..110)
+        org.junit.Assert.assertEquals("white stays on Light", android.graphics.Color.WHITE, of(android.graphics.Color.WHITE, false))
+        val blue = of(0xFF3A5A9A.toInt(), true)
+        org.junit.Assert.assertTrue("blue stays blue", android.graphics.Color.blue(blue) > android.graphics.Color.red(blue) + 90)
+    }
     @Test fun realGamePageNoText() = real("real_game_page_no_text", artLibrary(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-3")) }
     @Test fun realShowcaseLongName() = real("real_showcase_long_name", artLibrary(show).let { d -> d.copy(meta = d.meta + ("snes-2" to d.meta["snes-2"]!!.copy(titleOverride = "The Legend of the Lantern Keepers and the Long Winter Road to the Northern Sea"))) }, open = snes)
     @Test fun realGamePageNoArt() = real("real_game_page_no_art", library(show)) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }

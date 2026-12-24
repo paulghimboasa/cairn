@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.BasicText
 import app.hearth.home.ui.firelight.fireTitle
 import app.hearth.home.ui.firelight.FireBanner
 import app.hearth.home.ui.firelight.FireBannerSpec
+import app.hearth.home.ui.firelight.fireGlow
 import app.hearth.home.ui.firelight.FireArtLabel
 import app.hearth.home.ui.firelight.fireHalos
 import app.hearth.home.ui.firelight.hearth.LocalFire
@@ -178,11 +179,20 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
     androidx.compose.runtime.CompositionLocalProvider(LocalPal provides p, LocalFire provides p.fire) { Box(Modifier.fillMaxSize()) {
         // held upright only a narrow strip of the wide picture would show, far too big: there it is the soft one of Showcase and the start page
         if (upright()) Backdrop(hero, d.settings.bgBlur) else {
-            // held sideways it is sharp and in its own colours at the top, and melts into the warm room behind the words
+            // held sideways it is sharp and in its own colours at the top, gets more transparent on its way down, and its colours shine on behind the words
             Backdrop(null, 0)
             if (hero != null) {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
-                FireBanner(nameTop = { nameTop }) {
+                val dark = p.dark
+                FireBanner(
+                    nameTop = { nameTop },
+                    glow = {
+                        AsyncImage(
+                            remember(hero, dark) { coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(640).transformations(GlowTransformation(dark)).build() }, null, Modifier.fillMaxSize(),
+                            contentScale = ContentScale.FillBounds, filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                        )
+                    },
+                ) {
                     AsyncImage(
                         remember(hero) { coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(coil.size.Size.ORIGINAL).build() }, null, Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop, alignment = FireBannerSpec.ALIGN, filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
@@ -717,6 +727,12 @@ private fun logoRatio(f: File): Float = runCatching {
     val v = visibleBounds(bmp)
     (v[2] - v[0]).toFloat() / (v[3] - v[1]).coerceAtLeast(1)
 }.getOrDefault(3f)
+
+/** A picture's own colours without its shapes, see the kit's fireGlow. */
+private class GlowTransformation(private val dark: Boolean) : coil.transform.Transformation {
+    override val cacheKey: String = "glow-v1-$dark"
+    override suspend fun transform(input: android.graphics.Bitmap, size: coil.size.Size): android.graphics.Bitmap = fireGlow(input, dark)
+}
 
 /** The halo of a trimmed logo: its shape in [tint], blurred, on a picture larger by [PAD] of its height on every side. */
 private class HaloTransformation(private val tint: Int) : coil.transform.Transformation {

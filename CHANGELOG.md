@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-rc7
+**Firelight:** a softer picture on the game's page. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
+
+- A game's page held sideways: the picture no longer ends in a visible border. It gets more and more transparent on its way down, and its own colours shine on softly behind the words.
+
 ## 0.3.0-rc6
 **Firelight:** a new picture on the game's page and a new cover shape. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
 

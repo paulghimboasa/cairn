@@ -304,14 +304,17 @@ settings.
   there is artwork; the cover only stands in when there is none. The picture keeps its own colours and is a
   banner (`FireBanner`): over the whole width from the very top, 78 % of the screen's height, so SteamGridDB's very wide
   backgrounds show about three quarters of themselves instead of half. Behind it is the plain warm room (`FireBackdrop`
-  without artwork; black on AMOLED). The banner's lower part melts into it, without a visible start or end, so the words
-  stand on a calm ground. No veil lies on the picture, and nothing is toned down at the top. A picture that is not that
-  wide (16:9) loses more at the bottom than at the top (`FireBannerSpec.ALIGN`).
+  without artwork; black on AMOLED). The banner gets more and more transparent on its way down, without a visible start
+  or end. Its own colours shine on behind the words (`glow`, a tiny blurred bitmap from `fireGlow`, 42 % strong) and pass
+  into the room towards the bottom. `fireGlow` keeps very light pictures from getting too light in the dark looks and
+  very dark ones from getting too dark on Light, so the words stay readable. No veil lies on the picture, and nothing is
+  toned down at the top. A picture that is not that wide (16:9) loses more at the bottom than at the top
+  (`FireBannerSpec.ALIGN`).
   Everything on the picture uses the palette `pal.onArt()` (denser glass, a darker
   second text colour on Light). The platform's name and the clock with the battery each sit on a `FireArtLabel` beside
   the round buttons. The name has a soft halo in the background's colour (`fireHalos`, drawn twice), a logo the same in
   its own shape (Hearth: `HaloTransformation`). The words stand low: the line when it was last played is beside the hints
-  and ends before them. The banner begins to melt just above the name wherever that is (`nameTop`): a name of two lines, a high
+  and ends before them. Both fades follow the name (`nameTop`): a name of two lines, a high
   logo or a narrow screen (4:3) takes it up, a low name never pulls it down.
 - **Game page held upright** (`FireGameUpright`): the wide artwork would only show a narrow strip there, blown up until it
   is all pixels, so it is the soft background of Showcase and the start page (`FireBackdrop`, with the
