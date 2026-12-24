@@ -290,7 +290,7 @@ private fun ViewsPage(vm: AppViewModel) {
         if (s.gameStyle == 1) item { ToggleRow("Open game page first", "Held sideways, A on a game opens its page. Turn off to start the game directly. Held upright everything is on one screen and A starts the game. Hold A for the game menu", s.gamePageFirst) { v -> vm.set { x -> x.copy(gamePageFirst = v) } } }
         item { ChoiceRow("Platforms", null, view, if (s.platformGrid) 1 else 0) { i -> vm.set { x -> x.copy(platformGrid = i == 1) } } }
         item {
-            ChoiceRow("Games", "The button in the bottom bar switches between them", listOf("List", "Grid", "Cards"), if (s.gameCards) 2 else if (s.gameGrid) 1 else 0) { i ->
+            DropRow(vm, "Games", "The button in the bottom bar switches between them", listOf("List", "Grid", "Cards"), if (s.gameCards) 2 else if (s.gameGrid) 1 else 0) { i ->
                 vm.set { x -> x.copy(gameGrid = i == 1, gameCards = i == 2) }
             }
         }
@@ -412,7 +412,7 @@ private fun LibraryPage(vm: AppViewModel) {
         item { SettingRow("Add a platform") { vm.dialog = Dlg.AddSystem } }
         item { SettingRow("Order of platforms", "Also the order of L1 and R1 in a platform", "Change") { vm.reorderMode = true; vm.showPlatforms() } }
         item { SectionTitle("Games") }
-        item { ChoiceRow("Sort games by", null, listOf("Name", "Last played", "Most played"), s0.sort) { i -> vm.set { x -> x.copy(sort = i) } } }
+        item { DropRow(vm, "Sort games by", null, listOf("Name", "Last played", "Most played"), s0.sort) { i -> vm.set { x -> x.copy(sort = i) } } }
         item { ToggleRow("Clean up game names", "Hides tags such as (USA) and [!]", s0.cleanNames) { v -> vm.set { x -> x.copy(cleanNames = v) }; vm.rescan() } }
         if (d.meta.values.any { it.plays > 0 }) item {
             SettingRow("Reset times played", "Sets the counter of every game back to zero") {
