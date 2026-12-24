@@ -415,7 +415,7 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
                 }
             } else if (g != null) {
                 val ratio = if (special) d.settings.favCoverShape else (sys?.artRatio ?: "2:3")
-                if (upright()) ShowcasePortrait(vm, games, at, { idx = it }, ratio, lastGame?.id, fr)
+                if (upright()) ShowcasePortrait(vm, games, at, { idx = it }, ratio, lastGame?.id, special, fr)
                 else ShowcaseLandscape(vm, s.systemId, games, at, { idx = it }, ratio, lastGame?.id, special, fr)
             }
         }
@@ -544,7 +544,7 @@ private fun ShowcaseLandscape(
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ShowcasePortrait(
-    vm: AppViewModel, games: List<GameEntry>, at: Int, onAt: (Int) -> Unit, ratio: String, lastId: String?,
+    vm: AppViewModel, games: List<GameEntry>, at: Int, onAt: (Int) -> Unit, ratio: String, lastId: String?, special: Boolean,
     fr: androidx.compose.ui.focus.FocusRequester,
 ) {
     val d by vm.data.collectAsState()
@@ -606,7 +606,7 @@ private fun ShowcasePortrait(
                                 else if (pager.currentPage == page && !pager.isScrollInProgress) vm.play(x)
                             },
                     ) {
-                        CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(coverH), radius = FireSpec.TILE_RADIUS)
+                        CoverArt(remember(x.id, d.meta[x.id]?.cover) { vm.coverOf(x) }, x.title, ratio, Modifier.height(coverH), uniform = special, radius = FireSpec.TILE_RADIUS)
                         // the same places as held sideways: the chip at the bottom left, the star at the top right
                         if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(8.dp))
                         if (d.meta[x.id]?.favorite == true) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp), 18.dp)

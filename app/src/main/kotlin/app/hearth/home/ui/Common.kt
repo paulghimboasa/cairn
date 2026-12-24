@@ -74,7 +74,8 @@ fun coverColumn(ratio: String, tall: Dp, landscape: Dp, wide: Dp): Dp = when (ra
 
 /**
  * A cover in a box of the given shape. With [uniform] the box shape wins over the picture: portrait pictures are cropped to fill it,
- * wide and square ones are fitted inside so nothing important is cut off. A 4:3 box also crops wide ones: SteamGridDB has no 4:3 pictures.
+ * wide and square ones are fitted inside so nothing important is cut off. A wide box (4:3, 16:9) also crops wide ones:
+ * SteamGridDB's are a little wider than 16:9, and it has no 4:3 ones. Box art of about 4:3 stays whole in 16:9.
  */
 @Composable
 fun CoverArt(
@@ -88,7 +89,7 @@ fun CoverArt(
         contentAlignment = Alignment.Center,
     ) {
         if (file != null) {
-            val fit = uniform && imgRatio > 0.95f && !(ratio == "4:3" && imgRatio > 1.2f) && kotlin.math.abs(imgRatio - ratioValue(ratio)) > 0.12f
+            val fit = uniform && imgRatio > 0.95f && !(imgRatio > (when (ratio) { "4:3" -> 1.2f; "16:9" -> 1.6f; else -> Float.MAX_VALUE })) && kotlin.math.abs(imgRatio - ratioValue(ratio)) > 0.12f
             AsyncImage(
                 model = file, contentDescription = title,
                 contentScale = if (fit) ContentScale.Fit else ContentScale.Crop,

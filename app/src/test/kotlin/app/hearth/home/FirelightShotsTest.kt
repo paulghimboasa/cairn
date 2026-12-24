@@ -603,9 +603,15 @@ abstract class FirelightShotsTest {
     ) }
     @Test fun realGamesGrid43() = real("real_games_grid_43", covers43 { it.copy(gameGrid = true) }, open = snes)
     /** Favorites in 4:3: box art, a wide picture (both fill the shape), a square one (fitted) and a tall one (cropped). */
-    @Test fun realFavorites43() = real("real_favorites_43", covers43 { it.copy(gameGrid = true, favCoverShape = "4:3") }.let { d -> d.copy(meta = d.meta + listOf(
+    private fun mixedFavorites(settings: (Settings) -> Settings) = covers43(settings).let { d -> d.copy(meta = d.meta + listOf(
         "snes-0" to picture("fav0", 512, 373, hues[0]), "snes-1" to picture("fav1", 460, 215, hues[1]), "snes-2" to picture("fav2", 512, 512, hues[2]), "snes-3" to picture("fav3", 600, 900, hues[3]),
-    ).associate { (id, c) -> id to d.meta[id]!!.copy(cover = c, favorite = true) }) }) { vm -> vm.open(Screen.Games("__fav")) }
+    ).associate { (id, c) -> id to d.meta[id]!!.copy(cover = c, favorite = true) }) }
+    private val favs: (AppViewModel) -> Unit = { vm -> vm.open(Screen.Games("__fav")) }
+    @Test fun realFavorites43() = real("real_favorites_43", mixedFavorites { it.copy(gameGrid = true, favCoverShape = "4:3") }, open = favs)
+    /** In 16:9 the wide picture fills the shape too; box art and the square one stay whole. */
+    @Test fun realFavorites169() = real("real_favorites_169", mixedFavorites { it.copy(gameGrid = true, favCoverShape = "16:9") }, open = favs)
+    /** The upright Showcase follows the same rules as the grid: the square cover in the middle is whole in 2:3. */
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneShowcaseFavorites() = real("real_phone_showcase_favorites", mixedFavorites { it.copy(controllerMode = 2, gameStyle = 1) }) { vm -> vm.focusMemory["__fav"] = "snes-2"; favs(vm) }
     @Test fun coverShapes() {
         org.junit.Assert.assertEquals(listOf("2:3", "3:4", "1:1", "4:3", "16:9"), COVER_SHAPES)
         org.junit.Assert.assertEquals("2:3", SystemCfg("snes", "SNES", "", emptyList(), "").artRatio)
