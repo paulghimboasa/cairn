@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import app.hearth.home.ui.SettingsPages
 import app.hearth.home.ui.AppRoot
 import app.hearth.home.ui.firelight.*
 import app.hearth.home.ui.firelight.hearth.*
@@ -141,7 +142,7 @@ abstract class FirelightShotsTest {
     }
 
     @Test fun settingsHearth() = board("settings_hearth") { pal ->
-        FireSettingsHome(FireApp.Hearth, "Hearth", HearthSettingsCards, pal, 0, headerRight = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus("16:48", 82, pal) }, barLeft = { FireButton("Search settings", pal, false, height = 42.dp) })
+        FireSettingsHome(FireApp.Hearth, "Hearth", HearthSettingsCards, pal, 0, onBack = {}, headerRight = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus("16:48", 82, pal) }, barLeft = { FireButton("Search settings", pal, false, height = 42.dp) })
     }
 
     @Test fun setup() = board("setup") { pal ->
@@ -288,6 +289,7 @@ abstract class FirelightShotsTest {
         val names = listOf("Library", "Artwork", "Emulators", "Look and sound", "Controls", "System")
         FireSettingsPage(
             FireApp.Hearth, "Hearth", names[page], fireSettingsTabs(HearthSettingsCards), fireSettingsTabIndex(page), pal,
+            onBack = {},
             headerRight = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus("16:48", 82, pal) },
             barLeft = { FireButton("Search settings", pal, false, height = 42.dp) },
             about = { FireAboutPanel(title, text, pal, extra = extra) }, rows = rows,
@@ -674,7 +676,7 @@ abstract class FirelightShotsTest {
     @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realCardsCamera() = real("real_cards_camera", artLibrary { it.copy(gameCards = true) }, camera = 50 to 0, open = snes)
     @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realShowcaseCamera() = real("real_showcase_camera", artLibrary { it.copy(gameStyle = 1) }, camera = 50 to 0, open = snes)
     @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realQamCamera() = real("real_qam_camera", artLibrary(), camera = 0 to 50) { vm -> snes(vm); vm.qamTab = "quick"; vm.qam = true }
-    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realSetCamera() = real("real_set_camera", library(), camera = 50 to 0) { vm -> vm.openSettingsPage(0) }
+    @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realSetCamera() = real("real_set_camera", library(), camera = 50 to 0) { vm -> vm.openSettingsPage(SettingsPages.LIBRARY) }
     @Test @Config(qualifiers = "w1280dp-h576dp-land-mdpi") fun realMenuCamera() = real("real_menu_camera", library(), camera = 0 to 50) { vm -> vm.dialog = Dlg.Pick("Menu", listOf("Settings", "Change view", "Add platform"), -1, listOf(FireIcons.settings, FireIcons.apps, FireIcons.addPlatform), menu = true) {} }
 
     // ---- Showcase and the game page
@@ -817,7 +819,7 @@ abstract class FirelightShotsTest {
 
     /** From page to page in Settings the focus goes straight to the new page, never by way of the back arrow. */
     @Test fun settingsPagesKeepTheFocus() = real("real_settings_pages", library(), then = { vm, _ ->
-        rule.runOnUiThread { vm.openSettingsPage(0) }; step(900)
+        rule.runOnUiThread { vm.openSettingsPage(SettingsPages.LIBRARY) }; step(900)
         fun swap(what: String, act: () -> Unit) {
             val before = app.hearth.home.ui.LastFocus.current
             rule.runOnUiThread { act() }
@@ -854,10 +856,10 @@ abstract class FirelightShotsTest {
             sounds("a move", f["Move"]!!) { press(down) }
             sounds("the Start menu", f["Select"]!!) { InputBus.events.tryEmit(Pad.START) }
             sounds("B closes it", f["Back"]!!) { ui { vm.back() } }
-            ui { vm.openSettingsPage(0) }
+            ui { vm.openSettingsPage(SettingsPages.LIBRARY) }
             sounds("R1 in Settings", f["Tab"]!!) { InputBus.events.tryEmit(Pad.R1) }
             sounds("B to the cards", f["Back"]!!) { ui { vm.back() } }
-            ui { vm.openSettingsPage(3) }
+            ui { vm.openSettingsPage(SettingsPages.LOOK) }
             sounds("a slider's window", f["Select"]!!) { ui { vm.dialog = Dlg.Slider("Test", 0, 1, 0, "") { } } }
             sounds("a step", f["Move"]!!) { press(right) }
             sounds("its end", f["Edge"]!!) { press(right) }
@@ -958,7 +960,7 @@ abstract class FirelightShotsTest {
     @Test fun quickMenuPull() = pull("real_qam_pull", false)
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun phoneQuickMenuPull() = pull("real_phone_qam_pull", true)
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneQam() = real("real_phone_qam", artLibrary { quick(it).copy(controllerMode = 2) }) { vm -> snes(vm); vm.qam = true }
-    @Test fun realQuickButtonSettings() = real("real_quick_button_settings", artLibrary(quick)) { vm -> vm.openSettingsPage(3) }
+    @Test fun realQuickButtonSettings() = real("real_quick_button_settings", artLibrary(quick)) { vm -> vm.openSettingsPage(SettingsPages.LOOK) }
     @Test fun realQuickButtonGame() = real("real_quick_button_game", artLibrary { quick(it).copy(gameStyle = 1) }) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneQuickButtonGame() = real("real_phone_quick_button_game", artLibrary { quick(it).copy(controllerMode = 2, gameStyle = 1) }.withLogo()) { vm -> snes(vm); vm.open(Screen.Game("snes-2")) }
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneQuickButtonPlatform() = real("real_phone_quick_button_platform", artLibrary { quick(it).copy(controllerMode = 2) }) { vm -> snes(vm); vm.open(Screen.SystemEdit("snes")) }
@@ -1067,21 +1069,21 @@ abstract class FirelightShotsTest {
     @Test fun realSettingsLight() = real("real_settings_light", library { it.copy(theme = ThemeMode.LIGHT) }) { vm -> vm.open(Screen.Settings) }
     @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realSettings43() = real("real_settings_43", library()) { vm -> vm.open(Screen.Settings) }
     private fun page(name: String, n: Int) = real(name, library()) { vm -> vm.openSettingsPage(n) }
-    @Test fun realSetLibrary() = page("real_set_library", 0)
-    @Test fun realSetArtwork() = page("real_set_artwork", 1)
-    @Test fun realSetEmulators() = page("real_set_emulators", 2)
-    @Test fun realSetLook() = page("real_set_look", 3)
+    @Test fun realSetLibrary() = page("real_set_library", SettingsPages.LIBRARY)
+    @Test fun realSetArtwork() = page("real_set_artwork", SettingsPages.ARTWORK)
+    @Test fun realSetEmulators() = page("real_set_emulators", SettingsPages.EMULATORS)
+    @Test fun realSetLook() = page("real_set_look", SettingsPages.LOOK)
     /** The switch for the lights around the sticks, only on devices that have them. */
     @Test fun realSetLights() = real("real_set_lights", library().let { it.copy(settings = it.settings.copy(rootGranted = true)) }, then = { _, settle -> repeat(8) { press(down); settle(60) }; settle(600) }) { vm ->
         android.provider.Settings.System.putString(org.robolectric.RuntimeEnvironment.getApplication().contentResolver, StickLights.ENABLED, "1,1")
-        vm.syncSticks(); vm.openSettingsPage(3)
+        vm.syncSticks(); vm.openSettingsPage(SettingsPages.LOOK)
     }
     /** "Match the sticks": without Save nothing stays, with Save the row says so. */
     private fun sticksOn(tune: StickTune = StickTune()) = library().let { it.copy(settings = it.settings.copy(rootGranted = true, stickLights = true, stickRed = tune.red, stickGreen = tune.green, stickBlue = tune.blue)) }
     private fun lightsHere(vm: AppViewModel) {
         val cr = org.robolectric.RuntimeEnvironment.getApplication().contentResolver
         android.provider.Settings.System.putString(cr, StickLights.ENABLED, "1,1")
-        vm.syncSticks(); vm.openSettingsPage(3)
+        vm.syncSticks(); vm.openSettingsPage(SettingsPages.LOOK)
     }
     @Test fun realSetMatchRow() = real("real_set_match_row", sticksOn(StickTune(green = -30)), then = { _, settle -> repeat(7) { press(down); settle(60) }; settle(600) }) { vm -> lightsHere(vm) }
     @Test fun realSetMatch() = real("real_set_match", sticksOn(), then = { vm, settle ->
@@ -1099,7 +1101,7 @@ abstract class FirelightShotsTest {
         open(); press(down); settle(300)
     }) { vm -> lightsHere(vm) }
     /** The end of the page: the sounds, their volume, vibration. */
-    @Test fun realSetSound() = real("real_set_sound", library(), then = { _, settle -> repeat(30) { press(down); settle(60) }; settle(600) }) { vm -> vm.openSettingsPage(3) }
+    @Test fun realSetSound() = real("real_set_sound", library(), then = { _, settle -> repeat(30) { press(down); settle(60) }; settle(600) }) { vm -> vm.openSettingsPage(SettingsPages.LOOK) }
     /** Its slider is heard while it moves; without Save the old volume comes back. */
     @Test fun realSetVolume() = real("real_set_volume", library(), then = { vm, settle ->
         val kit = app.hearth.home.ui.firelight.FireSounds
@@ -1113,12 +1115,12 @@ abstract class FirelightShotsTest {
         org.junit.Assert.assertEquals("off", 0f, kit.volume, 0.001f)
         rule.runOnUiThread { vm.set { x -> x.copy(uiVolume = 60) } }; settle(400)
         open()
-    }) { vm -> vm.openSettingsPage(3) }
-    @Test fun realSetViews() = page("real_set_views", 4)
-    @Test fun realSetControls() = page("real_set_controls", 5)
-    @Test fun realSetBackup() = page("real_set_backup", 6)
-    @Test fun realSetSystem() = page("real_set_system", 7)
-    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realSetUpright() = real("real_set_upright", library { it.copy(controllerMode = 2) }) { vm -> vm.openSettingsPage(3) }
+    }) { vm -> vm.openSettingsPage(SettingsPages.LOOK) }
+    @Test fun realSetViews() = page("real_set_views", SettingsPages.VIEWS)
+    @Test fun realSetControls() = page("real_set_controls", SettingsPages.CONTROLS)
+    @Test fun realSetBackup() = page("real_set_backup", SettingsPages.BACKUP)
+    @Test fun realSetSystem() = page("real_set_system", SettingsPages.SYSTEM)
+    @Test @Config(qualifiers = "w720dp-h1280dp-port-mdpi") fun realSetUpright() = real("real_set_upright", library { it.copy(controllerMode = 2) }) { vm -> vm.openSettingsPage(SettingsPages.LOOK) }
 
     // ---- setup, splash, tours
     private fun setupData(n: Int, change: (Settings) -> Settings = { it }) =
@@ -1156,7 +1158,7 @@ abstract class FirelightShotsTest {
     @Test fun realSetupArtTyped() = setupStep("real_setup_art_typed", 4) { it.copy(autoCover = true, steamGridKey = "k") }
     @Test fun realSetupArtRejected() = setupStep("real_setup_art_rejected", 4) { it.copy(autoCover = true, steamGridKey = "k", steamGridBad = true) }
     @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneSetupArt() = setupStep("real_phone_setup_art", 4) { it.copy(autoCover = true, steamGridKey = "k", keysFromBackup = listOf("steamGridKey"), controllerMode = 2) }
-    @Test fun realSettingsKeys() = real("real_set_keys", library { it.copy(steamGridKey = "k") }) { vm -> vm.openSettingsPage(1) }
+    @Test fun realSettingsKeys() = real("real_set_keys", library { it.copy(steamGridKey = "k") }) { vm -> vm.openSettingsPage(SettingsPages.ARTWORK) }
     @Test fun realSetupGames() = setupStep("real_setup_games", 2)
     @Test fun realSetupArt() = setupStep("real_setup_art", 4)
     @Test fun realSetupLook() = setupStep("real_setup_look", 6)

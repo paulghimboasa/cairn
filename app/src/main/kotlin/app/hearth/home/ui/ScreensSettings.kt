@@ -22,7 +22,8 @@ import androidx.compose.foundation.focusGroup
 import app.hearth.home.ui.firelight.hearth.LocalItemFocused
 import app.hearth.home.ui.firelight.fireGlass
 import app.hearth.home.ui.firelight.FireTabs
-import app.hearth.home.ui.firelight.FireTab
+import app.hearth.home.ui.firelight.fireSettingsTabIndex
+import app.hearth.home.ui.firelight.fireSettingsTabs
 import app.hearth.home.ui.firelight.FireSpec
 import app.hearth.home.ui.firelight.FireIcons
 import app.hearth.home.ui.firelight.FireHintKey
@@ -82,26 +83,29 @@ import kotlin.math.roundToInt
 import app.hearth.home.ThemeMode
 import app.hearth.home.Updater
 
-/** The pages of Settings, in the order of their cards. */
+/** The pages of Settings, in the order of their cards: Hearth's own first, then the three every app of the suite has. */
 object SettingsPages {
     const val LIBRARY = 0
     const val ARTWORK = 1
     const val EMULATORS = 2
-    const val LOOK = 3
-    const val VIEWS = 4
-    const val CONTROLS = 5
-    const val BACKUP = 6
+    const val VIEWS = 3
+    const val BACKUP = 4
+    const val LOOK = 5
+    const val CONTROLS = 6
     const val SYSTEM = 7
+
+    /** How many pages are Hearth's own; the line between the tabs stands after them. */
+    const val OWN = 5
 }
 
 private val settingsCards = listOf(
     FireCardSpec(FireIcons.folder, "Library", "Platforms, folders, sorting"),
     FireCardSpec(FireIcons.image, "Artwork", "Covers, details, keys"),
     FireCardSpec(FireIcons.chip, "Emulators", "What starts your games"),
-    FireCardSpec(FireIcons.theme, "Look and sound", "Theme, accent, icons, sounds"),
     FireCardSpec(FireIcons.home, "Home and layout", "Start screen, Showcase, lists"),
-    FireCardSpec(FireIcons.pad, "Controls", "Buttons, quick menu"),
     FireCardSpec(FireIcons.restart, "Backup", "Save, restore, import"),
+    FireCardSpec(FireIcons.theme, "Look and sound", "Theme, accent, icons, sounds"),
+    FireCardSpec(FireIcons.pad, "Controls", "Buttons, quick menu"),
     FireCardSpec(FireIcons.system, "System", "Updates, access, help"),
 )
 
@@ -194,7 +198,10 @@ private fun SettingsDetail(vm: AppViewModel, page: Int) {
             Row(Modifier.fillMaxWidth().padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (LocalController.current) FireHintKey("L1", p.fire, dim = true, size = FireSpec.HINT_KEY_COMPACT)
                 Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(scroll)) {
-                    FireTabs(settingsCards.map { FireTab(it.title) }, page, p.fire, focused = false, keys = false, animate = LocalAnim.current, tabModifier = { i ->
+                    val tabs = fireSettingsTabs(settingsCards.take(SettingsPages.OWN), settingsCards.drop(SettingsPages.OWN))
+                    FireTabs(tabs, fireSettingsTabIndex(page, SettingsPages.OWN), p.fire, focused = false, keys = false, animate = LocalAnim.current, tabModifier = { tab ->
+                        // the line counts as a tab
+                        val i = if (tab < SettingsPages.OWN) tab else tab - 1
                         Modifier.pointerInput(i) { detectTapGestures { if (i != vm.settingsPage) Sounds.play(FireSound.Tab); vm.parkFocus(); vm.settingsPage = i } }
                     })
                 }
