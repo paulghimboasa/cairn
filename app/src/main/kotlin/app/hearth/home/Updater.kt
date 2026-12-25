@@ -41,15 +41,20 @@ object Updater {
         return test(remote) > test(current)
     }
 
+    /** The release with the highest version. GitHub's own order does not help: it lists rc9 before rc10 of the same day. */
+    fun newest(releases: List<JsonObject>): JsonObject? {
+        fun tag(r: JsonObject) = r["tag_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        // "latest-debug" is a build for testing, never an update
+        return releases.filter { Regex("v?\\d.*").matches(tag(it)) }.reduceOrNull { best, r -> if (isNewer(tag(r), tag(best))) r else best }
+    }
+
     fun check(settings: Settings): UpdateInfo {
         val repo = repo(settings)
         // the Firelight alpha is its own app: the normal releases are not updates of it
         if (BuildConfig.FIRELIGHT) return UpdateInfo(BuildConfig.VERSION_NAME, null, null, "https://github.com/$repo", prerelease = true, newer = false)
         if (repo == "OWNER/REPO" || !repo.contains('/')) throw IOException("No GitHub repository is set for updates")
         val rel: JsonObject = if (settings.prerelease) {
-            Scrapers.parse(Net.get("https://api.github.com/repos/$repo/releases?per_page=5")).jsonArray.map { it.jsonObject }
-                // "latest-debug" is a build for testing, never an update
-                .firstOrNull { Regex("v?\\d.*").matches(it["tag_name"]?.jsonPrimitive?.contentOrNull.orEmpty()) }
+            newest(Scrapers.parse(Net.get("https://api.github.com/repos/$repo/releases?per_page=30")).jsonArray.map { it.jsonObject })
                 ?: throw IOException("No releases found")
         } else {
             Scrapers.parse(Net.get("https://api.github.com/repos/$repo/releases/latest")).jsonObject

@@ -470,4 +470,15 @@ class SuiteTest {
         val other = start("com.retroarch")
         assertNull(other.options); assertNull(other.intent.identifier)
     }
+
+    /** The order GitHub really answered in on the day of rc10: the check has to find rc10, and later the finished version. */
+    @Test fun theNewestReleaseIsFoundInAnyOrder() {
+        fun list(vararg tags: String) = tags.map { kotlinx.serialization.json.JsonObject(mapOf("tag_name" to kotlinx.serialization.json.JsonPrimitive(it))) }
+        fun newest(vararg tags: String) = (Updater.newest(list(*tags))?.get("tag_name") as? kotlinx.serialization.json.JsonPrimitive)?.content
+        assertEquals("v0.3.0-rc10", newest("v0.3.0-rc9", "v0.3.0-rc8", "v0.3.0-rc10", "v0.3.0-rc7", "v0.2.2", "latest-debug"))
+        assertEquals("v0.3.0", newest("v0.3.0-rc10", "v0.3.0", "v0.3.0-rc9"))
+        assertEquals("v0.3.1-rc1", newest("v0.3.0", "v0.3.1-rc1", "latest-debug"))
+        assertNull(newest("latest-debug"))
+        assertTrue(Updater.isNewer("v0.3.0-rc10", "0.3.0-rc9"))
+    }
 }
