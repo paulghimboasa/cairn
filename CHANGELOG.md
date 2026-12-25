@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-rc9
+**Firelight:** the quick menu's edge. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
+
+- The quick menu's thin edge runs along its upper and lower side too, and held upright down both sides, instead of ending after the corners.
+
 ## 0.3.0-rc8
 **Firelight:** lists for settings and rounder corners. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
 
