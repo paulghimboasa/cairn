@@ -356,7 +356,7 @@ abstract class FirelightShotsTest {
         FireLicences(
             FireApp.Hearth,
             listOf(FireLicence("Fraunces", "SIL Open Font License 1.1", "Copyright 2020 The Fraunces Project Authors", ofl), FireLicence("Inter", "SIL Open Font License 1.1", "", ofl), FireLicence("Coil", "Apache License 2.0", "", ""), FireLicence("Jetpack Compose", "Apache License 2.0", "", ""), FireLicence("Lemuroid", "GPL 3.0", "", ""), FireLicence("Kotlin", "Apache License 2.0", "", "")),
-            0, pal, headerRight = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus("16:48", 82, pal) },
+            0, pal, onBack = {}, headerRight = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus("16:48", 82, pal) },
         )
     }
 
