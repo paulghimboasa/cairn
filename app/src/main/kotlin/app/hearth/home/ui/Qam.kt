@@ -9,7 +9,9 @@ import app.hearth.home.ui.firelight.fireInk
 import app.hearth.home.ui.firelight.fireBarFade
 import app.hearth.home.RadioNames
 import app.hearth.home.ui.firelight.FireIcons
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
@@ -269,7 +271,7 @@ fun QamPanel(vm: AppViewModel) {
         Modifier.fillMaxSize().drawBehind { drawRect(p.fire.scrim, alpha = 1f - vm.qamSlide.away) }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() },
     ) {
-        val shape = if (compact) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(0.dp)
+        val shape = if (compact) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
         val place = if (compact) Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.78f)
         else Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(minOf(FireQuickSpec.PANEL_WIDTH, LocalScreenSize.current.width * 0.62f) + cameraEnd()) // the glass goes on to the edge behind the camera
         val hints = when {
@@ -339,7 +341,19 @@ fun QamPanel(vm: AppViewModel) {
 /** The dark glass of the quick menu, as the kit's FireQuickPanel draws it: opaque enough that nothing behind it shows through its text. */
 private fun Modifier.quickPanel(f: FirePal, sheet: Boolean): Modifier = this
     .background(when (f.mode) { FireMode.Amoled -> f.solid; FireMode.Light -> f.tint(Color(0xF7FBF4EC)); FireMode.Dark -> f.tint(Color(0xF71E0F09)) })
-    .drawBehind { if (sheet) drawRect(f.line, size = Size(size.width, 1.dp.toPx())) else drawRect(f.line, size = Size(1.dp.toPx(), size.height)) }
+    .drawBehind {
+        // the thin edge runs along the open side and round its two corners; the sides against the screen's edges get none
+        val w = 1.dp.toPx(); val h = w / 2; val d = (22.dp.toPx() - h) * 2
+        val edge = Path()
+        if (sheet) {
+            edge.arcTo(Rect(h, h, h + d, h + d), 180f, 90f, true)
+            edge.arcTo(Rect(size.width - h - d, h, size.width - h, h + d), 270f, 90f, false)
+        } else {
+            edge.arcTo(Rect(h, h, h + d, h + d), 270f, -90f, true)
+            edge.arcTo(Rect(h, size.height - h - d, h + d, size.height - h), 180f, -90f, false)
+        }
+        drawPath(edge, f.line, style = Stroke(w))
+    }
 
 @Composable
 private fun QamHeader(title: String, sub: String, modifier: Modifier) {
