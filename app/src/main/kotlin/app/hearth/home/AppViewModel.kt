@@ -17,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -159,6 +158,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var launching by mutableStateOf<String?>(null)
     /** True while Hearth is not on screen (another app is in front). The Starting screen waits for it during a Cauldron handover. */
     var hostStopped by mutableStateOf(false)
+    /** True while Hearth is the app in front. False from the moment another app is starting over it, before that app shows anything. */
+    var hostFront by mutableStateOf(true)
     var update by mutableStateOf<UpdateInfo?>(null)
     var apps by mutableStateOf<List<AppInfo>>(emptyList())
     var settingsPage by mutableStateOf(0)
@@ -968,10 +969,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 LaunchEngine.launch(ctx, g, sys, Catalog.system(sys.catalogId ?: sys.id), emu, d.meta[g.id], variantId)
             }
             // Keep the Starting screen up until the game has taken over, so Hearth's own screen does not flash in between (Cauldron opens on
-            // the same picture, so the two read as one). Never longer than 2.5 s, in case the other app is slow to come up.
+            // the same picture, so the two read as one). See [untilTakenOver].
             if (res.ok) {
                 startedAt = System.currentTimeMillis()
-                withTimeoutOrNull(2500) { snapshotFlow { hostStopped }.first { it } }
+                untilTakenOver(snapshotFlow { hostStopped to hostFront })
             }
             launching = null
             store.update { cur ->

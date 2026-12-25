@@ -1,5 +1,6 @@
 package app.hearth.home
 
+import kotlinx.coroutines.flow.first
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -345,4 +346,14 @@ object LaunchEngine {
             "NO_HISTORY" -> append(" --activity-no-history")
         }
     }
+}
+
+/**
+ * Waits until a started game has the screen. [host]: is Hearth's own screen covered, and is Hearth in front.
+ * If nothing opens within [quick], nothing will. Once the other app is on its way, a cold start can take several seconds, so
+ * the Starting picture stays until that app covers it, until Hearth is in front again (the app closed itself), or [slow].
+ */
+internal suspend fun untilTakenOver(host: kotlinx.coroutines.flow.Flow<Pair<Boolean, Boolean>>, quick: Long = 2500, slow: Long = 12_000) {
+    val onItsWay = kotlinx.coroutines.withTimeoutOrNull(quick) { host.first { (covered, front) -> covered || !front } } ?: return
+    if (!onItsWay.first) kotlinx.coroutines.withTimeoutOrNull(slow) { host.first { (covered, front) -> covered || front } }
 }

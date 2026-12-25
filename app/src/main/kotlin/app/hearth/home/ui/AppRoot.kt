@@ -78,6 +78,8 @@ fun AppRoot(vm: AppViewModel) {
     val lifeOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifeOwner) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) vm.hostFront = true
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) vm.hostFront = false
             if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) vm.hostStopped = true
             if (e == androidx.lifecycle.Lifecycle.Event.ON_START) { if (vm.hostStopped) vm.cameBack(); vm.hostStopped = false }
         }

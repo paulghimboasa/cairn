@@ -1,6 +1,7 @@
 package app.hearth.home
 
 import app.hearth.home.ui.firelight.HearthFolder
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -480,5 +481,20 @@ class SuiteTest {
         assertEquals("v0.3.1-rc1", newest("v0.3.0", "v0.3.1-rc1", "latest-debug"))
         assertNull(newest("latest-debug"))
         assertTrue(Updater.isNewer("v0.3.0-rc10", "0.3.0-rc9"))
+    }
+
+    /** The Starting picture stays while a slow app opens, and goes when nothing opens or the app closes itself. */
+    @Test fun startingStaysUntilTheGameHasTheScreen() {
+        fun took(vararg steps: Pair<Long, Pair<Boolean, Boolean>>): Long = kotlinx.coroutines.runBlocking {
+            val host = kotlinx.coroutines.flow.MutableStateFlow(false to true)
+            val play = launch { for ((ms, v) in steps) { kotlinx.coroutines.delay(ms); host.value = v } }
+            val t = System.nanoTime()
+            untilTakenOver(host, quick = 300, slow = 1500)
+            ((System.nanoTime() - t) / 1_000_000).also { play.cancel() }
+        }
+        assertTrue("nothing opened", took() in 250..700)
+        assertTrue("a slow start is waited for", took(20L to (false to false), 700L to (true to false)) in 650..1300)
+        assertTrue("the app closed itself", took(20L to (false to false), 200L to (false to true)) in 150..650)
+        assertTrue("never without an end", took(20L to (false to false)) in 1400..2300)
     }
 }
