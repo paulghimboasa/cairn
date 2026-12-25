@@ -342,15 +342,19 @@ fun QamPanel(vm: AppViewModel) {
 private fun Modifier.quickPanel(f: FirePal, sheet: Boolean): Modifier = this
     .background(when (f.mode) { FireMode.Amoled -> f.solid; FireMode.Light -> f.tint(Color(0xF7FBF4EC)); FireMode.Dark -> f.tint(Color(0xF71E0F09)) })
     .drawBehind {
-        // the thin edge runs along the open side and round its two corners; the sides against the screen's edges get none
+        // the thin edge runs round the panel; only the side it slides in from, against the screen's edge, gets none
         val w = 1.dp.toPx(); val h = w / 2; val d = (22.dp.toPx() - h) * 2
         val edge = Path()
         if (sheet) {
-            edge.arcTo(Rect(h, h, h + d, h + d), 180f, 90f, true)
+            edge.moveTo(h, size.height)
+            edge.arcTo(Rect(h, h, h + d, h + d), 180f, 90f, false)
             edge.arcTo(Rect(size.width - h - d, h, size.width - h, h + d), 270f, 90f, false)
+            edge.lineTo(size.width - h, size.height)
         } else {
-            edge.arcTo(Rect(h, h, h + d, h + d), 270f, -90f, true)
+            edge.moveTo(size.width, h)
+            edge.arcTo(Rect(h, h, h + d, h + d), 270f, -90f, false)
             edge.arcTo(Rect(h, size.height - h - d, h + d, size.height - h), 180f, -90f, false)
+            edge.lineTo(size.width, size.height - h)
         }
         drawPath(edge, f.line, style = Stroke(w))
     }
