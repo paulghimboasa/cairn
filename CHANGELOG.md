@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-rc11
+**Firelight:** the handover to Cauldron, second part. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
+
+- The Starting picture stays until the game has the screen, also when the other app takes long to open. Before, the game list could show for a moment.
+- The update check finds the highest version. Before, it could miss a new pre-release (0.3.0-rc10 was not found).
+
 ## 0.3.0-rc10
 **Firelight:** the handover to Cauldron. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
 
