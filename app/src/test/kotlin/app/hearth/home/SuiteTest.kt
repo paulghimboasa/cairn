@@ -489,12 +489,12 @@ class SuiteTest {
             val host = kotlinx.coroutines.flow.MutableStateFlow(false to true)
             val play = launch { for ((ms, v) in steps) { kotlinx.coroutines.delay(ms); host.value = v } }
             val t = System.nanoTime()
-            untilTakenOver(host, quick = 300, slow = 1500)
+            untilTakenOver(host, quick = 300)
             ((System.nanoTime() - t) / 1_000_000).also { play.cancel() }
         }
         assertTrue("nothing opened", took() in 250..700)
         assertTrue("a slow start is waited for", took(20L to (false to false), 700L to (true to false)) in 650..1300)
         assertTrue("the app closed itself", took(20L to (false to false), 200L to (false to true)) in 150..650)
-        assertTrue("never without an end", took(20L to (false to false)) in 1400..2300)
+        assertTrue("Cauldron asks something over it, then Cancel", took(20L to (false to false), 1500L to (false to true)) in 1450..2300)
     }
 }
