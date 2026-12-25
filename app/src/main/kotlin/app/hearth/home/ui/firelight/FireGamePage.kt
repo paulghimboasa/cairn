@@ -264,7 +264,7 @@ private fun soften(p: FloatArray, w: Int, h: Int, r: Int = 4) {
  */
 fun FirePal.onArt(): FirePal = copy(
     glass = if (mode == FireMode.Amoled) glass else glass.copy(alpha = 0.82f),
-    sub = if (isDark) sub else tint(Color(0xFF6A4C3B)),
+    sub = if (isDark) sub else tint(Color(0xFF5E4F47)),
 )
 
 /** A label right on a sharp picture, in the glass of the round buttons: the platform's name, the clock with the battery. [pal] is [onArt]. */

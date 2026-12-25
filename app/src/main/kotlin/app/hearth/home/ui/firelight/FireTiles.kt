@@ -227,7 +227,7 @@ fun FireCover(
     ) {
         if (art != null) art() else FireMissingCover(title, pal, Modifier.fillMaxSize(), showTitle = !showTitle)
         if (showTitle) {
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(pal.tint(Color(0xC7160A06))).padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(pal.tint(Color(0xC7120C0A))).padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)) {
                 BasicText(title, style = fireText(FireType.SMALL, pal.tint(Color(0xFFFFF3E6)), FontWeight.SemiBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -244,7 +244,7 @@ fun FireMissingCover(title: String, pal: FirePal, modifier: Modifier = Modifier,
                 drawRect(
                     Brush.radialGradient(
                         0f to pal.tint(Color(0xFFE0702E)).copy(alpha = 0.45f),
-                        0.5f to pal.tint(Color(0xFF8A3A1A)).copy(alpha = 0.18f),
+                        0.5f to pal.tint(Color(0xFF6E4636)).copy(alpha = 0.18f),
                         1f to Color.Transparent,
                         center = Offset(size.width / 2f, size.height * 1.15f),
                         radius = maxOf(size.width, size.height) * 0.9f,

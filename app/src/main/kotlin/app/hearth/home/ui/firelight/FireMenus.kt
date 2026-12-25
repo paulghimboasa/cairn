@@ -57,7 +57,7 @@ fun FireMenuPanel(title: String?, pal: FirePal, modifier: Modifier = Modifier, o
             // as high as its entries; the space it is given caps it, so a long menu grows up to the header and no more
             .wrapContentHeight(Alignment.Bottom, unbounded = false)
             // over the app's own screens a dark glass, opaque enough that the tiles behind do not show through
-            .then(if (overContent || pal.mode == FireMode.Amoled) Modifier.fireSolid(pal, shape) else Modifier.background(pal.tint(if (pal.isDark) androidx.compose.ui.graphics.Color(0xF21E0F09) else androidx.compose.ui.graphics.Color(0xF5FBF4EC)), shape).border(1.dp, pal.line, shape))
+            .then(if (overContent || pal.mode == FireMode.Amoled) Modifier.fireSolid(pal, shape) else Modifier.background(pal.tint(if (pal.isDark) androidx.compose.ui.graphics.Color(0xF219110E) else androidx.compose.ui.graphics.Color(0xF5FBF4EC)), shape).border(1.dp, pal.line, shape))
             .semantics { if (title != null) paneTitle = title }
             .padding(horizontal = 12.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),

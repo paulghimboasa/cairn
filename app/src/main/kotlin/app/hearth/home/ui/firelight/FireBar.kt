@@ -79,7 +79,7 @@ fun FireHintItem(hint: FireHint, pal: FirePal, modifier: Modifier = Modifier, ke
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             hint.key.split("/").forEach { FireHintKey(it, pal, onTap = hint.onClick, size = keySize) }
         }
-        if (hint.label.isNotEmpty()) BasicText(hint.label, style = fireText(FireType.HINT, pal.tint(if (pal.isDark) Color(0xFFFFE7CF) else Color(0xFF4A3426))), maxLines = 1)
+        if (hint.label.isNotEmpty()) BasicText(hint.label, style = fireText(FireType.HINT, pal.tint(if (pal.isDark) Color(0xFFFFE7CF) else Color(0xFF41362F))), maxLines = 1)
     }
 }
 
@@ -156,7 +156,7 @@ fun FireBottomBar(
     left: @Composable RowScope.() -> Unit = {},
 ) {
     val fill = pal.tint(when (pal.mode) {
-        FireMode.Dark -> Color(0x8C140804)
+        FireMode.Dark -> Color(0x8C100A08)
         FireMode.Light -> Color(0xBFFFF6EC)
         FireMode.Amoled -> Color.Black
     })
