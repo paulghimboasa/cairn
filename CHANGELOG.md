@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0-rc10
+**Firelight:** the handover to Cauldron. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
+
+- Starting a game in Cauldron: Cauldron's Starting picture appears in place of Hearth's, without sliding in from the side or from below. This needs Cauldron 0.3.0-rc7 or newer.
+- A game started from Hearth always reaches Cauldron, also when Cauldron is already open.
+- Android's own screen while Hearth starts has Firelight's dark brown instead of the old blue-grey.
+- Downloaded updates and emulators are deleted once they are installed, when they are broken, or after a day.
+
 ## 0.3.0-rc9
 **Firelight:** the quick menu's edge. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
 
