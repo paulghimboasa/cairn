@@ -115,8 +115,8 @@ private fun firePalette(mode: ThemeMode, base: Color): Pal {
     )
     val raised = when (f.mode) {
         FireMode.Light -> f.tint(Color(0xFFE8DCCF))
-        FireMode.Amoled -> f.tint(Color(0xFF1E1410))
-        else -> f.tint(Color(0xFF3A2418))
+        FireMode.Amoled -> f.tint(Color(0xFF191615))
+        else -> f.tint(Color(0xFF2F2723))
     }
     return Pal(f.bg, f.glass, raised, f.text, f.sub, f.line, f.accent, f.onAccent, f.isDark, f.glass, f.line, solid = f.solid, fire = f)
 }

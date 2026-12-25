@@ -269,7 +269,7 @@ fun QamPanel(vm: AppViewModel) {
         Modifier.fillMaxSize().drawBehind { drawRect(p.fire.scrim, alpha = 1f - vm.qamSlide.away) }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() },
     ) {
-        val shape = if (compact) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(0.dp)
+        val shape = if (compact) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
         val place = if (compact) Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.78f)
         else Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(minOf(FireQuickSpec.PANEL_WIDTH, LocalScreenSize.current.width * 0.62f) + cameraEnd()) // the glass goes on to the edge behind the camera
         val hints = when {
@@ -338,7 +338,7 @@ fun QamPanel(vm: AppViewModel) {
 
 /** The dark glass of the quick menu, as the kit's FireQuickPanel draws it: opaque enough that nothing behind it shows through its text. */
 private fun Modifier.quickPanel(f: FirePal, sheet: Boolean): Modifier = this
-    .background(when (f.mode) { FireMode.Amoled -> f.solid; FireMode.Light -> f.tint(Color(0xF7FBF4EC)); FireMode.Dark -> f.tint(Color(0xF71E0F09)) })
+    .background(when (f.mode) { FireMode.Amoled -> f.solid; FireMode.Light -> f.tint(Color(0xF7FBF4EC)); FireMode.Dark -> f.tint(Color(0xF7171210)) })
     .drawBehind { if (sheet) drawRect(f.line, size = Size(size.width, 1.dp.toPx())) else drawRect(f.line, size = Size(1.dp.toPx(), size.height)) }
 
 @Composable
