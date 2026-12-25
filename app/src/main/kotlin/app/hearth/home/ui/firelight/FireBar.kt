@@ -79,7 +79,7 @@ fun FireHintItem(hint: FireHint, pal: FirePal, modifier: Modifier = Modifier, ke
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             hint.key.split("/").forEach { FireHintKey(it, pal, onTap = hint.onClick, size = keySize) }
         }
-        if (hint.label.isNotEmpty()) BasicText(hint.label, style = fireText(FireType.HINT, pal.tint(if (pal.isDark) Color(0xFFFFE7CF) else Color(0xFF41362F))), maxLines = 1)
+        if (hint.label.isNotEmpty()) BasicText(hint.label, style = fireText(FireType.HINT, pal.tint(if (pal.isDark) Color(0xFFFFE7CF) else Color(0xFF3E3732))), maxLines = 1)
     }
 }
 
@@ -156,7 +156,7 @@ fun FireBottomBar(
     left: @Composable RowScope.() -> Unit = {},
 ) {
     val fill = pal.tint(when (pal.mode) {
-        FireMode.Dark -> Color(0x8C100A08)
+        FireMode.Dark -> Color(0x8C0F0B09)
         FireMode.Light -> Color(0xBFFFF6EC)
         FireMode.Amoled -> Color.Black
     })
@@ -174,7 +174,7 @@ fun FireBottomBar(
                 if (pal.mode != FireMode.Amoled) {
                     val h = 18.dp.toPx()
                     drawRect(
-                        Brush.verticalGradient(0f to Color.Transparent, 1f to pal.tint(Color(0xFFFF7832)).copy(alpha = if (pal.isDark) 0.10f else 0.06f), startY = -h, endY = 0f),
+                        Brush.verticalGradient(0f to Color.Transparent, 1f to pal.tint(Color(0xFFFF7832)).copy(alpha = if (pal.isDark) 0.07f else 0.04f), startY = -h, endY = 0f),
                         topLeft = Offset(0f, -h),
                         size = Size(size.width, h),
                     )

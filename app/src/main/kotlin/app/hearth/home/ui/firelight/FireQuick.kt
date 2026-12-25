@@ -101,7 +101,7 @@ fun FireQuickPanel(
     val fill = when {
         overContent || pal.mode == FireMode.Amoled -> pal.solid
         pal.mode == FireMode.Light -> pal.tint(Color(0xEBFBF4EC))
-        else -> pal.tint(Color(0xDB19110E))
+        else -> pal.tint(Color(0xDB171210))
     }
     Column(
         modifier
