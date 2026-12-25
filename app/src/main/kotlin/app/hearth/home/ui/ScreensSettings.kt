@@ -24,6 +24,8 @@ import app.hearth.home.ui.firelight.fireGlass
 import app.hearth.home.ui.firelight.FireTabs
 import app.hearth.home.ui.firelight.fireSettingsTabIndex
 import app.hearth.home.ui.firelight.fireSettingsTabs
+import androidx.compose.ui.platform.LocalDensity
+import app.hearth.home.ui.firelight.fireSideFade
 import app.hearth.home.ui.firelight.FireSpec
 import app.hearth.home.ui.firelight.FireIcons
 import app.hearth.home.ui.firelight.FireHintKey
@@ -197,7 +199,13 @@ private fun SettingsDetail(vm: AppViewModel, page: Int) {
             LaunchedEffect(page, scroll.maxValue) { if (scroll.maxValue in 1 until Int.MAX_VALUE) scroll.animateScrollTo(scroll.maxValue * page / settingsCards.lastIndex) }
             Row(Modifier.fillMaxWidth().padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (LocalController.current) FireHintKey("L1", p.fire, dim = true, size = FireSpec.HINT_KEY_COMPACT)
-                Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(scroll)) {
+                // an end where more tabs lie fades out, as the platform tabs do
+                val soft = with(LocalDensity.current) { 12.dp.toPx() }
+                Box(
+                    Modifier.weight(1f, fill = false)
+                        .fireSideFade({ (scroll.value / soft).coerceIn(0f, 1f) }, { ((scroll.maxValue - scroll.value) / soft).coerceIn(0f, 1f) })
+                        .clip(RoundedCornerShape(50)).horizontalScroll(scroll),
+                ) {
                     val tabs = fireSettingsTabs(settingsCards.take(SettingsPages.OWN), settingsCards.drop(SettingsPages.OWN))
                     FireTabs(tabs, fireSettingsTabIndex(page, SettingsPages.OWN), p.fire, focused = false, keys = false, animate = LocalAnim.current, tabModifier = { tab ->
                         // the line counts as a tab
