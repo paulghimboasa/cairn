@@ -95,10 +95,25 @@ object LaunchEngine {
         }
     }
 
-    /** Cauldron opens on Hearth's own Starting picture, so the usual slide between two apps is switched off: one picture, no movement. */
-    private fun startQuietly(ctx: Context, i: Intent, pkg: String) {
-        if (pkg == "app.hearth.cauldron" || pkg == "app.hearth.cauldron.firelight") ctx.startActivity(i, android.app.ActivityOptions.makeCustomAnimation(ctx, 0, 0).toBundle())
-        else ctx.startActivity(i)
+    /**
+     * Cauldron opens on Hearth's own Starting picture, so nothing may move between the two. Android ignores "no animation"
+     * when another app's screen comes to the front and plays its own slide; what it does take is "grow from this place". That
+     * place is the whole screen, so nothing grows: Cauldron's picture only fades in over Hearth's, which stays where it is.
+     *
+     * Every start gets its own mark. All games start with the same intent (the path is only an extra), and for an intent it
+     * knows already Android just brings the open Cauldron to the front, without telling it about the new game.
+     */
+    internal fun startQuietly(ctx: Context, i: Intent, pkg: String) {
+        if (pkg != "app.hearth.cauldron" && pkg != "app.hearth.cauldron.firelight") { ctx.startActivity(i); return }
+        i.identifier = java.util.UUID.randomUUID().toString()
+        val quiet = runCatching {
+            val size = android.graphics.Point()
+            @Suppress("DEPRECATION")
+            ctx.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealSize(size)
+            // a view that is not on the screen counts from the screen's corner
+            android.app.ActivityOptions.makeScaleUpAnimation(android.view.View(ctx), 0, 0, size.x, size.y)
+        }.getOrElse { android.app.ActivityOptions.makeCustomAnimation(ctx, 0, 0) }
+        ctx.startActivity(i, quiet.toBundle())
     }
 
     private fun runDirect(ctx: Context, spec: LaunchSpec, pkg: String, vars: Map<String, String>): LaunchResult {

@@ -451,4 +451,23 @@ class SuiteTest {
         assertFalse(broken.exists())
         assertTrue(other.exists())
     }
+
+    /** Cauldron opens in place (Android's "grow", from the whole screen), and every start is one of its own. Other apps start as always. */
+    @Test fun cauldronStartsInPlaceAndEveryTime() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val shadow = org.robolectric.Shadows.shadowOf(app)
+        fun start(pkg: String): org.robolectric.shadows.ShadowActivity.IntentForResult {
+            val i = android.content.Intent("app.hearth.cauldron.PLAY").setClassName(pkg, "$pkg.Play").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            LaunchEngine.startQuietly(app, i, pkg)
+            return shadow.nextStartedActivityForResult
+        }
+        val a = start("app.hearth.cauldron"); val b = start("app.hearth.cauldron")
+        assertFalse("the second game is not taken for the first", a.intent.filterEquals(b.intent))
+        val size = app.resources.displayMetrics
+        assertEquals("grow", 2, a.options!!.getInt("android:activity.animType"))
+        assertEquals(0, a.options!!.getInt("android:activity.animStartX")); assertEquals(0, a.options!!.getInt("android:activity.animStartY"))
+        assertEquals(size.widthPixels, a.options!!.getInt("android:activity.animWidth")); assertEquals(size.heightPixels, a.options!!.getInt("android:activity.animHeight"))
+        val other = start("com.retroarch")
+        assertNull(other.options); assertNull(other.intent.identifier)
+    }
 }
