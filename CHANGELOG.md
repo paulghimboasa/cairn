@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-rc8
+**Firelight:** lists for settings and rounder corners. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
+
+- Box art shape (on a platform's page), Games, Sort games by and Controller open a list with all choices, instead of jumping to the next one with every press. B closes the list without a change.
+- The quick menu held sideways has round corners on its open side, and its thin edge follows them, held upright too.
+
 ## 0.3.0-rc7
 **Firelight:** a softer picture on the game's page. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
 
