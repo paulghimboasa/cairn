@@ -299,6 +299,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch(Dispatchers.IO) { ThemeShare.follow(ctx, data) }
+        viewModelScope.launch(Dispatchers.IO) { Updater.cleanUp(ctx) }
         if (!s.firstRunDone) stack = listOf(Screen.FirstRun) else stack = homeStack()
         viewModelScope.launch {
             delay(if (s.animations) 900 else 0)
@@ -462,6 +463,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val since = System.currentTimeMillis() - startedAt
         if (startedAt > 0 && since < 15_000) say("Didn't it work? Try another launch method in the game menu.", 5000)
         startedAt = 0
+        // as the home app Hearth runs for days: a downloaded APK also goes on the way back, not while one is being downloaded
+        if (busy == null) viewModelScope.launch(Dispatchers.IO) { Updater.cleanUp(ctx) }
     }
 
     // ---------- settings ----------

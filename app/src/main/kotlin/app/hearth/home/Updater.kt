@@ -86,6 +86,26 @@ object Updater {
         return dest
     }
 
+    /** The downloaded APKs, Hearth's own and an emulator's. There is never more than one of each. */
+    private val downloads = listOf("update.apk", "emulator.apk")
+
+    /**
+     * Removes downloaded APKs that are of no use any more: installed by now, not readable, or left lying for a day (the
+     * install was cancelled; the next try downloads again anyway). A fresh one that is not installed yet stays, Android may
+     * be reading it. Only these two files in Hearth's own cache; nothing else is touched.
+     */
+    fun cleanUp(ctx: Context, now: Long = System.currentTimeMillis()) {
+        for (f in downloads.map { File(ctx.cacheDir, it) }) runCatching {
+            if (!f.exists()) return@runCatching
+            val apk = ctx.packageManager.getPackageArchiveInfo(f.path, 0)
+            val there = apk?.let { runCatching { ctx.packageManager.getPackageInfo(it.packageName, 0).longVersionCode }.getOrNull() }
+            if (done(apk?.longVersionCode, there, now - f.lastModified())) f.delete()
+        }
+    }
+
+    /** [apk]: the version in the file, null when it can't be read. [installed]: the version on the device, null when it is not there. */
+    fun done(apk: Long?, installed: Long?, age: Long): Boolean = apk == null || (installed != null && installed >= apk) || age > 24 * 3600_000L
+
     fun install(ctx: Context, apk: File) {
         val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", apk)
         val i = Intent(Intent.ACTION_VIEW)

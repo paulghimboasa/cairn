@@ -434,4 +434,21 @@ class SuiteTest {
         assertEquals("{hearth.mode}", x["hearthMode"]); assertEquals("{hearth.accentBase}", x["hearthAccentBase"]); assertEquals("{hearth.volume}", x["hearthVolume"])
         for (old in listOf("path", "hearthBg", "hearthText", "hearthSub", "hearthAccent", "hearthDark")) assertTrue(old, old in x)
     }
+
+    /** Downloaded APKs go once they are installed, broken or a day old; one that waits for the install stays. */
+    @Test fun downloadedApksAreCleanedUp() {
+        val hour = 3600_000L
+        assertTrue("installed", Updater.done(36, 36, 0))
+        assertTrue("a newer one is installed", Updater.done(36, 37, 0))
+        assertFalse("not installed yet", Updater.done(37, 36, hour))
+        assertFalse("an emulator that is not there yet", Updater.done(5, null, hour))
+        assertTrue("cancelled", Updater.done(37, 36, 25 * hour))
+        assertTrue("not readable", Updater.done(null, null, 0))
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val broken = File(ctx.cacheDir, "update.apk").apply { writeText("half a download") }
+        val other = File(ctx.cacheDir, "something else.apk").apply { writeText("not ours") }
+        Updater.cleanUp(ctx)
+        assertFalse(broken.exists())
+        assertTrue(other.exists())
+    }
 }
