@@ -761,6 +761,12 @@ abstract class FirelightShotsTest {
     @Test fun realSearch() = real("real_search", artLibrary()) { vm -> vm.open(Screen.Search); vm.query = "er" }
     @Test fun realSearchEmpty() = real("real_search_empty", library()) { vm -> vm.open(Screen.Search) }
     @Test fun realSearchNothing() = real("real_search_nothing", library()) { vm -> vm.open(Screen.Search); vm.query = "zzz" }
+    /** Held upright with a controller: a finger gets Android's keyboard, when it opens the search and when it touches the field. A button gets Hearth's keys. */
+    private fun typesWithAndroid(yes: Boolean) = org.junit.Assert.assertEquals("a real text field", if (yes) 1 else 0, rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().size)
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneSearchButton() = real("real_phone_search_button", artLibrary(), after = { typesWithAndroid(false) }) { vm -> vm.byTouch = false; vm.open(Screen.Search); vm.query = "er" }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun realPhoneSearchFinger() = real("real_phone_search_finger", artLibrary(), after = { typesWithAndroid(true) }) { vm -> vm.byTouch = true; vm.open(Screen.Search); vm.query = "er" }
+    @Test @Config(qualifiers = "w576dp-h1280dp-port-mdpi") fun phoneSearchFieldTouched() = real("real_phone_search_touched", artLibrary(), taps = listOf(0.5f to 0.056f), after = { typesWithAndroid(true) }) { vm -> vm.byTouch = false; vm.open(Screen.Search); vm.query = "er" }
+    @Test fun sidewaysSearchKeepsItsKeys() = real("real_search_finger", artLibrary(), after = { typesWithAndroid(false) }) { vm -> vm.byTouch = true; vm.open(Screen.Search); vm.query = "er" }
     @Test fun realReorder() = real("real_reorder", library()) { vm -> vm.reorderMode = true }
     @Test fun realReorderHeld() = real("real_reorder_held", library(), then = { _, settle -> press(enter); settle(300) }) { vm -> vm.reorderMode = true }
     @Test fun realPlatform() = real("real_platform", library()) { vm -> vm.open(Screen.SystemEdit("snes")) }

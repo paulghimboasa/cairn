@@ -541,7 +541,7 @@ private fun hintAction(key: String, inert: Boolean): (() -> Unit)? {
 
 /** For a finger only: the controller never stops here, it has the button itself. */
 @Composable
-private fun Modifier.fingerOnly(act: (() -> Unit)?): Modifier = if (act == null) this else
+internal fun Modifier.fingerOnly(act: (() -> Unit)?): Modifier = if (act == null) this else
     this.focusProperties { canFocus = false }.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { app.hearth.home.Sounds.hintTapped(); act() }
 
 @Composable

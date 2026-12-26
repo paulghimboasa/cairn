@@ -108,7 +108,13 @@ class MainActivity : ComponentActivity() {
         e.downTime, e.eventTime, e.action, code, e.repeatCount, e.metaState, e.deviceId, e.scanCode, e.flags, e.source,
     )
 
+    override fun dispatchTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) vm.byTouch = true
+        return super.dispatchTouchEvent(e)
+    }
+
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (KeyEvent.isGamepadButton(e.keyCode) || e.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_CENTER) vm.byTouch = false
         if (!vm.controller) controllerFromKey(e)
         // any button skips the setup splash; the release of that button is swallowed too, so B cannot also go back
         if (vm.setupSplash || System.currentTimeMillis() - vm.splashEndedAt < 500) {

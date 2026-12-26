@@ -909,10 +909,17 @@ fun SearchScreen(vm: AppViewModel) {
     fun clear() = key(FireSound.KeyDelete) { vm.query = "" }
     fun turnShift() = key(FireSound.Key) { shift = !shift }
 
+    // Which keyboard. Without a controller a narrow screen uses Android's. Held upright a finger always gets it, also with a controller
+    // connected or built in: when it opened the search, or when it touches the field. Opened with a button, Hearth's own keys stand
+    // there, because Android's can't be used with a controller.
+    var finger by remember { mutableStateOf(vm.byTouch) }
+    val touchSearch = (LocalCompact.current && !LocalController.current) || (upright() && finger)
+
     // the search starts empty every time
     DisposableEffect(Unit) { onDispose { vm.query = "" } }
     PadEffect(vm) {
-        when (it) {
+        // Android's keyboard has these keys itself, and no hint names them then
+        if (!touchSearch) when (it) {
             Pad.X -> delete()
             Pad.Y -> { if (vm.query.isNotEmpty()) key(FireSound.KeySpace) { vm.query += " " } }
             Pad.L1 -> turnShift()
@@ -921,12 +928,8 @@ fun SearchScreen(vm: AppViewModel) {
         }
     }
 
-    val compact = LocalCompact.current
-    val controller = LocalController.current
     val screen = LocalScreenSize.current
     val pad = sidePad()
-    // without a controller a narrow screen uses the phone's own keyboard; with one, Hearth's on-screen keys
-    val touchSearch = compact && !controller
     // a screen held upright puts the results under the keys, a sideways one beside them
     val below = upright() && !touchSearch
     // keys: 38 units from 800 units wide, else 30 with tighter gaps (the Retroid Classic and 4:3 handhelds)
@@ -979,7 +982,7 @@ fun SearchScreen(vm: AppViewModel) {
             if (typed) add("Select" to "Clear")
         },
         // the field stands in the title's place; with the phone's own keyboard it is a real text field, right below
-        headerCenter = if (touchSearch) null else ({ FireField(vm.query, "Type a title", p.fire, false, Modifier.fillMaxWidth(), height = 42.dp) }),
+        headerCenter = if (touchSearch) null else ({ FireField(vm.query, "Type a title", p.fire, false, Modifier.fillMaxWidth().fingerOnly(if (upright()) ({ finger = true }) else null), height = 42.dp) }),
         quickMenu = false,
     ) {
         if (touchSearch) {

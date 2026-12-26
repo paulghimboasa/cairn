@@ -160,6 +160,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var hostStopped by mutableStateOf(false)
     /** True while Hearth is the app in front. False from the moment another app is starting over it, before that app shows anything. */
     var hostFront by mutableStateOf(true)
+    /** The last thing used was a finger, not a button of the controller. Not a state: read when something opens. */
+    var byTouch = false
     var update by mutableStateOf<UpdateInfo?>(null)
     var apps by mutableStateOf<List<AppInfo>>(emptyList())
     var settingsPage by mutableStateOf(0)
