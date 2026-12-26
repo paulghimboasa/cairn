@@ -108,6 +108,7 @@ object Catalog {
         "azaharrf" to "An experimental personal fork of Azahar. Expect rough edges.",
         "eden" to "Nintendo Switch emulator for Android, in the style of Yuzu.",
         "peanuts" to "Switch emulator for Android that runs the games natively on the phone.",
+        "skewer" to "Hearth's own app for Switch games. It is made from Peanuts Native and carries Hearth's Starting screen over without a break.",
         "dolphin" to "GameCube and Wii emulator with high-resolution rendering.",
         "ppsspp" to "PlayStation Portable emulator that upscales games to your screen.",
         "nethersx2" to "PlayStation 2 emulator, a continuation of AetherSX2.",
@@ -172,6 +173,19 @@ object Catalog {
                 spec = LaunchSpec(activity = "dev.nxnative.android.peanuts.Launch", extras = listOf(x("game", "{file.path}"))),
                 systems = listOf("switch"),
                 note = "Starts the game through Peanuts' Launch entry with the game file in the \"game\" extra, the way other frontends do. If it only opens the app, try the other launch methods in the game menu.",
+            ),
+            EmulatorDef(
+                id = "skewer", name = "Skewer", packages = listOf("app.hearth.skewer"), labels = listOf("Skewer"),
+                spec = LaunchSpec(
+                    activity = "app.hearth.skewer.Launch",
+                    // the same words, look and loudness as for Cauldron; an older Skewer only reads "game" and starts as before
+                    extras = listOf(
+                        x("game", "{file.path}"), x("title", "{game.title}"), x("hearthMode", "{hearth.mode}"),
+                        x("hearthAccentBase", "{hearth.accentBase}"), x("hearthVolume", "{hearth.volume}"),
+                    ),
+                ),
+                systems = listOf("switch"),
+                note = "Starts the game through Skewer's Launch entry. A game Skewer has not built yet opens in Skewer first.",
             ),
             EmulatorDef(
                 id = "dolphin", name = "Dolphin", packages = listOf("org.dolphinemu.dolphinemu"), labels = listOf("Dolphin Emulator"),
@@ -284,6 +298,14 @@ object Catalog {
                 LaunchSpec(activity = "dev.nxnative.android.peanuts.Launch", extras = listOf(x("game", "{file.uri}"))),
                 "Sends a content link instead of the file path"))
             out.add(LaunchVariant("peanuts-view", "Open with the file", LaunchKind.DIRECT,
+                LaunchSpec(action = "android.intent.action.VIEW", data = "{file.uri}"),
+                "Plain open-with, Android picks the screen"))
+        } else if (e.id == "skewer") {
+            // Skewer reads a path in "game", never a content link
+            out.add(LaunchVariant("skewer-alias", "Second entry point", LaunchKind.DIRECT,
+                e.spec?.copy(activity = "dev.peanuts.launch.LaunchActivity"),
+                "The entry Skewer shares with Peanuts Native"))
+            out.add(LaunchVariant("skewer-view", "Open with the file", LaunchKind.DIRECT,
                 LaunchSpec(action = "android.intent.action.VIEW", data = "{file.uri}"),
                 "Plain open-with, Android picks the screen"))
         } else if (e.kind == LaunchKind.DIRECT) {

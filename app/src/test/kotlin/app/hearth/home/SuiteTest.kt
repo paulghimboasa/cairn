@@ -436,6 +436,19 @@ class SuiteTest {
         for (old in listOf("path", "hearthBg", "hearthText", "hearthSub", "hearthAccent", "hearthDark")) assertTrue(old, old in x)
     }
 
+    /** Skewer gets the game's path and the same words, look and loudness as Cauldron. Peanuts Native stays as it was. */
+    @Test fun skewerGetsNameLookAndVolume() {
+        val e = Catalog.emulators.first { it.id == "skewer" }
+        assertEquals(listOf("app.hearth.skewer"), e.packages); assertEquals("app.hearth.skewer.Launch", e.spec!!.activity)
+        assertEquals(
+            mapOf("game" to "{file.path}", "title" to "{game.title}", "hearthMode" to "{hearth.mode}", "hearthAccentBase" to "{hearth.accentBase}", "hearthVolume" to "{hearth.volume}"),
+            e.spec!!.extras.associate { it.key to it.value },
+        )
+        assertTrue("never a content link", Catalog.variants(e).none { v -> v.spec?.extras.orEmpty().any { it.value.contains("{file.uri}") } })
+        assertEquals("the default for Switch", "peanuts", Catalog.system("switch")!!.emulator)
+        assertEquals(1, Catalog.emulators.first { it.id == "peanuts" }.spec!!.extras.size)
+    }
+
     /** Downloaded APKs go once they are installed, broken or a day old; one that waits for the install stays. */
     @Test fun downloadedApksAreCleanedUp() {
         val hour = 3600_000L
@@ -468,6 +481,9 @@ class SuiteTest {
         assertEquals("grow", 2, a.options!!.getInt("android:activity.animType"))
         assertEquals(0, a.options!!.getInt("android:activity.animStartX")); assertEquals(0, a.options!!.getInt("android:activity.animStartY"))
         assertEquals(size.widthPixels, a.options!!.getInt("android:activity.animWidth")); assertEquals(size.heightPixels, a.options!!.getInt("android:activity.animHeight"))
+        val sk = start("app.hearth.skewer"); val sk2 = start("app.hearth.skewer")
+        assertFalse("each game of Skewer is one of its own too", sk.intent.filterEquals(sk2.intent))
+        assertEquals("Skewer grows in place too", 2, sk.options!!.getInt("android:activity.animType"))
         val other = start("com.retroarch")
         assertNull(other.options); assertNull(other.intent.identifier)
     }
@@ -508,6 +524,7 @@ class SuiteTest {
         assertTrue("nothing opened", took() in 250..700)
         assertTrue("a slow start is waited for", took(20L to (false to false), 700L to (true to false)) in 650..1300)
         assertTrue("the app closed itself", took(20L to (false to false), 200L to (false to true)) in 150..650)
+        assertTrue("see-through first, in front for a moment, then the game", took(20L to (false to false), 200L to (false to true), 100L to (false to false), 600L to (true to false)) in 850..1500)
         assertTrue("Cauldron asks something over it, then Cancel", took(20L to (false to false), 1500L to (false to true)) in 1450..2300)
     }
 }
