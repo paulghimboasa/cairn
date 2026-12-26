@@ -7,7 +7,7 @@
 - Two hints were missing: X Options on a game's page and Y Favorite in the PC list.
 - Order of platforms: A says Pick up, then Drop.
 - Running apps: "Close all" is gone when no app is open. When the last app closes, the focus goes to the back arrow.
-- Skewer is a new emulator for Switch games, and Hearth's Starting screen hands over to it.
+- Skewer is a new emulator for Switch games. Hearth can install it, and its Starting screen hands over to it. Peanuts Native stays the default.
 - Search held upright: opened or touched with a finger it uses Android's keyboard, also with a controller. Opened with a button it shows Hearth's own keys.
 - The themes are called Light, Dark, AMOLED and Follow system everywhere.
 - Android's "Remove animations" stops Hearth's animations too.
