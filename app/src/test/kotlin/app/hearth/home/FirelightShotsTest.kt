@@ -1109,6 +1109,13 @@ abstract class FirelightShotsTest {
     @Test fun realSettingsLight() = real("real_settings_light", library { it.copy(theme = ThemeMode.LIGHT) }) { vm -> vm.open(Screen.Settings) }
     @Test @Config(qualifiers = "w960dp-h720dp-land-mdpi") fun realSettings43() = real("real_settings_43", library()) { vm -> vm.open(Screen.Settings) }
     private fun page(name: String, n: Int) = real(name, library()) { vm -> vm.openSettingsPage(n) }
+    /** Down to the first line that is only there to be read. */
+    private fun toReadOnly(settle: (Long) -> Unit) {
+        for (i in 1..20) { if (app.hearth.home.ui.LastFocus.readOnly) break; press(down); settle(200) }
+        org.junit.Assert.assertTrue("a line that is only read has the focus", app.hearth.home.ui.LastFocus.readOnly)
+    }
+    @Test fun realSetNote() = real("real_set_note", library(), then = { _, settle -> toReadOnly(settle) }) { vm -> vm.openSettingsPage(SettingsPages.ARTWORK) }
+    @Test fun realSetIconPack() = real("real_set_icon_pack", library(), then = { _, settle -> toReadOnly(settle) }) { vm -> vm.openSettingsPage(SettingsPages.LOOK) }
     @Test fun realSetLibrary() = page("real_set_library", SettingsPages.LIBRARY)
     @Test fun realSetArtwork() = page("real_set_artwork", SettingsPages.ARTWORK)
     @Test fun realSetEmulators() = page("real_set_emulators", SettingsPages.EMULATORS)

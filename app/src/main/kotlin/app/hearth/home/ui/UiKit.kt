@@ -235,6 +235,8 @@ object LastFocus {
     @Volatile var current: androidx.compose.ui.focus.FocusRequester? = null
     /** Where on the window the item is that was focused or held last, for the menu that opens beside it. */
     @Volatile var bounds: androidx.compose.ui.geometry.Rect? = null
+    /** The item with the focus is only there to be read: A does nothing on it, so its hint leaves the bar. */
+    var readOnly by mutableStateOf(false)
 }
 
 /** The last place of an item. Not a state: nothing is drawn from it. */
@@ -266,6 +268,8 @@ fun FocusBox(
     kind: FireFocusKind = FireFocusKind.Dense,
     /** Takes focus and clicks but draws nothing: the content shows its own focus (LocalItemFocused). */
     plain: Boolean = false,
+    /** Only there to be read: the controller stops here so it can be scrolled to, but a press does nothing. */
+    readOnly: Boolean = false,
     /** Where content shorter than the box sits. Rows with a minimum height pass CenterStart, so their text is centred vertically. */
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit,
@@ -299,7 +303,7 @@ fun FocusBox(
             .focusRequester(own)
             .onFocusChanged {
                 focused = it.isFocused
-                if (it.isFocused) { LastFocus.current = own; LastFocus.bounds = place.rect(); LongPress.current = held; app.hearth.home.Sounds.focus(onFocus) } else if (LongPress.current === held) LongPress.current = null
+                if (it.isFocused) { LastFocus.current = own; LastFocus.bounds = place.rect(); LastFocus.readOnly = readOnly; LongPress.current = held; app.hearth.home.Sounds.focus(onFocus) } else if (LongPress.current === held) LongPress.current = null
             }
             // no indication: the kit draws the focus, and the default one laid a dark rectangle over the whole focused row
             .combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = { app.hearth.home.Sounds.tap(FireSound.Select) { onClick() } }, onLongClick = held),
@@ -400,12 +404,14 @@ fun SettingRow(
     onFocus: (() -> Unit)? = null, icon: List<String>? = null,
     /** A lit ember right before [value]: something entered that is in use now (a key that is set). */
     lit: Boolean = false,
+    /** Nothing to change here now: see [FocusBox]. */
+    readOnly: Boolean = false,
     onClick: () -> Unit,
 ) {
     val about = LocalAbout.current
     val ember = when (value) { "✓", "Selected", "☑" -> true; "☐" -> false; else -> null }
     val shown = if (ember == null) value?.takeIf { it.isNotBlank() } else null
-    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { about?.invoke(title, sub); onFocus?.invoke() }, contentAlignment = Alignment.CenterStart) {
+    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), onFocus = { about?.invoke(title, sub); onFocus?.invoke() }, readOnly = readOnly, contentAlignment = Alignment.CenterStart) {
         val f = LocalPal.current.fire
         val on = LocalItemFocused.current
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {

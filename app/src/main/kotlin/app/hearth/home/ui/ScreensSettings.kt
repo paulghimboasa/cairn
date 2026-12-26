@@ -185,7 +185,7 @@ private fun SettingsDetail(vm: AppViewModel, page: Int) {
     }
 
     Frame(
-        "Settings", listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page"), status = true, hasTrailing = false,
+        "Settings", listOfNotNull(if (LastFocus.readOnly) null else "A" to "Select", "B" to "Back", "L1/R1" to "Page"), status = true, hasTrailing = false,
         headerCenter = {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Label(settingsCards[page].title, size = 30, weight = FontWeight.SemiBold)
@@ -250,7 +250,7 @@ private fun SettingsDetail(vm: AppViewModel, page: Int) {
 /** A note that the controller can stop on, so a long text at the end of a page can always be scrolled into view and read. */
 @Composable
 private fun Note(text: String) {
-    FocusBox({}, Modifier.fillMaxWidth()) {
+    FocusBox({}, Modifier.fillMaxWidth(), readOnly = true) {
         SubLabel(text, Modifier.padding(horizontal = 16.dp, vertical = 9.dp), 14, 6)
     }
 }
@@ -371,7 +371,7 @@ private fun LookPage(vm: AppViewModel) {
         }
         item { SectionTitle("App icons") }
         if (packs.isEmpty()) {
-            item { SettingRow("Icon pack", "No icon pack installed. Packs in the usual launcher format (Nova, ADW, Apex) work here", "None") { } }
+            item { SettingRow("Icon pack", "No icon pack installed. Packs in the usual launcher format (Nova, ADW, Apex) work here", "None", readOnly = true) { } }
         } else {
             val packNames = listOf("None (system icons)") + packs.map { it.label }
             val cur = packs.indexOfFirst { it.pkg == s.iconPack } + 1
