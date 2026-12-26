@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-rc12
+**Firelight:** Settings in a new order. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
+
+- Settings start with Hearth's own pages: Library, Artwork, Emulators, Home and layout, Backup. After a line come the three that every app of the suite has: Look and sound, Controls, System. L1 and R1 follow the same order.
+- The tabs in Settings fade out at an end where more of them lie.
+
 ## 0.3.0-rc11
 **Firelight:** the handover to Cauldron, second part. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
 

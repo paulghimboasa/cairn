@@ -165,6 +165,22 @@ abstract class FirelightShotsTest {
         )
     }
 
+    /** A phone held upright: no panel, the small logo above the title of the first step. */
+    @Test @Config(qualifiers = "w412dp-h916dp-port-hdpi") fun setupNarrow() = board("setup_narrow") { pal ->
+        FireSetupFrame(
+            FireApp.Hearth, pal, HearthSetupSteps, 0, "Welcome to Hearth", compact = true,
+            text = "Your games, all in one warm place. A few steps and you are ready to play.",
+            hints = listOf(FireHint("A", "Select"), FireHint("Start", "Next")),
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                    FireOptionCard("Set up Hearth", "Your games, artwork and look", pal, true, Modifier.fillMaxWidth())
+                    FireOptionCard("Restore a backup", "Takes over everything from another device", pal, false, Modifier.fillMaxWidth())
+                }
+            },
+            buttons = { FireButton("Next", pal, false, style = FireButtonStyle.Primary, height = 48.dp) },
+        )
+    }
+
     @Test fun splash() = board("splash_end") { pal -> FireSplashFrame("Hearth", pal, 75f) { HearthSplashLogo(pal, 75f) } }
 
     @Test fun tour() = board("tour", art = true) { pal ->
