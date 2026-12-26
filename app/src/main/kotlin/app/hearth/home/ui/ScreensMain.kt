@@ -206,7 +206,10 @@ private fun PlatformsNormal(vm: AppViewModel) {
     LaunchedEffect(last?.id) { if (last != null && grid) vm.ensureArt(last) }
 
     val hints = buildList {
-        add("A" to "Open"); add("Y" to "Search"); add("B" to "Library")
+        // without a platform there is no library to go to, and A presses the button on the screen
+        val none = d.systems.isEmpty()
+        add("A" to (if (none) "Select" else "Open")); add("Y" to "Search")
+        if (!none) add("B" to "Library")
         add("Start" to "Menu")
     }
     // Showcase: behind the list, the background of the focused entry's last-played game, the same way as on the game screens
