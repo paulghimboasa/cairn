@@ -123,7 +123,7 @@ private fun ReorderScreen(vm: AppViewModel) {
     var cur by remember { mutableStateOf<String?>(null) }
     PadEffect(vm) { if (it == Pad.X) held = if (held == null) cur else null }
     Frame(
-        "Order of platforms", listOf("A" to "Drop", "X" to "Pick up", "B" to "Done"),
+        "Order of platforms", listOf("A" to (if (held == null) "Pick up" else "Drop"), "B" to "Done"), // X does the same as A, so it has no hint
         trailing = { CButton("Done", { vm.reorderMode = false }, page = true) },
     ) {
         LazyColumn(Modifier.fillMaxSize().fireBarFade(), contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE), verticalArrangement = Arrangement.spacedBy(6.dp)) {
