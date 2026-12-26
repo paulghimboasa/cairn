@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0-rc13
+**Firelight:** honest hints, and the handover to Skewer. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
+
+- A button's hint is only there while the button does something: in empty lists, an empty search, Running apps without apps, and on lines that are only there to be read. Those lines make no sound when pressed.
+- Two hints were missing: X Options on a game's page and Y Favorite in the PC list.
+- Order of platforms: A says Pick up, then Drop.
+- Running apps: "Close all" is gone when no app is open. When the last app closes, the focus goes to the back arrow.
+- Skewer is a new emulator for Switch games, and Hearth's Starting screen hands over to it.
+- Search held upright: opened or touched with a finger it uses Android's keyboard, also with a controller. Opened with a button it shows Hearth's own keys.
+- The themes are called Light, Dark, AMOLED and Follow system everywhere.
+- Android's "Remove animations" stops Hearth's animations too.
+- Android's own screen while Hearth starts follows the theme chosen in Hearth.
+
 ## 0.3.0-rc12
 **Firelight:** Settings in a new order. This is a test version. **Make a backup first** (Settings, Backup): to go back to 0.2.2 you have to uninstall Hearth.
 
