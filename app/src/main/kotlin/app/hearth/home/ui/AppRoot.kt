@@ -60,6 +60,14 @@ import app.hearth.home.Screen
 import coil.compose.AsyncImage
 import java.io.File
 
+/** Android's start screen for [mode]: dark brown, black on AMOLED, light with a dark logo on Light. */
+internal fun startTheme(mode: app.hearth.home.ThemeMode): Int = when (mode) {
+    app.hearth.home.ThemeMode.LIGHT -> app.hearth.home.R.style.Theme_Hearth_StartLight
+    app.hearth.home.ThemeMode.DARK -> app.hearth.home.R.style.Theme_Hearth
+    app.hearth.home.ThemeMode.AMOLED -> app.hearth.home.R.style.Theme_Hearth_StartAmoled
+    app.hearth.home.ThemeMode.SYSTEM -> app.hearth.home.R.style.Theme_Hearth_StartFollow
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun AppRoot(vm: AppViewModel) {
@@ -73,6 +81,12 @@ fun AppRoot(vm: AppViewModel) {
         (c as? android.app.Activity)?.window?.let { w ->
             if (d.settings.keepAwake) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+    }
+    // Android shows this screen before Hearth runs, so it is told now for the next start
+    LaunchedEffect(d.settings.theme) {
+        var c: android.content.Context = actCtx
+        while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+        runCatching { (c as? android.app.Activity)?.splashScreen?.setSplashScreenTheme(startTheme(d.settings.theme)) }
     }
     // tells the Starting screen when another app has taken over the display (see AppViewModel.hostStopped)
     val lifeOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current

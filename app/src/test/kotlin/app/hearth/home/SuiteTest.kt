@@ -472,6 +472,19 @@ class SuiteTest {
         assertNull(other.options); assertNull(other.intent.identifier)
     }
 
+    /** Android's start screen has the background of the theme chosen in Hearth. */
+    @Test fun startScreenFollowsTheTheme() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        fun bg(mode: ThemeMode): Int {
+            val a = android.view.ContextThemeWrapper(app, app.hearth.home.ui.startTheme(mode)).obtainStyledAttributes(intArrayOf(android.R.attr.windowSplashScreenBackground))
+            return a.getColor(0, 0).also { a.recycle() }
+        }
+        assertEquals(0xFF140B08.toInt(), bg(ThemeMode.DARK))
+        assertEquals(0xFF000000.toInt(), bg(ThemeMode.AMOLED))
+        assertEquals(0xFFF4EBE1.toInt(), bg(ThemeMode.LIGHT))
+        assertTrue("by day or by night", bg(ThemeMode.SYSTEM) in listOf(0xFFF4EBE1.toInt(), 0xFF140B08.toInt()))
+    }
+
     /** The order GitHub really answered in on the day of rc10: the check has to find rc10, and later the finished version. */
     @Test fun theNewestReleaseIsFoundInAnyOrder() {
         fun list(vararg tags: String) = tags.map { kotlinx.serialization.json.JsonObject(mapOf("tag_name" to kotlinx.serialization.json.JsonPrimitive(it))) }

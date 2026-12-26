@@ -2,4 +2,7 @@
 <resources>
     <color name="bg">#140B08</color>
     <color name="ic_bg">#1C1511</color>
+    <!-- Follow system: light by day, dark by night (values-night) -->
+    <color name="start_bg">#F4EBE1</color>
+    <color name="start_mark">#2A1610</color>
 </resources>
