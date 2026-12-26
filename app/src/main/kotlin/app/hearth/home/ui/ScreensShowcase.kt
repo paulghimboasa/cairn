@@ -400,12 +400,14 @@ fun ShowcaseScreen(vm: AppViewModel, s: Screen.Games) {
     }
 
     val showFav = g != null && d.meta[g.id]?.favorite == true
+    val noArt = !vm.canFetchArt() && d.meta.values.none { it.hero != null }
     val hints = buildList {
-        add("A" to (if (d.settings.gamePageFirst && !upright()) "Open" else "Play")); add("X" to "Options")
-        if (g != null) add("Y" to (if (showFav) "~Favorite" else "Favorite"))
+        // without games, or without artwork, A presses the button on the screen; Favorites and Recent have none when they are empty
+        if (g == null) { if (!special) add("A" to "Select") }
+        else add("A" to (if (noArt) "Select" else if (d.settings.gamePageFirst && !upright()) "Open" else "Play"))
+        if (g != null) { add("X" to "Options"); add("Y" to (if (showFav) "~Favorite" else "Favorite")) }
         add("B" to "Systems"); add("Start" to "Menu")
     }
-    val noArt = !vm.canFetchArt() && d.meta.values.none { it.hero != null }
 
     Box(Modifier.fillMaxSize()) {
         Crossfade(bgGame?.id, animationSpec = androidx.compose.animation.core.tween(if (anim) 300 else 0), label = "showcaseBg") { gid ->

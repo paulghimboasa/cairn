@@ -511,7 +511,11 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
     // Y only shows while a game is focused, and is struck through when that game is a favorite already
     val focusedGame = games.getOrNull(fi)
     val focusedFav = focusedGame != null && d.meta[focusedGame.id]?.favorite == true
-    val hints = if (isPc) listOf("A" to "Play", "X" to "Options", "B" to "Systems", "Start" to "Menu") else buildList {
+    val hints = if (games.isEmpty()) buildList {
+        // nothing to play and no options: A presses the button on the screen, where there is one
+        if (!special && !s.hidden) add("A" to "Select")
+        add("B" to "Systems"); add("Start" to "Menu")
+    } else if (isPc) listOf("A" to "Play", "X" to "Options", "B" to "Systems", "Start" to "Menu") else buildList {
         add("A" to "Play"); add("X" to "Options")
         if (focusedGame != null) add("Y" to (if (focusedFav) "~Favorite" else "Favorite"))
         add("B" to "Systems"); add("Start" to "Menu")
