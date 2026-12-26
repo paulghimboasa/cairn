@@ -34,6 +34,7 @@ object Installer {
         "winlator" to EmuSource(repo = "brunodev85/winlator"),
         "gamenative" to EmuSource(repo = "utkarshdalal/GameNative"),
         "peanuts" to EmuSource(repo = "igawa6/peanuts-native"),
+        "skewer" to EmuSource(repo = "robsretroroom/skewer_native", assetPrefix = "Skewer"),
         // Cauldron's repository (it used to be called Flint). Older Flint-*.apk files may still be among its releases, so the asset name is checked
         "cauldron" to EmuSource(repo = "robsretroroom/cauldron_emulator", assetPrefix = "Cauldron"),
         "flint" to EmuSource(repo = "robsretroroom/cauldron_emulator", assetPrefix = "Flint"),
