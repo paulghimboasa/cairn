@@ -592,6 +592,8 @@ fun Frame(
     bleed: Boolean = false,
     /** The header lies right on a sharp picture: the clock gets a label of its own. */
     onArt: Boolean = false,
+    /** For the back arrow, when a screen has to hand it the focus. */
+    backModifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val sides = LocalCameraSides.current
@@ -604,7 +606,7 @@ fun Frame(
         val shut = LocalHeaderShut.current
         Row(Modifier.fillMaxWidth().focusProperties { if (shut()) canFocus = false }.padding(sides).height(FireSpec.HEADER).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
-                HButton(back, icon = Icons.back, size = 44.dp)
+                HButton(back, backModifier, icon = Icons.back, size = 44.dp)
                 Spacer(Modifier.width(12.dp))
             }
             if (headerCenter != null) Box(Modifier.weight(1f)) { headerCenter() }

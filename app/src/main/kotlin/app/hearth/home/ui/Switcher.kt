@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -49,14 +50,26 @@ import kotlinx.coroutines.delay
 fun SwitcherScreen(vm: AppViewModel) {
     val p = LocalPal.current
     val compact = LocalCompact.current
-    val list = vm.running
-    val reqs = remember { HashMap<Int, FocusRequester>() }
     // 0 on a card, 1 on a Close button, 2 on Close all: A does something different on each, and the hint says which
     var kind by remember { mutableStateOf(0) }
+    // what the screen shows: it follows vm.running a moment later, so the focus can move on before a button goes
+    var list by remember { mutableStateOf(vm.running) }
+    var onCards by remember { mutableStateOf(false) }
+    var onCloseAll by remember { mutableStateOf(false) }
+    val backArrow = remember { FocusRequester() }
+    LaunchedEffect(vm.running) {
+        if (vm.running.isEmpty() && (onCards || onCloseAll)) {
+            // the last app is gone, and with it the button that has the focus: it goes to the back arrow. Nobody pressed an arrow, so it is silent
+            app.hearth.home.Sounds.tap(null) { runCatching { backArrow.requestFocus() } }
+            kind = 0
+        }
+        list = vm.running
+    }
+    val reqs = remember { HashMap<Int, FocusRequester>() }
     var focusAfter by remember { mutableStateOf(-1) }
 
     LaunchedEffect(vm.runningState) {
-        if (vm.runningState == 2 && list.isNotEmpty()) { delay(120); runCatching { reqs[0]?.requestFocus() } }
+        if (vm.runningState == 2 && vm.running.isNotEmpty()) { delay(120); runCatching { reqs[0]?.requestFocus() } }
     }
     LaunchedEffect(list.size) {
         if (focusAfter >= 0 && list.isNotEmpty()) {
@@ -66,8 +79,10 @@ fun SwitcherScreen(vm: AppViewModel) {
         }
     }
 
-    val aHint = when (kind) { 1 -> "Close"; 2 -> "Close all"; else -> "Switch to" }
-    val hints = listOf("A" to aHint, "B" to "Back")
+    // while it is looking and when no app is open A has nothing to do; "Try again" is a button like any other
+    val some = vm.runningState == 2 && list.isNotEmpty()
+    val aHint = when { vm.runningState == 3 -> "Select"; !some -> null; kind == 1 -> "Close"; kind == 2 -> "Close all"; else -> "Switch to" }
+    val hints = listOfNotNull(aHint?.let { "A" to it }, "B" to "Back")
 
     Frame(
         "Running apps", hints,
@@ -79,10 +94,11 @@ fun SwitcherScreen(vm: AppViewModel) {
         },
         status = true,
         hasTrailing = false,
+        backModifier = Modifier.focusRequester(backArrow),
         bar = {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = if (compact) 16.dp else 28.dp), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
-                HButton({ vm.confirmCloseAll() }, label = "Close all", size = 42.dp, onFocus = { kind = 2 })
+                if (some) HButton({ vm.confirmCloseAll() }, Modifier.onFocusChanged { onCloseAll = it.hasFocus }, label = "Close all", size = 42.dp, onFocus = { kind = 2 })
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { if (!compact || LocalController.current) HintItems(hints) }
             }
         },
@@ -96,7 +112,7 @@ fun SwitcherScreen(vm: AppViewModel) {
             else -> {
                 val w = if (compact) 200.dp else 236.dp
                 LazyRow(
-                    Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = sidePad(), vertical = 12.dp),
+                    Modifier.fillMaxSize().onFocusChanged { onCards = it.hasFocus }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = sidePad(), vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     itemsIndexed(list, key = { _, a -> a.pkg }) { i, a ->

@@ -735,6 +735,29 @@ abstract class FirelightShotsTest {
     @Test fun realAppsList() = real("real_apps_list", library { it.copy(appsGrid = false) }) { vm -> vm.apps = someApps; vm.open(Screen.Apps) }
     private val someRunning = listOf(RunningApp("Cauldron", "sample.cauldron", 1, "2 min ago", "212 MB", null), RunningApp("Wildfire", "sample.wildfire", 2, "1 h ago", "340 MB", null), RunningApp("Discord", "sample.discord", 3, "3 h ago", "180 MB", null))
     @Test fun realSwitcher() = real("real_switcher", library()) { vm -> vm.running = someRunning; vm.runningState = 2; vm.open(Screen.Switcher) }
+    @Test fun realSwitcherNone() = real("real_switcher_none", library()) { vm -> vm.running = emptyList(); vm.runningState = 2; vm.open(Screen.Switcher) }
+    @Test fun realSwitcherNoRoot() = real("real_switcher_no_root", library()) { vm -> vm.running = emptyList(); vm.runningState = 3; vm.open(Screen.Switcher) }
+    /** The last app closes while the focus is on a button that goes with it: the focus is on the back arrow, silently, and B leaves. */
+    private fun lastAppCloses(name: String, apps: List<RunningApp>, downs: Int, onBar: Boolean) = real(name, library(), then = { vm, settle ->
+        repeat(downs) { press(down); settle(300) }
+        val before = app.hearth.home.ui.LastFocus.bounds!!
+        org.junit.Assert.assertEquals("the focus is on the right button: $before", onBar, before.top > 620f)
+        org.junit.Assert.assertTrue("and not in the header: $before", before.top > 80f)
+        val heard = mutableListOf<app.hearth.home.ui.firelight.FireSound>()
+        Thread.sleep(600)
+        Sounds.heard = { heard += it }
+        try { rule.runOnUiThread { vm.running = emptyList() }; settle(600) } finally { Sounds.heard = null }
+        val at = app.hearth.home.ui.LastFocus.bounds!!
+        org.junit.Assert.assertTrue("on the back arrow: $at", at.top < 80f && at.left < 120f)
+        org.junit.Assert.assertTrue("without a sound: $heard", heard.isEmpty())
+    }, after = { vm ->
+        rule.runOnUiThread { vm.back() }
+        org.junit.Assert.assertTrue("B leaves: " + vm.current, vm.current !is Screen.Switcher)
+        rule.runOnUiThread { vm.running = emptyList(); vm.runningState = 2; vm.open(Screen.Switcher) }
+        rule.waitForIdle()
+    }) { vm -> vm.running = apps; vm.runningState = 2; vm.open(Screen.Switcher) }
+    @Test fun closeAllGivesTheFocusAway() = lastAppCloses("real_switcher_closed_all", someRunning, 2, true)
+    @Test fun lastCloseGivesTheFocusAway() = lastAppCloses("real_switcher_closed_last", someRunning.take(1), 1, false)
     @Test fun realSearch() = real("real_search", artLibrary()) { vm -> vm.open(Screen.Search); vm.query = "er" }
     @Test fun realSearchEmpty() = real("real_search_empty", library()) { vm -> vm.open(Screen.Search) }
     @Test fun realReorder() = real("real_reorder", library()) { vm -> vm.reorderMode = true }
