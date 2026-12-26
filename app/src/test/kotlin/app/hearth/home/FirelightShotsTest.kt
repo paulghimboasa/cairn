@@ -760,6 +760,7 @@ abstract class FirelightShotsTest {
     @Test fun lastCloseGivesTheFocusAway() = lastAppCloses("real_switcher_closed_last", someRunning.take(1), 1, false)
     @Test fun realSearch() = real("real_search", artLibrary()) { vm -> vm.open(Screen.Search); vm.query = "er" }
     @Test fun realSearchEmpty() = real("real_search_empty", library()) { vm -> vm.open(Screen.Search) }
+    @Test fun realSearchNothing() = real("real_search_nothing", library()) { vm -> vm.open(Screen.Search); vm.query = "zzz" }
     @Test fun realReorder() = real("real_reorder", library()) { vm -> vm.reorderMode = true }
     @Test fun realReorderHeld() = real("real_reorder_held", library(), then = { _, settle -> press(enter); settle(300) }) { vm -> vm.reorderMode = true }
     @Test fun realPlatform() = real("real_platform", library()) { vm -> vm.open(Screen.SystemEdit("snes")) }

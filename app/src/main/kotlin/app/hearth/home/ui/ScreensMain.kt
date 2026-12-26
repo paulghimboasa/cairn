@@ -936,6 +936,8 @@ fun SearchScreen(vm: AppViewModel) {
     val keysW = keyDp * 10 + keyGap * 9
     val resultsW = if (touchSearch || below) screen.width - pad * 2 else screen.width - pad * 2 - keysW - 24.dp
     val field = remember { FocusRequester() }
+    // there is only something to play while results are on the screen
+    val found = vm.query.isNotBlank() && results.isNotEmpty()
     val results2 = @Composable { mod: Modifier ->
         if (vm.query.isBlank()) {
             EmptyState("Search every platform", if (touchSearch) "Type a title above." else if (below) "Pick letters above. Results show up here." else "Pick letters on the left. Results show up here.")
@@ -968,10 +970,10 @@ fun SearchScreen(vm: AppViewModel) {
     }
 
     Frame(
-        "Search", if (touchSearch) listOf("A" to "Play", "B" to "Back") else buildList {
+        "Search", if (touchSearch) listOfNotNull(if (found) "A" to "Play" else null, "B" to "Back") else buildList {
             // Delete, Space and Clear only do something once there is text
             val typed = vm.query.isNotEmpty()
-            add("A" to "Type or play")
+            add("A" to (if (found) "Type or play" else "Type"))
             if (typed) { add("X" to "Delete"); add("Y" to "Space") }
             add("B" to "Back"); add("L1" to "Shift")
             if (typed) add("Select" to "Clear")
