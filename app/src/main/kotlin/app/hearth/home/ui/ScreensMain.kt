@@ -1371,7 +1371,7 @@ fun FirstRunScreen(vm: AppViewModel) {
                 "look" -> {
                     Label("Make it yours", size = 28, weight = FontWeight.SemiBold, maxLines = 2)
                     SubLabel("Pick a look. Everything else is in Settings, whenever you want it.", Modifier.padding(vertical = 10.dp), 16, 2)
-                    Segmented(listOf("Light", "Dark", "AMOLED", "System"), d.settings.theme.ordinal, { i -> vm.set { it.copy(theme = app.hearth.home.ThemeMode.values()[i]) } }, focus = fr)
+                    Segmented(THEME_NAMES, d.settings.theme.ordinal, { i -> vm.set { it.copy(theme = app.hearth.home.ThemeMode.values()[i]) } }, focus = fr)
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CButton("Next", { next() }, page = true)

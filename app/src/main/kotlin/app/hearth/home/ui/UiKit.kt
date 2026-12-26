@@ -204,6 +204,9 @@ val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 /** What a tap on the B hint does. Also set where no back arrow is shown but B still works: home (B opens the Library), the setup and the Quick Access Menu. */
 val LocalBackTap = staticCompositionLocalOf<(() -> Unit)?> { null }
 
+/** The themes in the order of ThemeMode: the same names in the settings, the setup and the quick menu, and in every app. */
+internal val THEME_NAMES = listOf("Light", "Dark", "AMOLED", "Follow system")
+
 @Composable
 fun HearthTheme(data: AppData, content: @Composable () -> Unit) {
     val sysDark = isSystemInDarkTheme()

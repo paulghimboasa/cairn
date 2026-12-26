@@ -501,8 +501,7 @@ private fun LazyListScope.quickTab(vm: AppViewModel, d: AppData, ctx: Context) {
     }
     item {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val modes = listOf("Off white", "Dark grey", "Black", "Follow system")
-            Tile("Theme", modes.getOrElse(d.settings.theme.ordinal) { "" }, true, QIcons.theme, Modifier.weight(1f)) {
+            Tile("Theme", THEME_NAMES.getOrElse(d.settings.theme.ordinal) { "" }, true, QIcons.theme, Modifier.weight(1f)) {
                 vm.set { x -> x.copy(theme = ThemeMode.values()[(x.theme.ordinal + 1) % ThemeMode.values().size]) }
             }
             Tile("Keep awake", if (d.settings.keepAwake) "On" else "Off", d.settings.keepAwake, QIcons.eye, Modifier.weight(1f)) {
