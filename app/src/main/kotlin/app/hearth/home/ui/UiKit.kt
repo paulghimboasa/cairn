@@ -268,7 +268,7 @@ fun FocusBox(
     kind: FireFocusKind = FireFocusKind.Dense,
     /** Takes focus and clicks but draws nothing: the content shows its own focus (LocalItemFocused). */
     plain: Boolean = false,
-    /** Only there to be read: the controller stops here so it can be scrolled to, but a press does nothing. */
+    /** Only there to be read: the controller stops here so it can be scrolled to, but a press does nothing and makes no sound. */
     readOnly: Boolean = false,
     /** Where content shorter than the box sits. Rows with a minimum height pass CenterStart, so their text is centred vertically. */
     contentAlignment: Alignment = Alignment.TopStart,
@@ -306,7 +306,7 @@ fun FocusBox(
                 if (it.isFocused) { LastFocus.current = own; LastFocus.bounds = place.rect(); LastFocus.readOnly = readOnly; LongPress.current = held; app.hearth.home.Sounds.focus(onFocus) } else if (LongPress.current === held) LongPress.current = null
             }
             // no indication: the kit draws the focus, and the default one laid a dark rectangle over the whole focused row
-            .combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = { app.hearth.home.Sounds.tap(FireSound.Select) { onClick() } }, onLongClick = held),
+            .combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = { if (!readOnly) app.hearth.home.Sounds.tap(FireSound.Select) { onClick() } }, onLongClick = held),
         contentAlignment = contentAlignment,
     ) {
         // on the cream fill the content reads a dark palette

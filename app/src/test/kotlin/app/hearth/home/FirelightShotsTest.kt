@@ -904,6 +904,9 @@ abstract class FirelightShotsTest {
             ui { vm.openSettingsPage(SettingsPages.LIBRARY) }
             sounds("R1 in Settings", f["Tab"]!!) { InputBus.events.tryEmit(Pad.R1) }
             sounds("B to the cards", f["Back"]!!) { ui { vm.back() } }
+            ui { vm.openSettingsPage(SettingsPages.ARTWORK) }; settle(900)
+            toReadOnly(settle)
+            sounds("a line that is only read") { press(enter) }
             ui { vm.openSettingsPage(SettingsPages.LOOK) }
             sounds("a slider's window", f["Select"]!!) { ui { vm.dialog = Dlg.Slider("Test", 0, 1, 0, "") { } } }
             sounds("a step", f["Move"]!!) { press(right) }
