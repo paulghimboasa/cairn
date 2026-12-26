@@ -1117,6 +1117,18 @@ abstract class FirelightShotsTest {
     @Test fun realText() = real("real_text", library()) { vm -> vm.dialog = Dlg.Text("Name of the game", "EarthBound") {} }
     @Test fun realAddPlatform() = real("real_add_platform", library()) { vm -> vm.dialog = Dlg.AddSystem }
     @Test fun realMessage() = real("real_message", library()) { vm -> vm.busy = "Finding artwork 48 of 112"; vm.stoppable = true }
+    /** Android's "Remove animations" stops Hearth's too, and gives them back. */
+    @Test fun androidStopsTheAnimations() = real("real_still", library { it.copy(animations = true) }, then = { vm, settle ->
+        val cr = org.robolectric.RuntimeEnvironment.getApplication().contentResolver
+        fun scale(f: Float) { android.provider.Settings.Global.putFloat(cr, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, f); rule.runOnUiThread { vm.readAnimations() }; settle(300) }
+        try {
+            scale(1f); org.junit.Assert.assertTrue(vm.moving())
+            scale(0f); org.junit.Assert.assertFalse(vm.moving())
+            rule.runOnUiThread { vm.finishFirstRun() }
+            org.junit.Assert.assertFalse("no splash after the setup", vm.setupSplash)
+        } finally { scale(1f) }
+        org.junit.Assert.assertTrue(vm.moving())
+    })
     @Test fun realStarting() = real("real_starting", library()) { vm -> vm.launching = "Super Metroid" }
 
     // ---- Settings

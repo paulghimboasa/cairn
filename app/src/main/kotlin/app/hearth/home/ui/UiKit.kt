@@ -208,10 +208,10 @@ val LocalBackTap = staticCompositionLocalOf<(() -> Unit)?> { null }
 internal val THEME_NAMES = listOf("Light", "Dark", "AMOLED", "Follow system")
 
 @Composable
-fun HearthTheme(data: AppData, content: @Composable () -> Unit) {
+fun HearthTheme(data: AppData, /** Android asks for no animations. */ still: Boolean = false, content: @Composable () -> Unit) {
     val sysDark = isSystemInDarkTheme()
     val pal = palette(data.settings.theme, data.settings.accent, sysDark)
-    CompositionLocalProvider(LocalPal provides pal, LocalAnim provides data.settings.animations) { ProvideFire(pal, content) }
+    CompositionLocalProvider(LocalPal provides pal, LocalAnim provides (data.settings.animations && !still)) { ProvideFire(pal, content) }
 }
 
 @Composable

@@ -160,6 +160,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var hostStopped by mutableStateOf(false)
     /** True while Hearth is the app in front. False from the moment another app is starting over it, before that app shows anything. */
     var hostFront by mutableStateOf(true)
+    /** Android's "Remove animations" is on: everything stands still as with Animations off. Read again each time Hearth comes to the front. */
+    var androidStill by mutableStateOf(androidIsStill())
+    private fun androidIsStill() = runCatching { android.provider.Settings.Global.getFloat(getApplication<Application>().contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+    fun readAnimations() { androidStill = androidIsStill() }
+    /** Whether anything moves: Hearth's own setting, and Android's. */
+    fun moving() = data.value.settings.animations && !androidStill
     /** The last thing used was a finger, not a button of the controller. Not a state: read when something opens. */
     var byTouch = false
     var update by mutableStateOf<UpdateInfo?>(null)
@@ -305,7 +311,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) { Updater.cleanUp(ctx) }
         if (!s.firstRunDone) stack = listOf(Screen.FirstRun) else stack = homeStack()
         viewModelScope.launch {
-            delay(if (s.animations) 900 else 0)
+            delay(if (moving()) 900 else 0)
             splash = false
         }
         viewModelScope.launch {
@@ -966,7 +972,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         launching = named(g).title
         launchedSystem = g.systemId
         viewModelScope.launch {
-            if (d.settings.animations) delay(350)
+            if (moving()) delay(350)
             val res = withContext(Dispatchers.Default) {
                 LaunchEngine.launch(ctx, g, sys, Catalog.system(sys.catalogId ?: sys.id), emu, d.meta[g.id], variantId)
             }
@@ -2258,7 +2264,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun finishFirstRun() {
-        setupSplash = data.value.settings.animations
+        setupSplash = moving()
         tourPending = !data.value.settings.tourDone
         set { it.copy(firstRunDone = true, firstRunStep = 0, keysFromBackup = emptyList()) }
         stack = homeStack()

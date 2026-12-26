@@ -78,7 +78,7 @@ fun AppRoot(vm: AppViewModel) {
     val lifeOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifeOwner) {
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) vm.hostFront = true
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.hostFront = true; vm.readAnimations() }
             if (e == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) vm.hostFront = false
             if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) vm.hostStopped = true
             if (e == androidx.lifecycle.Lifecycle.Event.ON_START) { if (vm.hostStopped) vm.cameBack(); vm.hostStopped = false }
@@ -122,7 +122,7 @@ fun AppRoot(vm: AppViewModel) {
         vm.nextTip(true)?.let { vm.dialog = it }
     }
     val qamOpen: (() -> Unit)? = if ((BuildConfig.QAM || LocalFakeQam.current) && d.settings.qam) ({ vm.toggleQam() }) else null
-    HearthTheme(d) {
+    HearthTheme(d, vm.androidStill) {
         val p = LocalPal.current
         // a simulated screen shape (Settings, System) is drawn centred on black
         val sim = SimScreens.units(d.settings.simScreen)
@@ -196,7 +196,7 @@ fun AppRoot(vm: AppViewModel) {
                 Box(Modifier.fillMaxSize()) {
                     Backdrop(d)
                     BackHandler(enabled = vm.canBack()) { vm.back() }
-                    Crossfade(vm.current, animationSpec = tween(if (d.settings.animations) 180 else 0), label = "screen") { s ->
+                    Crossfade(vm.current, animationSpec = tween(if (LocalAnim.current) 180 else 0), label = "screen") { s ->
                         ScreenSwitch(vm, s)
                     }
                     QamPanel(vm)
