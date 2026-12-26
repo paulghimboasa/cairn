@@ -274,6 +274,8 @@ fun QamPanel(vm: AppViewModel) {
         val shape = if (compact) RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp) else RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
         val place = if (compact) Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.78f)
         else Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(minOf(FireQuickSpec.PANEL_WIDTH, LocalScreenSize.current.width * 0.62f) + cameraEnd()) // the glass goes on to the edge behind the camera
+        // on a card that is only there to be read A does nothing
+        val select = listOfNotNull(if (LastFocus.readOnly) null else "A" to "Select", "B" to "Back")
         val hints = when {
             vm.qamCancel != null -> listOf("◀▶" to "Change", "A" to "Confirm", "B" to "Cancel")
             railFocused -> listOf("A" to "Open", "B" to "Close")
@@ -282,15 +284,15 @@ fun QamPanel(vm: AppViewModel) {
                 "row" -> listOf("A" to "Open", "X" to "Dismiss", "B" to "Back")
                 "x" -> listOf("A" to "Dismiss", "B" to "Back")
                 "clear" -> listOf("A" to "Clear all", "B" to "Back")
-                else -> listOf("A" to "Select", "B" to "Back")
+                else -> select
             }
             tab == "activity" -> when (nKind) {
                 "launch", "job" -> listOf("X" to "Dismiss", "B" to "Back")
                 "launch-x", "job-x" -> listOf("A" to "Dismiss", "B" to "Back")
                 "clear" -> listOf("A" to "Clear all", "B" to "Back")
-                else -> listOf("A" to "Select", "B" to "Back")
+                else -> select
             }
-            else -> listOf("A" to "Select", "B" to "Back")
+            else -> select
         }
         Box(place.fireQuickPlace(vm.qamSlide, compact)) {
         Column(
@@ -464,7 +466,7 @@ private fun QSwitch(title: String, on: Boolean, icon: List<String>? = null, onCl
 private fun InfoCard(title: String, value: String?, sub: String? = null, frac: Float? = null, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null) {
     val p = LocalPal.current
     // focusable although nothing happens on A, so the controller can scroll to every card and read it
-    FocusBox({}, modifier.fillMaxWidth(), RoundedCornerShape(18.dp), background = p.btn, onFocus = onFocus) {
+    FocusBox({}, modifier.fillMaxWidth(), RoundedCornerShape(18.dp), background = p.btn, onFocus = onFocus, readOnly = true) {
     Column(
         Modifier.fillMaxWidth().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -530,7 +532,7 @@ private fun BatteryCard(ctx: Context) {
     var c by remember { mutableStateOf(readCharge(ctx)) }
     LaunchedEffect(Unit) { while (true) { delay(5000); c = readCharge(ctx) } }
     val text = if (!c.charging) "On battery" else if (c.minutes in 1..600) "Charging · full in " + c.minutes + " min" else "Charging"
-    FocusBox({}, Modifier.fillMaxWidth(), RoundedCornerShape(18.dp), background = p.btn) {
+    FocusBox({}, Modifier.fillMaxWidth(), RoundedCornerShape(18.dp), background = p.btn, readOnly = true) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -758,7 +760,7 @@ private fun LazyListScope.gameTab(vm: AppViewModel, d: AppData, close: () -> Uni
         val sysName = sys?.name ?: g.systemId
         item {
             val p = LocalPal.current
-            FocusBox({}, Modifier.fillMaxWidth(), RoundedCornerShape(18.dp), background = p.btn) {
+            FocusBox({}, Modifier.fillMaxWidth(), RoundedCornerShape(18.dp), background = p.btn, readOnly = true) {
                 Row(
                     Modifier.fillMaxWidth().padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
