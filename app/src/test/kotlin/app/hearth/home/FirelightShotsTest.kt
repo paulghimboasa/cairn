@@ -766,6 +766,10 @@ abstract class FirelightShotsTest {
     @Test fun realCommand() = real("real_command", library()) { vm -> vm.open(Screen.LaunchEdit("snes")) }
     /** Lists without games: only the hints of buttons that do something. */
     private fun noGames(settings: (Settings) -> Settings = { it }) = library(settings).let { d -> d.copy(games = d.games + ("snes" to emptyList()), meta = emptyMap()) }
+    @Test fun realGamesPc() = real("real_games_pc", library().let { d -> d.copy(
+        systems = d.systems + SystemCfg("pc", "PC", "/roms/pc", listOf("pcgame"), "sample"),
+        games = d.games + ("pc" to listOf("Moss and Lantern", "Star Courier").mapIndexed { i, t -> GameEntry("pc-$i", "pc", t, "/roms/pc/$i.pcgame") }),
+    ) }) { vm -> vm.open(Screen.Games("pc")) }
     @Test fun realGamesNone() = real("real_games_none", noGames(), open = snes)
     @Test fun realFavoritesNone() = real("real_favorites_none", noGames()) { vm -> vm.open(Screen.Games("__fav")) }
     @Test fun realShowcaseNone() = real("real_showcase_none", noGames(show), open = snes)

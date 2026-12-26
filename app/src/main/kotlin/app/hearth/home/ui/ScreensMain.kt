@@ -515,7 +515,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
         // nothing to play and no options: A presses the button on the screen, where there is one
         if (!special && !s.hidden) add("A" to "Select")
         add("B" to "Systems"); add("Start" to "Menu")
-    } else if (isPc) listOf("A" to "Play", "X" to "Options", "B" to "Systems", "Start" to "Menu") else buildList {
+    } else buildList {
         add("A" to "Play"); add("X" to "Options")
         if (focusedGame != null) add("Y" to (if (focusedFav) "~Favorite" else "Favorite"))
         add("B" to "Systems"); add("Start" to "Menu")

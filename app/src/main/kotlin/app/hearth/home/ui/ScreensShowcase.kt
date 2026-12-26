@@ -201,7 +201,7 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
             }
         }
         Frame(
-            "", listOf("A" to "Play", "Y" to (if (m?.favorite == true) "~Favorite" else "Favorite"), "B" to "Back"),
+            "", listOf("A" to "Play", "X" to "Options", "Y" to (if (m?.favorite == true) "~Favorite" else "Favorite"), "B" to "Back"),
             headerCenter = { if (onArt && sys != null) FireArtLabel(p.fire) { SubLabel(sys.name, size = 15, maxLines = 1) } else SubLabel(sys?.name ?: "", size = 15, maxLines = 1) },
             status = !upright(), hasTrailing = false, onArt = onArt,
         ) {
@@ -263,8 +263,8 @@ fun GamePageScreen(vm: AppViewModel, id: String) {
                         if (compact) meta.forEach { (k, v) -> Label(k, size = 12, color = LocalPal.current.sub); Label(v, size = 15, maxLines = 2) } else MetaColumns(meta)
                     }
                     if (!m?.summary.isNullOrBlank()) Label(m?.summary ?: "", Modifier.padding(top = 10.dp), 15, LocalPal.current.text.copy(alpha = 0.88f), maxLines = if (compact) 6 else 3)
-                    // on a picture this line stands beside the hints, so it ends before them
-                    val most = if (onArt && !compact) LocalScreenSize.current.width - 28.dp * 2 - 290.dp else 2000.dp
+                    // on a picture this line stands beside the hints, so it ends before them: all four take about 375
+                    val most = if (onArt && !compact) LocalScreenSize.current.width - 28.dp * 2 - 400.dp else 2000.dp
                     Row(Modifier.padding(top = 10.dp).widthIn(max = most), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         FireEmberDot(last != null, p.fire)
                         SubLabel(played, size = 13, maxLines = 1)
